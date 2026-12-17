@@ -1,0 +1,61 @@
+---
+name: nb3-site
+description: Personagem em pixel art com animações de andar, correr, ficar parado e pular, gerado no site grátis do Gemini (Nano Banana) e montado numa folha para o jogo: top-down de 4 direções, isométrico de 8 ou de lado (plataforma), em 32, 48 ou 64 px. Parte de um sprite existente, de um desenho ou foto, ou só de uma descrição. Use ao criar ou animar um personagem com o Nano Banana sem pagar, ou ao continuar um começado com ele.
+---
+
+# Personagem animado no site grátis do Nano Banana
+
+O usuário gera as imagens no site do Gemini; você entrega cada geração pronta no chat, confere cada imagem que volta e monta a folha. Tudo vem nesta pasta: os bonecos cinza (as cartas) e as imagens de acabamento em `cards/`, as ferramentas em `tools/`. Precisa só de Python com `pillow` e `numpy`.
+
+Ferramentas: `python <pasta desta skill>/tools/walk.py <comando>` (a pasta onde está este SKILL.md), com `--help` em cada comando. O personagem mora numa pasta (`pixel_chars/<nome>/`) com `ficha.json`, `refs/`, `raw/`, `strips/` e `out/`; o formato e a vista vêm da ficha, e os nomes dos arquivos, das ferramentas. Num projeto Godot, ponha um `.gdignore` em `pixel_chars/`.
+
+## Limites do site, que decidem o método
+
+- **Resolução fixa em ~1 megapixel.** O site entrega 1152×864 em `4:3` e 1344×756 em `16:9`, sem opção de 2K; escrever "2K" no prompt não muda nada, e o 2K pelo AI Studio é pago. Por isso o `studio_64` sai em **metades** de 4 quadros (`16:9`), e os formatos menores em uma carta de 8 quadros (`4:3`). O `heroic_128` fica de fora: a ~5 px por pixel do desenho, a extração falha.
+- **Memória da conversa.** Na mesma conversa, ou com uma geração anterior como Imagem 1, o site devolve a imagem anterior com as mesmas poses. Toda geração vai numa **conversa nova**, e a Imagem 1 é **sempre o `ref1`**, que está parado e não tem pose para copiar.
+- **Poses só pela figura não bastam.** O prompt descreve em palavras a pose de cada quadro, lida dos bonecos pela ferramenta, além de mandar a carta como Imagem 2.
+- **Rosto e cabelo mudam entre gerações.** Não se gera de novo por isso: nas metades, uma cabeça só vai para os 8 quadros.
+
+## Formatos
+
+`walk.py formats` lista tudo. Escolha pelo jogo:
+
+| Formato | Quadro | Vistas | Uma direção sai em |
+|---|---|---|---|
+| `chibi_32` | 32×32, ~1,8 cabeça | `topdown4`, `iso8` | 1 carta `4:3` de 8 quadros |
+| `cozy_48` | 48×48, ~2,2 cabeças | `topdown4`, `iso8` | 1 carta `4:3` de 8 quadros |
+| `studio_64` | 64×64, ~2,7 cabeças | `topdown4`, `iso8` | 2 metades `16:9` de 4 quadros |
+| `side_chibi_64` | 64×64, ~1,8 cabeça | `side2` | 1 carta `16:9` de 4 quadros |
+
+Vistas: `topdown4` gera S, E e N (o W é o espelho do E); `iso8` gera S, SE, E, NE e N (os outros três são espelhos); `side2` gera R (o L é o espelho). Ciclos: `walk`, `run` e `idle` em todas, e também `jump` no `side2`.
+
+## Entrega de cada geração
+
+`walk.py prompt` monta a geração inteira a partir da ficha: as imagens com legenda, o formato, onde salvar e o prompt. Passe ao usuário, sem abrir pastas nem editar texto, nesta ordem:
+
+1. **As imagens na conversa.** Envie cada `IMAGEM` com a ferramenta de enviar arquivos ao usuário (`SendUserFile`, exibição `render`), uma chamada por imagem, na ordem em que vão no site, com a legenda que o comando dá. Sem essa ferramenta, dê o caminho completo de cada uma.
+2. **O roteiro curto:** abrir uma conversa nova no site, anexar a Imagem 1 e depois a Imagem 2, escolher o `FORMATO`, colar o prompt, gerar e devolver a imagem aqui (anexada ao chat ou salva no caminho de `SALVAR COMO`).
+3. **O prompt, sozinho num bloco ` ```text `**, copiado como o comando o imprime, pronto para copiar com um clique. Um bloco por geração.
+
+Imagens que o usuário manda no chat chegam num caminho temporário: copie para o caminho de `SALVAR COMO` antes de qualquer coisa.
+
+## Passos
+
+1. **Ler o projeto.** Perspectiva e número de desenhos do sprite atual, tamanho em px, tom do jogo. Pronto quando você sabe o formato, a vista e qual rosto o tom pede.
+2. **Ficha.** Pergunte de onde parte o personagem: **A** o sprite que o jogo já tem, **B** um desenho, rascunho ou foto do usuário, **C** só uma descrição. `walk.py new --char <pasta> --arch <formato> --view <vista>` cria a pasta e a ficha vazia. Em A, `walk.py refs` amplia os desenhos atuais em `refs/`; em B, copie a imagem dele para `refs/`. Preencha a ficha seguindo [PROMPTS.md](PROMPTS.md) e confirme com o usuário as cores e o rosto. Pronto quando a ficha não tem campo vazio.
+3. **ref1.** `walk.py prompt --ref1 A|B|C [--source <imagem em refs/>]` e entregue. Confira na volta: grade nítida, fundo magenta liso, cores da ficha, rosto no tom pedido, nada copiado da imagem de acabamento. Imagem errada: diga o que falhou, ajuste a ficha e entregue de novo. Pronto quando o usuário aprova o `ref1`; então ajuste a ficha ao que ele mostra (cabelo, gola, comprimento da roupa), para as próximas gerações descreverem o mesmo personagem.
+4. **Cada geração do ciclo**, na ordem que `walk.py status --cycle <ciclo>` lista, começando pelo `walk`. Entregue com `walk.py prompt --cycle <ciclo> --step <passo>` e, na volta:
+   - `walk.py check`. Pronto quando `POSES` é o pedido, sem `ERRADO` nem `CÓPIA`.
+   - `walk.py extract`. Pronto quando sai `ALTURAS OK`.
+   - Olhe a tira ampliada sobre fundo escuro: direção certa (perfil para a direita no E e no R, nenhum rosto no N e no NE), roupa igual à das outras gerações.
+   - Imagem errada: diga o que falhou e entregue a mesma geração de novo, numa conversa nova.
+5. **Juntar as metades** (só `studio_64`). Mostre as duas metades de uma direção e pergunte qual cabeça usar; o usuário decide pelo olho. `walk.py join --dir <D> --head h0|h1`. Use a mesma escolha nas outras direções e ajuste `face_side` na ficha para combinar. Pronto quando a tira de 8 quadros não tem emenda visível no pescoço e você mostrou o GIF dela.
+6. **Folha.** `walk.py sheet`. Pronto quando passa sem pé flutuando. Se a cabeça muda mais de ~20% dos pixels por quadro, mostre o GIF e ofereça `--lock-head` (repete a mesma cabeça; deixa o movimento mais rígido, por isso fica a critério do usuário).
+7. **GIFs.** `walk.py gifs`, e envie a folha e o GIF de todas as direções na conversa. Pronto quando nenhum GIF tem magenta visível.
+8. **Edição à mão.** Se o usuário devolver a folha editada, `walk.py adopt --edited <imagem>`: guarda a anterior, aplica a edição na folha e nas tiras e diz se cada direção espelhada ainda é o espelho da sua. Depois refaça os GIFs.
+
+Outro ciclo do mesmo personagem repete os passos 4 a 7 com o mesmo `ref1` e a mesma ficha.
+
+## Plano B
+
+Se a metade 2 de uma direção de frente ou de costas continuar voltando com as poses da metade 1 mesmo em conversa nova, `walk.py mirror --dir <D>` faz os quadros 5 a 8 espelhando o corpo da metade 1 e mantendo a cabeça (guarda a metade gerada com `_generated`). A luz do corpo passa a vir do outro lado. De lado e na diagonal não serve: o espelho anda para o lado oposto.

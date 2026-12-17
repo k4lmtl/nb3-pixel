@@ -1,0 +1,43 @@
+# Ficha do personagem e prompts
+
+Os prompts saem prontos de `walk.py prompt`, montados em `tools/prompts.py` a partir da ficha (`ficha.json` na pasta do personagem). Mudar um prompt é mudar `prompts.py`; mudar um personagem é mudar a ficha.
+
+## A ficha
+
+Os campos ficam em inglês, que é como o modelo de imagem responde melhor. Escreva a partir da imagem do usuário ou da descrição dele, e ajuste depois que o `ref1` sai. `walk.py new` já cria só os campos que a vista usa.
+
+| Campo | O que diz | Exemplo (Investigador 0 do Phanture, horror sério) |
+|---|---|---|
+| `role` | quem é, no tom do jogo | `a grim paranormal insurance investigator in a tense horror game. Adult, sober, tired.` |
+| `hair` | cor (com hex) e corte | `short dark brown (#3D2A20 family), neat side part` |
+| `outfit` | roupa de frente, de cima a baixo, com hex | `long dark slate-blue work coat (#475263 family) closed to the neck, reaching mid-thigh, over dark charcoal trousers (#272A33) and black work shoes` |
+| `accent` | a cor de destaque e onde ela fica (opcional) | `Mustard-yellow accent (#C6B13E family): the vertical strip down the front center of the coat.` |
+| `skin` | tom de pele com hex | `warm tan (#E0AA80 family)` |
+| `face_front` | rosto de frente, no orçamento do formato | `small 1x2 dark eyes, ZERO white sclera, ZERO catchlight sparkle, ZERO blush, ZERO mouth line, ZERO anime styling. Serious, muted, realistic-leaning expression.` |
+| `face_side` | rosto de perfil (de lado, e todo rosto no `side2`) | `ZERO white sclera, ZERO catchlight, ZERO mouth line; small nose bump, serious expression.` |
+| `outfit_side` | como a roupa aparece de lado | `the same long dark slate-blue coat with a high closed collar, reaching the hips; the mustard-yellow strip shows only as a thin yellow line on the right-hand edge of the coat. The charcoal trousers and black shoes stay clearly visible under the coat on every frame.` |
+| `outfit_back` | as costas da roupa, com o que a arte original mostra de costas | `the same long dark slate-blue coat, high collar, reaching the hips, seen from the back, with a center back seam; a narrow mustard-yellow band runs across the back of the collar. The charcoal trousers and black shoes stay clearly visible under the coat on every frame.` |
+| `palette` | paleta e luz | `Muted, desaturated palette suited to a dark house lit by a flashlight. Top-left key light.` |
+
+### O rosto pelo formato
+
+O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de acabamento têm olhos de anime com brilho; os prompts usam delas só o tamanho do pixel, o contorno e o sombreado, e o rosto vem da ficha.
+
+- `chibi_32` e `cozy_48`: olhos `1x2` escuros, sem branco nem sobrancelha nem boca; no máximo `1px` de bochecha.
+- `studio_64`: olhos de `1x2` a `2x3`; brilho branco de `1px` só se o tom pedir. Sem boca e sem sobrancelha grossa, que viram careta nesse tamanho.
+- `side_chibi_64`: cabeça grande, olhos grandes, boca de `1-2px` no máximo, contorno preto puro. O `face_side` descreve o rosto que aparece de lado nesse estilo.
+
+### Roupas que funcionam
+
+- Contraste de brilho entre casaco, calça e sapato: se os três forem escuros, as pernas viram um borrão e a passada some. Um casaco longo precisa de uma barra que se abre sobre o joelho da frente.
+- Sem magenta nem rosa neon na roupa: o fundo `#FF00FF` come essas cores na extração. Use ciano, âmbar ou verde-limão como brilho.
+
+## O que cada parte do prompt faz
+
+Cada parte entrou por uma falha que aconteceu no site:
+
+- **Conversa nova e `ref1` como Imagem 1:** com a metade anterior como Imagem 1, o site devolveu a mesma imagem duas vezes.
+- **ROLE OF EACH IMAGE:** diz que a Imagem 1 é só aparência e a Imagem 2 é só pose; sem isso, o site desenha o personagem parado como no `ref1`.
+- **Virar o personagem** (de lado, de costas, na diagonal): o `ref1` está de frente, e sem a ordem explícita o rosto aparece nas costas.
+- **THE POSES:** a pose de cada quadro em palavras (qual pé vai à frente, quanto, e o balanço da cabeça), lida das cores dos bonecos: prata = braço e perna direitos, ardósia = esquerdos. Só com a figura, o site repetiu as poses da metade anterior.
+- **STRICT GRID:** o tamanho da grade e do corpo em pixels do desenho; sem isso, o personagem encolhe ou ganha detalhe mais fino que a grade.

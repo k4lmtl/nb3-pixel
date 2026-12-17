@@ -1,0 +1,193 @@
+"""Formatos, cartas e leitura das poses dos bonecos.
+
+Os bonecos usam quatro cores fixas: prata = braço e perna DIREITOS e tronco, ardósia = braço e perna
+ESQUERDOS, cinza médio = cabeça e cintura, quase preto = contorno. Daí sai a descrição em palavras das
+poses de cada carta, que o prompt leva junto com a imagem.
+"""
+
+import os
+
+import numpy as np
+from PIL import Image
+
+SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CARDS = os.path.join(SKILL, "cards")
+
+SILVER = (216, 220, 227)
+SLATE = (94, 98, 107)
+
+SITE_WIDTH = {"4:3": 1152, "16:9": 1344}   # o que o site grátis entrega
+
+# layout: "2x4" = 8 quadros numa imagem 4:3; "halves" = duas imagens 16:9 de 4 quadros (h0, h1);
+# "1x4" = uma imagem 16:9 de 4 quadros (side2).
+FORMATS = {
+    "chibi_32": {
+        "cell": 32, "views": ("topdown4", "iso8"), "layout": "2x4", "grid": (104, 78), "height": (22, 26),
+        "leg": 0.30, "body": "~1.8-head chibi (~23-26 virtual pixel blocks tall, head ~11 blocks wide)",
+    },
+    "cozy_48": {
+        "cell": 48, "views": ("topdown4", "iso8"), "layout": "2x4", "grid": (140, 105), "height": (33, 39),
+        "leg": 0.32, "body": "~2.2-head cozy RPG (~34-37 virtual pixel blocks tall, head ~13 blocks wide)",
+    },
+    "studio_64": {
+        "cell": 64, "views": ("topdown4", "iso8"), "layout": "halves", "grid": (160, 90), "height": (54, 59),
+        "leg": 0.35, "body": "~2.7-head studio RPG (~54-59 virtual pixel blocks tall, head ~17-19 blocks wide)",
+    },
+    "side_chibi_64": {
+        "cell": 64, "views": ("side2",), "layout": "1x4", "grid": (192, 108), "height": (54, 58),
+        "leg": 0.25, "body": ("~1.8-head super-deformed side-scroller chibi (~54-58 virtual pixel blocks tall, "
+                              "huge head about half the height, slim body, chubby rounded hands, flat shoes)"),
+    },
+}
+
+VIEWS = {
+    "topdown4": {"dirs": ("S", "E", "N"), "mirrored": {"W": "E"}, "camera": "3/4 top-down camera",
+                 "cycles": ("walk", "run", "idle")},
+    "iso8": {"dirs": ("S", "SE", "E", "NE", "N"), "mirrored": {"SW": "SE", "W": "E", "NW": "NE"},
+             "camera": "2:1 isometric camera", "cycles": ("walk", "run", "idle")},
+    "side2": {"dirs": ("R",), "mirrored": {"L": "R"}, "camera": "flat 2D side-scroller camera (no top-down tilt)",
+              "cycles": ("walk", "run", "idle", "jump")},
+}
+
+# família de vista de cada direção, vetor "para a frente" na imagem (y para baixo) e como dizer "mais à frente"
+DIRS = {
+    "S": ("front", (0.0, 1.0), "LOWER on the image (closer to the camera)"),
+    "SE": ("front3q", (0.894, 0.447), "further DOWN and to the RIGHT"),
+    "E": ("side", (1.0, 0.0), "further to the RIGHT"),
+    "R": ("side", (1.0, 0.0), "further to the RIGHT"),
+    "NE": ("back3q", (0.894, -0.447), "further UP and to the RIGHT"),
+    "N": ("back", (0.0, -1.0), "HIGHER on the image (further from the camera)"),
+}
+
+FRAME_MS = {"walk": 111, "run": 83, "idle": 166, "jump": 150}
+CYCLE_WORD = {"walk": "walking", "run": "running", "idle": "idle (standing and breathing)", "jump": "jumping"}
+
+
+def fmt(arch):
+    if arch not in FORMATS:
+        raise SystemExit(f"formato desconhecido: {arch}. Há: {', '.join(FORMATS)} (heroic_128 fica de fora: "
+                         "no site grátis dá ~5 px por pixel do desenho e a extração falha)")
+    return FORMATS[arch]
+
+
+def aspect(arch):
+    return "4:3" if fmt(arch)["layout"] == "2x4" else "16:9"
+
+
+def px_per_block(arch):
+    return SITE_WIDTH[aspect(arch)] / fmt(arch)["grid"][0]
+
+
+def steps(arch, view, cycle):
+    """As gerações de um ciclo, em ordem: (passo, direção, metade ou None)."""
+    out = []
+    for d in VIEWS[view]["dirs"]:
+        if fmt(arch)["layout"] == "halves":
+            out += [(f"{d}_h0", d, "h0"), (f"{d}_h1", d, "h1")]
+        else:
+            out.append((d, d, None))
+    return out
+
+
+def card(arch, view, cycle, d, half):
+    lay = fmt(arch)["layout"]
+    suffix = half if lay == "halves" else ("2x4" if lay == "2x4" else "1x4")
+    path = os.path.join(CARDS, arch, view, f"ref2_{cycle}_{d}_{suffix}.png")
+    if not os.path.exists(path):
+        raise SystemExit(f"carta não existe: {path}")
+    return path
+
+
+def style_image(arch):
+    return os.path.join(CARDS, "style", f"{arch}.png")
+
+
+def card_slots(path, n_rows):
+    a = np.asarray(Image.open(path).convert("RGB")).astype(int)
+    H, W = a.shape[:2]
+    return [a[r * H // n_rows:(r + 1) * H // n_rows, c * W // 4:(c + 1) * W // 4]
+            for r in range(n_rows) for c in range(4)], W
+
+
+def read_poses(arch, path):
+    """Para cada quadro: topo e base da figura, e (y, x) da sola de cada pé, em pixels do desenho."""
+    f = fmt(arch)
+    rows = 2 if f["layout"] == "2x4" else 1
+    slots, W = card_slots(path, rows)
+    block = W / f["grid"][0]
+    res = []
+    for s in slots:
+        fig = ~((s[..., 0] == 255) & (s[..., 1] == 0) & (s[..., 2] == 255))
+        ys, _ = np.where(fig)
+        top, bot = ys.min(), ys.max()
+        leg0 = int(bot - (bot - top) * f["leg"])
+        info = {"top": top / block, "bot": bot / block}
+        for name, col in (("R", SILVER), ("L", SLATE)):
+            m = (s == np.array(col)).all(2)
+            m[:leg0] = False
+            yy, xx = np.where(m)
+            if len(yy) == 0:
+                info[name] = None
+                continue
+            low = yy.max()
+            sel = yy >= low - 2 * block
+            info[name] = (low / block, xx[sel].mean() / block)
+        res.append(info)
+    return res
+
+
+def _frames_list(ks):
+    ks = [str(k) for k in ks]
+    return ("Frame " + ks[0]) if len(ks) == 1 else ("Frames " + ", ".join(ks[:-1]) + " and " + ks[-1])
+
+
+def describe_poses(arch, view, cycle, d, path, first_frame=1):
+    """Texto das poses de uma carta, só com fatos da imagem: qual pé está mais à frente, quanto, e o balanço."""
+    family, fwd, ahead = DIRS[d]
+    poses = read_poses(arch, path)
+    lines = []
+    feet = [(p["R"], p["L"]) for p in poses]
+    still = all(r and l for r, l in feet) and \
+        max(abs(r[0] - feet[0][0][0]) + abs(r[1] - feet[0][0][1]) + abs(l[0] - feet[0][1][0]) + abs(l[1] - feet[0][1][1])
+            for r, l in feet) <= 2.5
+    ground = max(p["bot"] for p in poses)
+    for i, p in enumerate(poses):
+        k = first_frame + i
+        r, l = p["R"], p["L"]
+        parts = []
+        air = ground - p["bot"]
+        if cycle == "jump" and air >= 2:
+            parts.append(f"the whole body is in the air, its lowest point about {round(air)} pixels above the ground line")
+        if r is None or l is None:
+            seen = "Bright Silver (RIGHT)" if r else "Deep Slate (LEFT)"
+            parts.append(f"only the {seen} leg shows below the body; the other is hidden behind it")
+        elif still:
+            parts.append("both feet stay planted on the same spot as in the other frames")
+        else:
+            pr = r[1] * fwd[0] + r[0] * fwd[1]
+            pl = l[1] * fwd[0] + l[0] * fwd[1]
+            gap = abs(pr - pl)
+            if gap < 1.5:
+                parts.append("passing pose: both legs under the body, shoes close together")
+            else:
+                lead, back = ("RIGHT leg (Bright Silver)", "LEFT shoe") if pr > pl else ("LEFT leg (Deep Slate)", "RIGHT shoe")
+                parts.append(f"the {lead} leads: its shoe is {ahead} than the {back}, by about {round(gap)} pixels")
+            if family == "side":
+                dy = r[0] - l[0]
+                if abs(dy) >= 2:
+                    up = "LEFT (Deep Slate)" if dy > 0 else "RIGHT (Bright Silver)"
+                    parts.append(f"the {up} foot is lifted about {round(abs(dy))} pixels off the ground")
+        lines.append(f"- Frame {k}: " + "; ".join(parts) + ".")
+    tops = [p["top"] for p in poses]
+    hi = [first_frame + i for i, t in enumerate(tops) if t <= min(tops) + 0.5]
+    lo = [first_frame + i for i, t in enumerate(tops) if t >= max(tops) - 0.5]
+    if max(tops) - min(tops) < 0.5:
+        lines.append("- The head stays at the same height in every frame.")
+    else:
+        lines.append(f"- The head follows the mannequins' heads: highest on {_frames_list(hi)}, "
+                     f"lowest on {_frames_list(lo)} (a {round(max(tops) - min(tops))}-pixel bob).")
+    if cycle == "idle":
+        lines.append("- Arms rest exactly as each mannequin's arms; only the breathing moves.")
+    else:
+        lines.append("- Arms: copy each mannequin's arms exactly; they swing opposite to the legs.")
+    return "\n".join(lines)

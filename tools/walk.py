@@ -1,0 +1,504 @@
+"""Ferramentas da skill nb3-site.
+
+Cada subcomando repete uma operação que, feita à mão, dava resultados diferentes a cada vez.
+O personagem mora numa pasta (pixel_chars/<nome>/) com ficha.json, refs/, raw/, strips/ e out/;
+o formato e a vista vêm da ficha. Os bonecos ficam em ../cards e as ferramentas de extração e
+montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
+
+    python walk.py formats
+    python walk.py new     --char pixel_chars/x --arch studio_64 --view topdown4
+    python walk.py refs    --char pixel_chars/x --sheet art/x.png --frames 3 --names S,N,E
+    python walk.py prompt  --char pixel_chars/x --ref1 A --source refs/current_S.png
+    python walk.py prompt  --char pixel_chars/x --cycle walk --step S_h0
+    python walk.py status  --char pixel_chars/x --cycle walk
+    python walk.py check   --char pixel_chars/x --cycle walk --step S_h1
+    python walk.py extract --char pixel_chars/x --cycle walk --step S_h1
+    python walk.py join    --char pixel_chars/x --cycle walk --dir S --head h1
+    python walk.py mirror  --char pixel_chars/x --cycle walk --dir S
+    python walk.py sheet   --char pixel_chars/x --cycle walk [--lock-head]
+    python walk.py gifs    --char pixel_chars/x --cycle walk
+    python walk.py adopt   --char pixel_chars/x --cycle walk --edited <imagem editada>
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import numpy as np
+from PIL import Image, ImageOps, ImageSequence
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import formats as F  # noqa: E402
+import prompts as P  # noqa: E402
+
+NB3_TOOLS = os.path.join(HERE, "nb3")
+OUTLINE = (26, 24, 32, 255)          # cor que substitui a franja roxa na borda
+SHEET_ROWS = {"topdown4": ["S", "E", "N", "W"], "iso8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"], "side2": ["R", "L"]}
+GIF_MS = {"side2": {"walk": 180, "run": 120, "idle": 200, "jump": 150}}
+
+
+# ---------------------------------------------------------------- personagem
+class Char:
+    def __init__(self, path):
+        self.dir = os.path.abspath(path)
+        fp = os.path.join(self.dir, "ficha.json")
+        if not os.path.exists(fp):
+            raise SystemExit(f"sem ficha: {fp}. Crie com: walk.py new --char {path} --arch <formato> --view <vista>")
+        self.sheet = json.load(open(fp, encoding="utf-8"))
+        self.name = self.sheet.get("name") or os.path.basename(self.dir)
+        self.arch = self.sheet["arch"]
+        self.view = self.sheet["view"]
+        self.f = F.fmt(self.arch)
+        self.cell = self.f["cell"]
+
+    def p(self, *parts):
+        return os.path.join(self.dir, *parts)
+
+    def prefix(self, cycle):
+        return f"{self.name}_{cycle}"
+
+    def raw(self, cycle, step):
+        return self.p("raw", f"{self.prefix(cycle)}_{step}.png")
+
+    def strip(self, cycle, step):
+        return self.p("strips", f"{self.prefix(cycle)}_{step}.png")
+
+    def out(self, cycle):
+        return self.p("out", f"{self.prefix(cycle)}.png")
+
+    def step(self, cycle, step):
+        for s, d, h in F.steps(self.arch, self.view, cycle):
+            if s == step:
+                return d, h
+        raise SystemExit(f"passo {step} não existe em {self.arch}/{self.view}. Há: "
+                         + ", ".join(s for s, _, _ in F.steps(self.arch, self.view, cycle)))
+
+
+def rgba(path):
+    return np.asarray(Image.open(path).convert("RGBA")).copy()
+
+
+def mask_of(path, size):
+    a = np.asarray(Image.open(path).convert("RGB").resize(size, Image.NEAREST)).astype(int)
+    return ~((a[..., 0] > 180) & (a[..., 2] > 180) & (a[..., 1] < 90))
+
+
+def iou(a, b):
+    union = (a | b).sum()
+    return float((a & b).sum() / union) if union else 0.0
+
+
+def purple_fringe(a):
+    x = a.astype(int)
+    return (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
+
+
+def clean(a):
+    """Troca a franja roxa da borda pelo contorno e deixa o alfa binário e o transparente zerado."""
+    a = a.copy()
+    a[purple_fringe(a)] = OUTLINE
+    a[..., 3] = np.where(a[..., 3] > 0, 255, 0)
+    a[a[..., 3] == 0] = 0
+    return a
+
+
+def frames(strip, cell):
+    return [strip[:, i * cell:(i + 1) * cell] for i in range(strip.shape[1] // cell)]
+
+
+def head_box(f, rows):
+    ys, _ = np.where(f[..., 3] > 0)
+    top = ys.min()
+    cols = np.where((f[top:top + rows, :, 3] > 0).any(0))[0]
+    return top, cols.min(), cols.max()
+
+
+# ---------------------------------------------------------------- formats / new
+def cmd_formats(a):
+    for arch, f in F.FORMATS.items():
+        print(f"{arch}: quadro {f['cell']}x{f['cell']}, personagem de {f['height'][0]} a {f['height'][1]} px, vistas "
+              f"{'/'.join(f['views'])}, {F.aspect(arch)} em {'metades h0+h1' if f['layout'] == 'halves' else f['layout']}, "
+              f"~{F.px_per_block(arch):.1f} px por pixel do desenho no site")
+    for v, d in F.VIEWS.items():
+        print(f"{v}: gera {', '.join(d['dirs'])}; espelha "
+              + ", ".join(f"{k}<-{x}" for k, x in d["mirrored"].items()) + f"; ciclos {', '.join(d['cycles'])}")
+
+
+def cmd_new(a):
+    f = F.fmt(a.arch)
+    if a.view not in f["views"]:
+        raise SystemExit(f"{a.arch} só tem as vistas {', '.join(f['views'])}")
+    for sub in ("refs", "raw", "strips", "out"):
+        os.makedirs(os.path.join(a.char, sub), exist_ok=True)
+    fp = os.path.join(a.char, "ficha.json")
+    if os.path.exists(fp):
+        raise SystemExit(f"já existe: {fp}")
+    sheet = {"name": os.path.basename(os.path.abspath(a.char)), "arch": a.arch, "view": a.view,
+             "role": "", "hair": "", "outfit": "", "accent": "", "skin": "", "face_front": "", "palette": ""}
+    fams = {F.DIRS[d][0] for d in F.VIEWS[a.view]["dirs"]}
+    if "side" in fams:
+        sheet.update(face_side="", outfit_side="")
+    if fams & {"back", "back3q"}:
+        sheet["outfit_back"] = ""
+    json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    print(fp)
+
+
+# ---------------------------------------------------------------- refs
+def cmd_refs(a):
+    c = Char(a.char)
+    src = Image.open(a.sheet).convert("RGBA")
+    names = a.names.split(",")
+    fw = src.width // a.frames
+    for i, name in enumerate(names):
+        f = src.crop((i * fw, 0, (i + 1) * fw, src.height))
+        k = max(1, min(900 // f.height, 900 // f.width))
+        f = f.resize((f.width * k, f.height * k), Image.NEAREST)
+        canvas = Image.new("RGBA", (1024, 1024), (255, 0, 255, 255))
+        canvas.alpha_composite(f, ((1024 - f.width) // 2, (1024 - f.height) // 2))
+        path = c.p("refs", f"current_{name}.png")
+        canvas.convert("RGB").save(path)
+        print(path, f"(x{k})")
+
+
+# ---------------------------------------------------------------- prompt / status
+def show_generation(images, aspect, text, save_as):
+    for i, (path, what) in enumerate(images, 1):
+        flag = "" if os.path.exists(path) else "   <- NÃO EXISTE AINDA"
+        print(f"IMAGEM {i}: {path}{flag}\n  legenda: Imagem {i}: {what}")
+    print(f"FORMATO: {aspect}")
+    print(f"SALVAR COMO: {save_as}")
+    print("PROMPT:")
+    print(text)
+
+
+def cmd_prompt(a):
+    c = Char(a.char)
+    if a.ref1:
+        imgs, aspect, text = P.ref1(c.sheet, c.arch, c.view, a.ref1)
+        paths = []
+        for kind, what in imgs:
+            if kind == "source":
+                if not a.source:
+                    raise SystemExit("--source <imagem do usuário> é obrigatório em A e B")
+                paths.append((os.path.abspath(a.source), what))
+            elif kind == "pose":
+                paths.append((os.path.join(F.CARDS, c.arch, c.view, "ref_pose_idle_R.png"), what))
+            else:
+                paths.append((F.style_image(c.arch), what))
+        show_generation(paths, aspect, text, c.p("raw", "ref1.png"))
+        return
+    if not (a.cycle and a.step):
+        raise SystemExit("use --ref1 A|B|C, ou --cycle e --step")
+    d, h = c.step(a.cycle, a.step)
+    imgs, aspect, text, card = P.generation(c.sheet, c.arch, c.view, a.cycle, d, h)
+    show_generation([(c.p("raw", "ref1.png"), imgs[0][1]), (card, imgs[1][1])], aspect, text, c.raw(a.cycle, a.step))
+
+
+def cmd_status(a):
+    c = Char(a.char)
+    print("ref1:", "ok" if os.path.exists(c.p("raw", "ref1.png")) else "falta")
+    for s, d, h in F.steps(c.arch, c.view, a.cycle):
+        r = "imagem ok" if os.path.exists(c.raw(a.cycle, s)) else "imagem falta"
+        t = "tira ok" if os.path.exists(c.strip(a.cycle, s)) else "tira falta"
+        print(f"{s}: {r}, {t}")
+    if c.f["layout"] == "halves":
+        for d in F.VIEWS[c.view]["dirs"]:
+            print(f"{d} junto:", "ok" if os.path.exists(c.strip(a.cycle, d)) else "falta")
+    print("folha:", "ok" if os.path.exists(c.out(a.cycle)) else "falta")
+
+
+# ---------------------------------------------------------------- check
+def cmd_check(a):
+    c = Char(a.char)
+    d, h = c.step(a.cycle, a.step)
+    image = a.image or c.raw(a.cycle, a.step)
+    im = Image.open(image)
+    size = im.size
+    print(f"tamanho {size[0]}x{size[1]} (o site grátis dá {F.SITE_WIDTH[F.aspect(c.arch)]} de largura)")
+    rows = 2 if c.f["layout"] == "2x4" else 1
+    W, H = size
+    x = mask_of(image, size)
+    scores = {}
+    for cyc in F.VIEWS[c.view]["cycles"]:
+        for hh in (("h0", "h1") if c.f["layout"] == "halves" else (None,)):
+            try:
+                card = F.card(c.arch, c.view, cyc, d, hh)
+            except SystemExit:
+                continue
+            m = mask_of(card, size)
+            vals = []
+            for r in range(rows):
+                for k in range(4):
+                    ys = slice(r * H // rows, (r + 1) * H // rows)
+                    xs = slice(k * W // 4, (k + 1) * W // 4)
+                    cm = m[ys, xs]
+                    yy = np.where(cm.any(1))[0]
+                    if not len(yy):
+                        continue
+                    band = slice(int(yy.max() - (yy.max() - yy.min()) * c.f["leg"]), yy.max() + 1)
+                    vals.append(iou(x[ys, xs][band], cm[band]))
+            scores[(cyc, hh)] = vals
+    best = max(scores, key=lambda k: np.mean(scores[k]))
+    for k, v in sorted(scores.items(), key=lambda kv: -np.mean(kv[1]))[:3]:
+        print(f"pernas x {k[0]} {k[1] or ''}: " + " ".join(f"{s:.2f}" for s in v) + f"  (média {np.mean(v):.2f})")
+    want = (a.cycle, h)
+    print(f"POSES = {best[0]} {best[1] or ''}".rstrip() + ("" if best == want else f"   <- ERRADO: o pedido era {a.cycle} {h or ''}"))
+    prev = None
+    if h == "h1":
+        prev = c.raw(a.cycle, a.step.replace("h1", "h0"))
+    if a.against:
+        prev = a.against
+    if prev and os.path.exists(prev):
+        same = iou(x, mask_of(prev, size))
+        pix = np.abs(np.asarray(im.convert("RGB")).astype(int)
+                     - np.asarray(Image.open(prev).convert("RGB").resize(size)).astype(int)).mean()
+        print(f"contra {os.path.basename(prev)}: silhueta {same:.3f}, diferença média de cor {pix:.1f}")
+        if same > 0.99 and pix < 4:
+            print("CÓPIA: a imagem repete a outra; o site devolveu a anterior.")
+
+
+# ---------------------------------------------------------------- extract
+def cmd_extract(a):
+    c = Char(a.char)
+    d, h = c.step(a.cycle, a.step)
+    image = a.image or c.raw(a.cycle, a.step)
+    out = c.strip(a.cycle, a.step)
+    lay = {"halves": "1x4"}.get(c.f["layout"], c.f["layout"])
+    cmd = [sys.executable, os.path.join(NB3_TOOLS, "extract_nb3_strip.py"), "--input", image,
+           "--archetype", c.arch, "--layout", lay, "--ref2", F.card(c.arch, c.view, a.cycle, d, h), "--output", out]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode:
+        sys.exit(res.stderr)
+    s = rgba(out)
+    fringe = int(purple_fringe(s).sum())
+    s = clean(s)
+    Image.fromarray(s).save(out)
+    lo, hi = c.f["height"]
+    bad = 0
+    for i, f in enumerate(frames(s, c.cell)):
+        ys, xs = np.where(f[..., 3] > 0)
+        if not len(ys):
+            print(f"quadro {i + 1}: VAZIO")
+            bad += 1
+            continue
+        hgt = ys.max() - ys.min() + 1
+        ok = lo - 2 <= hgt <= hi + 2 or a.cycle == "jump"
+        bad += not ok
+        print(f"quadro {i + 1}: altura {hgt} px (linhas {ys.min()}-{ys.max()}), x {xs.min()}-{xs.max()}" + ("" if ok else "   <- FORA"))
+    print(f"franja roxa trocada pelo contorno: {fringe} px")
+    print(out)
+    print("ALTURAS OK" if not bad else f"ALTURAS: {bad} quadro(s) fora de {lo}-{hi} px")
+
+
+# ---------------------------------------------------------------- join / mirror
+def need_halves(c):
+    if c.f["layout"] != "halves":
+        raise SystemExit(f"{c.arch} não usa metades: a extração já dá a tira inteira")
+
+
+def cmd_join(a):
+    c = Char(a.char)
+    need_halves(c)
+    h0, h1 = rgba(c.strip(a.cycle, f"{a.dir}_h0")), rgba(c.strip(a.cycle, f"{a.dir}_h1"))
+    if a.head != "none":
+        src, dst = (h0, h1) if a.head == "h0" else (h1, h0)
+        for i, (fs, fd) in enumerate(zip(frames(src, c.cell), frames(dst, c.cell))):
+            ts, ls, rs = head_box(fs, a.head_rows)
+            td, ld, rd = head_box(fd, a.head_rows)
+            dy, dx = td - ts, ld - ls
+            head = np.roll(np.roll(fs, dy, 0), dx, 1)
+            cut = td + a.neck
+            fd[:cut] = head[:cut]
+            print(f"quadro {i + 1}: cabeça movida dy={dy} dx={dx}; larguras {rs - ls} e {rd - ld}")
+    out = c.strip(a.cycle, a.dir)
+    Image.fromarray(clean(np.concatenate([h0, h1], 1))).save(out)
+    print(out)
+
+
+def cmd_mirror(a):
+    """Plano B para direções de frente e de costas: quadros 5-8 = corpo espelhado dos quadros 1-4, cabeça original."""
+    c = Char(a.char)
+    need_halves(c)
+    if F.DIRS[a.dir][0] not in ("front", "back"):
+        raise SystemExit("o espelho só serve de frente ou de costas: de lado ou na diagonal ele anda para o lado oposto")
+    h0 = rgba(c.strip(a.cycle, f"{a.dir}_h0"))
+    out = []
+    for f in frames(h0, c.cell):
+        ys, xs = np.where(f[..., 3] > 0)
+        cx = (xs.min() + xs.max()) / 2
+        m = np.roll(f[:, ::-1], int(round(cx - (c.cell - 1 - cx))), axis=1).copy()
+        cut = ys.min() + a.neck
+        m[:cut] = f[:cut]
+        out.append(m)
+    path = c.strip(a.cycle, f"{a.dir}_h1")
+    if os.path.exists(path):
+        shutil.copy(path, os.path.splitext(path)[0] + "_generated.png")
+    Image.fromarray(clean(np.concatenate(out, 1))).save(path)
+    print(path)
+
+
+# ---------------------------------------------------------------- sheet
+def cmd_sheet(a):
+    c = Char(a.char)
+    if c.f["layout"] == "halves":
+        missing = [d for d in F.VIEWS[c.view]["dirs"] if not os.path.exists(c.strip(a.cycle, d))]
+        if missing:
+            raise SystemExit("falta juntar: " + ", ".join(missing))
+    out = c.out(a.cycle)
+    cmd = [sys.executable, os.path.join(NB3_TOOLS, "assemble_sheet.py"), "--perspective", c.view,
+           "--archetype", c.arch, "--input-dir", c.p("strips"), "--prefix", c.prefix(a.cycle), "--output", out, "--emit-meta"]
+    if a.lock_head:
+        cmd.append("--lock-head")
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode:
+        sys.exit(res.stderr)
+    meta = json.load(open(os.path.splitext(out)[0] + ".meta.json", encoding="utf-8"))
+    qc = meta["qc"]
+    print(f"folha {meta['sheetSize']}, linhas {meta['rows']}, passou: {qc['pass']}")
+    for v in qc.values():
+        if isinstance(v, list):
+            for r in v:
+                if isinstance(r, dict) and "dir" in r:
+                    print(f"  {r['dir']}: pé flutuando {r.get('floatingFootAlert')}, cabeça muda {r.get('headPixelBoilPct')}% dos pixels, "
+                          f"balanço {r.get('bobSpanPx')} px, cabeça para o lado {r.get('headCxWobblePx')} px")
+    print(out)
+
+
+# ---------------------------------------------------------------- adopt
+def same_pixels(x, y):
+    return bool(((x[..., 3] > 0) == (y[..., 3] > 0)).all()
+                and not (np.abs(x[..., :3].astype(int) - y[..., :3].astype(int)).sum(2)[y[..., 3] > 0] > 30).any())
+
+
+def cmd_adopt(a):
+    c = Char(a.char)
+    sheet = c.out(a.cycle)
+    ed, cur = rgba(a.edited), rgba(sheet)
+    if ed.shape != cur.shape:
+        sys.exit(f"tamanhos diferentes: {ed.shape} x {cur.shape}")
+    cell, rows = c.cell, SHEET_ROWS[c.view]
+    both = (ed[..., 3] > 0) & (cur[..., 3] > 0)
+    changed = ((ed[..., 3] > 0) != (cur[..., 3] > 0)) | \
+        (both & (np.abs(ed[..., :3].astype(int) - cur[..., :3].astype(int)).sum(2) > 30))
+    for r, d in enumerate(rows):
+        cells = [int(changed[r * cell:(r + 1) * cell, k * cell:(k + 1) * cell].sum()) for k in range(cur.shape[1] // cell)]
+        if any(cells):
+            print(f"{d}: pixels mudados por quadro {cells}")
+    for m, src in F.VIEWS[c.view]["mirrored"].items():
+        rs, rm = rows.index(src), rows.index(m)
+        e = ed[rs * cell:(rs + 1) * cell]
+        mirrored = np.concatenate([np.asarray(ImageOps.mirror(Image.fromarray(f))) for f in frames(e, cell)], 1)
+        print(f"{m} igual ao espelho do {src}:", same_pixels(mirrored, ed[rm * cell:(rm + 1) * cell]))
+    if not changed.any():
+        print("nada mudou")
+        return
+    base = os.path.splitext(sheet)[0]
+    shutil.copy(sheet, base + "_before_edit.png")
+    ed = clean(ed)
+    Image.fromarray(ed).save(sheet)
+    for r, d in enumerate(rows):
+        if d in F.VIEWS[c.view]["mirrored"]:
+            continue
+        strip = c.strip(a.cycle, d)
+        if changed[r * cell:(r + 1) * cell].any() and os.path.exists(strip):
+            shutil.copy(strip, os.path.splitext(strip)[0] + "_before_edit.png")
+            Image.fromarray(ed[r * cell:(r + 1) * cell]).save(strip)
+            print("tira atualizada:", strip)
+    print("folha adotada; a anterior ficou em", base + "_before_edit.png")
+
+
+# ---------------------------------------------------------------- gifs
+def save_gif(imgs, path, ms):
+    qs = []
+    for f in imgs:
+        bg = Image.new("RGBA", f.size, (255, 0, 255, 255))
+        bg.alpha_composite(f)
+        qs.append(bg.convert("RGB").quantize(colors=255, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE))
+    pal = qs[0].getpalette()
+    key = next(i for i in range(len(pal) // 3) if pal[i * 3:i * 3 + 3] == [255, 0, 255])
+    qs[0].save(path, save_all=True, append_images=qs[1:], duration=ms, loop=0, disposal=2, transparency=key)
+    leak = 0
+    for fr in ImageSequence.Iterator(Image.open(path)):
+        x = np.asarray(fr.convert("RGBA")).astype(int)
+        leak += int(((x[..., 3] > 0) & (x[..., 0] > 240) & (x[..., 1] < 20) & (x[..., 2] > 240)).sum())
+    print(path, "magenta visível:", leak)
+
+
+def cmd_gifs(a):
+    c = Char(a.char)
+    cell = c.cell
+    ms = a.ms or GIF_MS.get(c.view, {}).get(a.cycle) or F.FRAME_MS[a.cycle]
+    scale = a.scale or max(2, 384 // cell)
+    sh = Image.open(c.out(a.cycle)).convert("RGBA")
+    out = c.p("out", "gif")
+    os.makedirs(out, exist_ok=True)
+    n = sh.width // cell
+    rows = SHEET_ROWS[c.view][:sh.height // cell]
+    for r, d in enumerate(rows):
+        imgs = [sh.crop((i * cell, r * cell, (i + 1) * cell, (r + 1) * cell)).resize((cell * scale,) * 2, Image.NEAREST)
+                for i in range(n)]
+        save_gif(imgs, os.path.join(out, f"{c.prefix(a.cycle)}_{d}.gif"), ms)
+    k = len(rows)
+    big = max(1, 256 // cell)
+    imgs = []
+    for i in range(n):
+        canvas = Image.new("RGBA", (cell * k, cell), (0, 0, 0, 0))
+        for r in range(k):
+            canvas.alpha_composite(sh.crop((i * cell, r * cell, (i + 1) * cell, (r + 1) * cell)), (r * cell, 0))
+        imgs.append(canvas.resize((cell * k * big, cell * big), Image.NEAREST))
+    save_gif(imgs, os.path.join(out, f"{c.prefix(a.cycle)}_all.gif"), ms)
+    print(f"{ms} ms por quadro")
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    cycles = sorted({c for v in F.VIEWS.values() for c in v["cycles"]})
+
+    def add(name, fn, cycle=False, step=False):
+        p = sub.add_parser(name)
+        p.set_defaults(fn=fn)
+        if name not in ("formats",):
+            p.add_argument("--char", required=True, help="pasta do personagem, com ficha.json")
+        if cycle:
+            p.add_argument("--cycle", required=cycle == "req", default=None if cycle == "req" else None, choices=cycles)
+        if step:
+            p.add_argument("--step", required=step == "req", help="S_h0, S_h1, E_h0... ou S, SE, R... (veja status)")
+        return p
+
+    add("formats", cmd_formats)
+    p = add("new", cmd_new)
+    p.add_argument("--arch", required=True, choices=list(F.FORMATS)); p.add_argument("--view", required=True, choices=list(F.VIEWS))
+    p = add("refs", cmd_refs)
+    p.add_argument("--sheet", required=True); p.add_argument("--frames", type=int, required=True); p.add_argument("--names", required=True)
+    p = add("prompt", cmd_prompt, cycle="opt", step="opt")
+    p.add_argument("--ref1", choices=["A", "B", "C"]); p.add_argument("--source", help="a imagem do usuário, em A e B")
+    add("status", cmd_status, cycle="req")
+    p = add("check", cmd_check, cycle="req", step="req")
+    p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png"); p.add_argument("--against")
+    p = add("extract", cmd_extract, cycle="req", step="req")
+    p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png")
+    p = add("join", cmd_join, cycle="req")
+    p.add_argument("--dir", required=True); p.add_argument("--head", default="none", choices=["h0", "h1", "none"])
+    p.add_argument("--head-rows", type=int, default=16); p.add_argument("--neck", type=int, default=20)
+    p = add("mirror", cmd_mirror, cycle="req")
+    p.add_argument("--dir", required=True); p.add_argument("--neck", type=int, default=21)
+    p = add("sheet", cmd_sheet, cycle="req")
+    p.add_argument("--lock-head", action="store_true")
+    p = add("adopt", cmd_adopt, cycle="req")
+    p.add_argument("--edited", required=True)
+    p = add("gifs", cmd_gifs, cycle="req")
+    p.add_argument("--scale", type=int); p.add_argument("--ms", type=int)
+
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
