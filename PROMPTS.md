@@ -17,7 +17,8 @@ Os campos ficam em inglês, que é como o modelo de imagem responde melhor. Escr
 | `face_side` | rosto de perfil (de lado, e todo rosto no `side2`) | `ZERO white sclera, ZERO catchlight, ZERO mouth line; small nose bump, serious expression.` |
 | `outfit_side` | como a roupa aparece de lado | `the same long dark slate-blue coat with a high closed collar, reaching the hips; the mustard-yellow strip shows only as a thin yellow line on the right-hand edge of the coat. The charcoal trousers and black shoes stay clearly visible under the coat on every frame.` |
 | `outfit_back` | as costas da roupa, com o que a arte original mostra de costas | `the same long dark slate-blue coat, high collar, reaching the hips, seen from the back, with a center back seam; a narrow mustard-yellow band runs across the back of the collar. The charcoal trousers and black shoes stay clearly visible under the coat on every frame.` |
-| `palette` | paleta e luz | `Muted, desaturated palette suited to a dark house lit by a flashlight. Top-left key light.` |
+| `palette` | paleta e luz; opcional quando o estilo do projeto já diz (aí, só o que é deste personagem) | `Muted, desaturated palette suited to a dark house lit by a flashlight. Top-left key light.` |
+| `style` | outro arquivo de estilo, ou `none` para nenhum (opcional; padrão, o `pixel_estilo.json` achado subindo as pastas) | `../../pixel_estilo.json` |
 | `palette_hex` | a paleta travada, que `walk.py palette` tira do `ref1` aprovado; não vai no prompt, só no `extract` | `["#29202D", "#602935", ...]` |
 
 ### O rosto pelo formato
@@ -41,4 +42,5 @@ Cada parte entrou por uma falha que aconteceu no site:
 - **ROLE OF EACH IMAGE:** diz que a Imagem 1 é só aparência e a Imagem 2 é só pose; sem isso, o site desenha o personagem parado como no `ref1`.
 - **Virar o personagem** (de lado, de costas, na diagonal): o `ref1` está de frente, e sem a ordem explícita o rosto aparece nas costas.
 - **THE POSES:** a pose de cada quadro em palavras (qual pé vai à frente, quanto, e o balanço da cabeça), lida das cores dos bonecos: prata = braço e perna direitos, ardósia = esquerdos. Só com a figura, o site repetiu as poses da metade anterior.
+- **Estilo do projeto:** com `pixel_estilo.json`, a luz, o contorno e a sombra saem dele em todos os prompts, e a âncora entra no `ref1` no lugar da imagem de acabamento; assim personagens e objetos do mesmo jogo combinam.
 - **STRICT GRID:** o tamanho da grade e do corpo em pixels do desenho; sem isso, o personagem encolhe ou ganha detalhe mais fino que a grade.

@@ -5,6 +5,7 @@ Skill do Claude para criar um personagem em pixel art com animações de andar, 
 - **Vistas:** top-down de 4 direções, isométrica de 8 direções ou de lado (plataforma).
 - **Tamanhos:** 32, 48 ou 64 px por quadro.
 - **Ponto de partida:** um sprite que o jogo já tem, um desenho ou foto, ou só uma descrição.
+- **Estilo do projeto:** lê o `pixel_estilo.json` do jogo (paleta, luz, contorno, imagem âncora), o mesmo arquivo da skill nb3-objetos, para personagens e objetos combinarem. Sem ele, funciona como antes.
 
 ## Conteúdo
 

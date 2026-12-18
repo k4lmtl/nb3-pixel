@@ -6,7 +6,8 @@ o formato e a vista vêm da ficha. Os bonecos ficam em ../cards e as ferramentas
 montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
 
     python walk.py formats
-    python walk.py new     --char pixel_chars/x --arch studio_64 --view topdown4
+    python walk.py style   --from pixel_chars/x                 (mostra o estilo do projeto; --new cria)
+    python walk.py new     --char pixel_chars/x --arch studio_64 --view topdown4   (com estilo, os dois são opcionais)
     python walk.py refs    --char pixel_chars/x --sheet art/x.png --frames 3 [--rows 2] --names S,N,E[,...]
     python walk.py prompt  --char pixel_chars/x --ref1 A --source refs/current_S.png
     python walk.py check   --char pixel_chars/x --ref1
@@ -34,6 +35,7 @@ from PIL import Image, ImageOps, ImageSequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import estilo as ES  # noqa: E402
 import formats as F  # noqa: E402
 import palette as PAL  # noqa: E402
 import prompts as P  # noqa: E402
@@ -57,14 +59,13 @@ class Char:
         self.view = self.sheet["view"]
         self.f = F.fmt(self.arch)
         self.cell = self.f["cell"]
+        self.style = ES.find_and_load(self.dir, self.sheet.get("style"))
 
     def outline(self):
-        """Cor do contorno: a mais escura da paleta; sem paleta, preto puro no side2 e quase preto nas outras."""
-        pal = self.sheet.get("palette_hex")
-        if pal:
-            cols = PAL.from_hex(pal)
-            return tuple(int(v) for v in cols[np.argmin(cols @ np.array([0.299, 0.587, 0.114]))]) + (255,)
-        return (0, 0, 0, 255) if self.view == "side2" else OUTLINE
+        """Cor do contorno: preto se o estilo pede; senão a mais escura da paleta (a da ficha, ou a do projeto);
+        sem paleta, preto puro no side2 e quase preto nas outras."""
+        fallback = (0, 0, 0, 255) if self.view == "side2" else OUTLINE
+        return ES.outline_rgba(self.style, fallback, self.sheet.get("palette_hex"))
 
     def frame_ms(self, cycle):
         return GIF_MS.get(self.view, {}).get(cycle) or F.FRAME_MS[cycle]
@@ -152,6 +153,16 @@ def cmd_formats(a):
 
 
 def cmd_new(a):
+    st = ES.find_and_load(os.path.dirname(os.path.abspath(a.char)))
+    if st:
+        print("estilo do projeto:", st["_path"])
+        for key in ("arch", "view"):
+            if getattr(a, key) is None:
+                setattr(a, key, st.get(key) or None)
+            elif st.get(key) and getattr(a, key) != st[key]:
+                print(f"aviso: o estilo do projeto diz {key} = {st[key]}, e este personagem vai usar {getattr(a, key)}")
+    if not (a.arch and a.view):
+        raise SystemExit("diga --arch e --view (ou crie o estilo do projeto com walk.py style --new)")
     f = F.fmt(a.arch)
     if a.view not in f["views"]:
         raise SystemExit(f"{a.arch} só tem as vistas {', '.join(f['views'])}")
@@ -162,6 +173,8 @@ def cmd_new(a):
         raise SystemExit(f"já existe: {fp}")
     sheet = {"name": os.path.basename(os.path.abspath(a.char)), "arch": a.arch, "view": a.view,
              "role": "", "hair": "", "outfit": "", "accent": "", "skin": "", "face_front": "", "palette": ""}
+    if st and ES.has_palette_text(st):
+        print("palette: opcional, porque o estilo do projeto já diz a paleta e a luz; escreva só o que é deste personagem")
     fams = {F.DIRS[d][0] for d in F.VIEWS[a.view]["dirs"]}
     if "side" in fams:
         sheet.update(face_side="", outfit_side="")
@@ -211,7 +224,7 @@ def show_generation(images, aspect, text, save_as):
 def cmd_prompt(a):
     c = Char(a.char)
     if a.ref1:
-        imgs, aspect, text = P.ref1(c.sheet, c.arch, c.view, a.ref1)
+        imgs, aspect, text = P.ref1(c.sheet, c.arch, c.view, a.ref1, c.style)
         paths = []
         for kind, what in imgs:
             if kind == "source":
@@ -221,13 +234,18 @@ def cmd_prompt(a):
             elif kind == "pose":
                 paths.append((os.path.join(F.CARDS, c.arch, c.view, "ref_pose_idle_R.png"), what))
             else:
-                paths.append((F.style_image(c.arch), what))
+                anchor = ES.anchor_path(c.style) if c.style else None
+                paths.append((anchor or F.style_image(c.arch), what))
+        if c.style:
+            print("ESTILO DO PROJETO:", c.style["_path"])
         show_generation(paths, aspect, text, c.p("raw", "ref1.png"))
         return
     if not (a.cycle and a.step):
         raise SystemExit("use --ref1 A|B|C, ou --cycle e --step")
     d, h = c.step(a.cycle, a.step)
-    imgs, aspect, text, card = P.generation(c.sheet, c.arch, c.view, a.cycle, d, h)
+    imgs, aspect, text, card = P.generation(c.sheet, c.arch, c.view, a.cycle, d, h, c.style)
+    if c.style:
+        print("ESTILO DO PROJETO:", c.style["_path"])
     show_generation([(c.p("raw", "ref1.png"), imgs[0][1]), (card, imgs[1][1])], aspect, text, c.raw(a.cycle, a.step))
 
 
@@ -237,16 +255,32 @@ def cmd_palette(a):
     if not os.path.exists(src):
         raise SystemExit(f"sem ref1: {src}")
     n = a.colors or PAL.DEFAULT_COLORS.get(c.arch, 20)
-    hexes, used = PAL.build(src, n)
+    project = (c.style or {}).get("palette_hex") or []
+    if a.only_style:
+        if not project:
+            raise SystemExit("o estilo do projeto não tem palette_hex")
+        hexes, used = list(project), 0
+    else:
+        hexes, used = PAL.build(src, n)
     fp = c.p("ficha.json")
     sheet = json.load(open(fp, encoding="utf-8"))
     old = sheet.get("palette_hex")
+    if project and not a.only_style and not a.own:
+        hexes, from_proj = ES.merge_palette(hexes, project)
+        print(f"todas as {len(hexes)} cores são da paleta do projeto" if from_proj == len(hexes) else
+              f"{from_proj} das {len(hexes)} cores agora são as da paleta do projeto; as outras são só deste personagem")
+    elif c.style and not project and not a.only_style:
+        print("o estilo do projeto ainda não tem paleta; para esta ser a do projeto: walk.py style --from "
+              f"{a.char} --palette-from {src}")
     sheet["palette_hex"] = hexes
     json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     sw = c.p("out", "palette.png")
     os.makedirs(os.path.dirname(sw), exist_ok=True)
     PAL.swatch(hexes, sw)
-    print(f"{len(hexes)} cores (pedidas {n}), tiradas de {used} px lisos de {os.path.basename(src)}:")
+    if a.only_style:
+        print(f"{len(hexes)} cores, todas da paleta do projeto ({c.style['_path']}):")
+    else:
+        print(f"{len(hexes)} cores (pedidas {n}), tiradas de {used} px lisos de {os.path.basename(src)}:")
     print(" ".join(hexes))
     if old and old != hexes:
         print("a paleta anterior foi trocada: refaça o extract das gerações já extraídas")
@@ -255,6 +289,7 @@ def cmd_palette(a):
 
 def cmd_status(a):
     c = Char(a.char)
+    print("estilo do projeto:", c.style["_path"] if c.style else "nenhum")
     print("ref1:", "ok" if os.path.exists(c.p("raw", "ref1.png")) else "falta")
     print("paleta:", f"{len(c.sheet['palette_hex'])} cores" if c.sheet.get("palette_hex") else "falta (walk.py palette)")
     for s, d, h in F.steps(c.arch, c.view, a.cycle):
@@ -685,7 +720,7 @@ def main():
     def add(name, fn, cycle=False, step=False):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
-        if name not in ("formats",):
+        if name not in ("formats", "style"):
             p.add_argument("--char", required=True, help="pasta do personagem, com ficha.json")
         if cycle:
             p.add_argument("--cycle", required=cycle == "req", default=None if cycle == "req" else None, choices=cycles)
@@ -694,8 +729,10 @@ def main():
         return p
 
     add("formats", cmd_formats)
+    ES.add_command(sub, ES.cmd_style)
     p = add("new", cmd_new)
-    p.add_argument("--arch", required=True, choices=list(F.FORMATS)); p.add_argument("--view", required=True, choices=list(F.VIEWS))
+    p.add_argument("--arch", choices=list(F.FORMATS), help="padrão: o do estilo do projeto")
+    p.add_argument("--view", choices=list(F.VIEWS), help="padrão: a do estilo do projeto")
     p = add("refs", cmd_refs)
     p.add_argument("--sheet", required=True); p.add_argument("--frames", type=int, required=True, help="desenhos por linha")
     p.add_argument("--rows", type=int, default=1, help="linhas da folha"); p.add_argument("--names", required=True, help="nomes linha por linha; - pula")
@@ -710,6 +747,8 @@ def main():
     p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta da ficha")
     p = add("palette", cmd_palette)
     p.add_argument("--image", help="padrão: raw/ref1.png"); p.add_argument("--colors", type=int, help="padrão: 16 a 24 pelo formato")
+    p.add_argument("--own", action="store_true", help="não junta com a paleta do projeto")
+    p.add_argument("--only-style", action="store_true", help="usa só a paleta do projeto")
     p = add("join", cmd_join, cycle="req")
     p.add_argument("--dir", required=True); p.add_argument("--head", choices=["h0", "h1", "none"], help="padrão: a escolha guardada na ficha (head_half)")
     p.add_argument("--head-rows", type=int, default=16); p.add_argument("--neck", type=int, default=20)
