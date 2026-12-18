@@ -3,9 +3,9 @@ nb3-objetos
 SKILL.md, PROMPTS.md, tools/obj.py, tools/prompts.py, tools/layout.py, tools/estilo.py e
 tools/palette.py: escritos para esta skill e para a nb3-site.
 
-cards/style/<formato>.png (as imagens de acabamento) vêm da skill nb3-pixel-character-craft:
-CC0 1.0, domínio público.
+cards/style/<formato>.png (as imagens de acabamento, objetos de exemplo): geradas para este
+projeto no site do Gemini e limpas na grade de pixels para esta skill.
 
-tools/grade.py adapta funções de tools/nb3/extract_nb3_strip.py da mesma skill
+tools/grade.py adapta funções de tools/nb3/extract_nb3_strip.py da skill nb3-pixel-character-craft
 (achar a grade virtual, amostrar os blocos, tirar o fundo magenta): licença MIT,
 com o aviso completo em tools/LICENSE-nb3, que deve acompanhar as cópias.

@@ -143,7 +143,7 @@ class Group:
         p = os.path.join(STYLE_CARDS, f"{arch}.png")
         if not os.path.exists(p):
             p = os.path.join(STYLE_CARDS, "cozy_48.png")
-        return p, "a imagem de acabamento (só o tamanho do pixel, o contorno e o sombreado)"
+        return p, "a imagem de acabamento, com objetos de exemplo (só o tamanho do pixel, o contorno e o sombreado; os objetos dela não vão para a folha)"
 
     def palette(self):
         own = self.sheet.get("palette_hex")

@@ -10,7 +10,7 @@ Os textos ficam em inglês, que é como o modelo de imagem responde melhor. `obj
 |---|---|---|
 | `kind` | `objeto` (no mundo, na câmera do jogo, apoiado no chão) ou `icone` (inventário, de frente, centrado) | `objeto` |
 | `view` | a vista dos personagens: `topdown4`, `iso8` ou `side2`; padrão, a do estilo | `topdown4` |
-| `arch` | o formato dos personagens, para a imagem de acabamento; padrão, o do estilo | `chibi_32` |
+| `arch` | o formato dos personagens, que escolhe a imagem de acabamento (objetos de exemplo com o nível de detalhe daquele tamanho); padrão, o do estilo | `chibi_32` |
 | `palette` | paleta e luz só deste grupo; opcional quando o estilo já diz | `Warm torch-lit dungeon colors.` |
 | `style` | outro arquivo de estilo, ou `none` para nenhum (opcional) | `../../pixel_estilo.json` |
 | `items` | a lista de objetos, um por caixa | veja abaixo |
@@ -44,7 +44,7 @@ O tamanho manda no quanto de detalhe cabe: um item de 8×8 é uma silhueta e dua
 ## O que cada parte do prompt faz
 
 - **Conversa nova:** na mesma conversa, o site devolve a imagem anterior.
-- **ROLE OF EACH IMAGE:** a Imagem 1 dá só o visual (tamanho do pixel, contorno, sombra, luz), sem desenhar o personagem dela; numa animação, a Imagem 1 é o próprio item aprovado, para todos os quadros serem o mesmo objeto. A Imagem 2 é só o lugar e o tamanho.
+- **ROLE OF EACH IMAGE:** a Imagem 1 dá só o visual (tamanho do pixel, contorno, sombra, luz), sem copiar os objetos de exemplo nem o personagem de uma âncora; numa animação, a Imagem 1 é o próprio item aprovado, para todos os quadros serem o mesmo objeto. A Imagem 2 é só o lugar e o tamanho.
 - **As caixas cinza com xadrez:** cada caixa tem o tamanho do item em blocos e o xadrez marca o tamanho de um bloco, para o site desenhar no tamanho certo e na grade certa. O prompt manda não desenhar caixa nem xadrez; se o site desenhar mesmo assim, `plan --plain` tira o xadrez.
 - **A lista por linha, da esquerda para a direita, com o formato de cada caixa** (alta, larga, quadrada): só pela figura, o site troca objetos de lugar.
 - **CAMERA:** a mesma câmera dos personagens, para os objetos ficarem no mundo do jogo; ícones ficam de frente.

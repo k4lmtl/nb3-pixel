@@ -94,7 +94,8 @@ def _image1(kind):
         return ("- Image 1 shows the object, already approved. Draw that SAME object in every frame: same shape, size,\n"
                 "  colors, outline and pixel size. Only what the frames below describe changes.")
     return ("- Image 1 shows the project's pixel-art look. Use it ONLY for the pixel block size, the outline, the shading,\n"
-            "  the light direction and the color mood. Do NOT draw anything from Image 1: no character, no clothes, no face.")
+            "  the light direction and the color mood. Do NOT copy anything from Image 1: none of its objects or characters;\n"
+            "  draw only the objects listed below.")
 
 
 def _boxes_rule(plain, anim=False):
