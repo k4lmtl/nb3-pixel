@@ -5,7 +5,7 @@ description: Personagem em pixel art com animações de andar, correr, ficar par
 
 # Personagem animado no site grátis do Nano Banana
 
-O usuário gera as imagens no site do Gemini; você entrega cada geração pronta no chat, confere cada imagem que volta e monta a folha. Tudo vem nesta pasta: os bonecos cinza (as cartas) e as imagens de acabamento em `cards/`, as ferramentas em `tools/`. Precisa só de Python com `pillow` e `numpy`.
+O usuário gera as imagens no site do Gemini; você entrega cada geração pronta no chat, confere cada imagem que volta e monta a folha. Tudo vem nesta pasta: os bonecos cinza (as cartas, num zip por formato, que as ferramentas extraem sozinhas na primeira vez para uma pasta de cache) e as imagens de acabamento em `cards/`, as ferramentas em `tools/`. Precisa só de Python com `pillow` e `numpy`.
 
 Ferramentas: `python <pasta desta skill>/tools/walk.py <comando>` (a pasta onde está este SKILL.md), com `--help` em cada comando. O personagem mora numa pasta (`pixel_chars/<nome>/`) com `ficha.json`, `refs/`, `raw/`, `strips/` e `out/`; o formato e a vista vêm da ficha, e os nomes dos arquivos, das ferramentas. Num projeto Godot, ponha um `.gdignore` em `pixel_chars/`.
 

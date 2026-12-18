@@ -2,7 +2,7 @@
 
 Cada subcomando repete uma operação que, feita à mão, dava resultados diferentes a cada vez.
 O personagem mora numa pasta (pixel_chars/<nome>/) com ficha.json, refs/, raw/, strips/ e out/;
-o formato e a vista vêm da ficha. Os bonecos ficam em ../cards e as ferramentas de extração e
+o formato e a vista vêm da ficha. Os bonecos ficam em ../cards (um zip por formato) e as ferramentas de extração e
 montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
 
     python walk.py formats
@@ -232,7 +232,7 @@ def cmd_prompt(a):
                     raise SystemExit("--source <imagem do usuário> é obrigatório em A e B")
                 paths.append((os.path.abspath(a.source), what))
             elif kind == "pose":
-                paths.append((os.path.join(F.CARDS, c.arch, c.view, "ref_pose_idle_R.png"), what))
+                paths.append((F.card_file(c.arch, c.view, "ref_pose_idle_R.png"), what))
             else:
                 anchor = ES.anchor_path(c.style) if c.style else None
                 paths.append((anchor or F.style_image(c.arch), what))

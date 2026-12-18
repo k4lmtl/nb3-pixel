@@ -5,13 +5,19 @@ ESQUERDOS, cinza médio = cabeça e cintura, quase preto = contorno. Daí sai a 
 poses de cada carta, que o prompt leva junto com a imagem.
 """
 
+import hashlib
 import os
+import tempfile
+import zipfile
 
 import numpy as np
 from PIL import Image
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CARDS = os.path.join(SKILL, "cards")
+# As cartas de cada formato vêm num zip (cards/<formato>.zip), porque o claude.ai aceita no máximo
+# 200 arquivos por skill. Na primeira vez o formato é extraído para uma pasta de cache gravável
+# (a pasta da skill pode ser só leitura). NB3_CACHE escolhe outra pasta de cache.
 
 SILVER = (216, 220, 227)
 SLATE = (94, 98, 107)
@@ -108,13 +114,59 @@ def steps(arch, view, cycle):
     return out
 
 
+def _cache_root():
+    env = os.environ.get("NB3_CACHE")
+    places = [env] if env else []
+    places += [os.path.join(os.path.expanduser("~"), ".cache", "nb3-character"),
+               os.path.join(tempfile.gettempdir(), "nb3-character")]
+    for place in places:
+        try:
+            os.makedirs(place, exist_ok=True)
+            probe = tempfile.NamedTemporaryFile(dir=place, delete=True)
+            probe.close()
+            return place
+        except OSError:
+            continue
+    raise SystemExit("nenhuma pasta gravável para extrair as cartas (defina NB3_CACHE)")
+
+
+def card_dir(arch):
+    """Pasta com as cartas do formato, extraída de cards/<formato>.zip na primeira vez."""
+    zpath = os.path.join(CARDS, f"{arch}.zip")
+    if not os.path.exists(zpath):
+        raise SystemExit(f"cartas do formato não existem: {zpath}")
+    with open(zpath, "rb") as fh:
+        tag = hashlib.sha256(fh.read()).hexdigest()[:12]
+    root = _cache_root()
+    out = os.path.join(root, f"{arch}-{tag}")
+    if os.path.isdir(out):
+        return out
+    tmp = tempfile.mkdtemp(dir=root, prefix=f".{arch}-")
+    with zipfile.ZipFile(zpath) as z:
+        for name in z.namelist():
+            target = os.path.realpath(os.path.join(tmp, name))
+            if not target.startswith(os.path.realpath(tmp) + os.sep):
+                raise SystemExit(f"caminho inválido dentro de {zpath}: {name}")
+        z.extractall(tmp)
+    try:
+        os.replace(tmp, out)
+    except OSError:          # outra execução extraiu ao mesmo tempo
+        if not os.path.isdir(out):
+            raise
+    return out
+
+
+def card_file(arch, view, name):
+    path = os.path.join(card_dir(arch), view, name)
+    if not os.path.exists(path):
+        raise SystemExit(f"carta não existe: {arch}.zip/{view}/{name}")
+    return path
+
+
 def card(arch, view, cycle, d, half):
     lay = fmt(arch)["layout"]
     suffix = half if lay == "halves" else ("2x4" if lay == "2x4" else "1x4")
-    path = os.path.join(CARDS, arch, view, f"ref2_{cycle}_{d}_{suffix}.png")
-    if not os.path.exists(path):
-        raise SystemExit(f"carta não existe: {path}")
-    return path
+    return card_file(arch, view, f"ref2_{cycle}_{d}_{suffix}.png")
 
 
 def style_image(arch):

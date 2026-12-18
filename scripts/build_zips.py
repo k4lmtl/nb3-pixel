@@ -9,6 +9,7 @@ Uso:
 Cada zip tem a pasta da skill na raiz (nb3-character/SKILL.md, nb3-character/tools/...),
 sem __pycache__, .pyc nem .DS_Store. Antes de montar, confere:
 - que cada SKILL.md tem name igual ao nome da pasta e uma description;
+- que nenhuma skill passa de 200 arquivos, o máximo que o claude.ai aceita num zip;
 - que os arquivos compartilhados (tools/estilo.py, tools/palette.py) são
   iguais em todas as skills que os têm, porque cada skill leva a sua cópia.
 Só usa a biblioteca padrão do Python.
@@ -25,6 +26,7 @@ SHARED = ["tools/estilo.py", "tools/palette.py"]
 SKIP_DIRS = {"__pycache__", ".git"}
 SKIP_FILES = {".DS_Store", "Thumbs.db"}
 SKIP_SUFFIXES = {".pyc", ".pyo"}
+MAX_FILES = 200   # o claude.ai recusa zips com mais arquivos
 
 
 def frontmatter(skill_md):
@@ -51,6 +53,10 @@ def check_skill(folder):
                      f"devia ser {folder.name!r}")
     if not fm.get("description"):
         erros.append(f"{folder.name}: SKILL.md sem description")
+    n = sum(1 for _ in files_of(folder))
+    if n > MAX_FILES:
+        erros.append(f"{folder.name}: {n} arquivos, o claude.ai aceita no máximo {MAX_FILES}; "
+                     f"junte arquivos parecidos num zip dentro da skill")
     return erros
 
 
