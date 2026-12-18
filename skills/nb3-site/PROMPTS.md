@@ -23,7 +23,7 @@ Os campos ficam em inglês, que é como o modelo de imagem responde melhor. Escr
 
 ### O rosto pelo formato
 
-O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de acabamento têm olhos de anime com brilho; os prompts usam delas só o tamanho do pixel, o contorno e o sombreado, e o rosto vem da ficha.
+O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de acabamento têm olhos de anime com brilho (no `side_chibi_64`, um personagem de perfil de touca e óculos); os prompts usam delas só o tamanho do pixel, o contorno e o sombreado, e o rosto vem da ficha.
 
 - `chibi_32` e `cozy_48`: olhos `1x2` escuros, sem branco nem sobrancelha nem boca; no máximo `1px` de bochecha.
 - `studio_64`: olhos de `1x2` a `2x3`; brilho branco de `1px` só se o tom pedir. Sem boca e sem sobrancelha grossa, que viram careta nesse tamanho.

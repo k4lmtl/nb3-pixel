@@ -139,10 +139,15 @@ class Group:
         a = ES.anchor_path(self.style) if self.style else None
         if a:
             return a, "a imagem âncora do projeto (só o visual: pixel, contorno, sombra, luz e cores)"
+        if self.kind == "icone":
+            return (os.path.join(STYLE_CARDS, "icones.png"),
+                    "a imagem de acabamento, com ícones de exemplo (só o tamanho do pixel, o contorno e o sombreado; os ícones dela não vão para a folha)")
         arch = self.sheet.get("arch") or (self.style or {}).get("arch") or "cozy_48"
         p = os.path.join(STYLE_CARDS, f"{arch}.png")
         if not os.path.exists(p):
             p = os.path.join(STYLE_CARDS, "cozy_48.png")
+        if os.path.basename(p) == "side_chibi_64.png":
+            return p, "a imagem de acabamento, um personagem de lado (só o tamanho do pixel, o contorno e o sombreado; o personagem não vai para a folha)"
         return p, "a imagem de acabamento, com objetos de exemplo (só o tamanho do pixel, o contorno e o sombreado; os objetos dela não vão para a folha)"
 
     def palette(self):

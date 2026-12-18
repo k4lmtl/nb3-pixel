@@ -4,6 +4,8 @@ Ficam em inglês, que é como o modelo de imagem responde melhor. Quem muda um p
 o SKILL.md e o PROMPTS.md só explicam a ficha e por que cada parte existe.
 """
 
+import os
+
 import estilo as ES
 import formats as F
 
@@ -92,6 +94,13 @@ def ref1(sheet, arch, view, start, style=None):
                     f"proportions: {f['body']}. Use {outline}, {shading}.\n"
                     "Do NOT draw the mannequin's grey colors: only its pose, size and proportions.")
             images = [("source", "o desenho do usuário"), ("pose", "o boneco cinza parado de lado (pose e proporções)")]
+        if anchor or os.path.exists(F.style_image(arch)):
+            k = len(images) + 1
+            look_for = (f"the project's look: its virtual pixel block size, {outline}, {shading}; its light direction and color mood"
+                        if anchor else f"pixel craftsmanship: its virtual pixel block size, {outline}, {shading}")
+            head += (f"\nUse Image {k} ONLY as the reference for {look_for}.\n"
+                     f"Do NOT copy Image {k}'s {dont}, size or body proportions: those come from the mannequin.")
+            images.append(("style", style_what))
     elif start == "C":
         head = (f"Create a brand-new original pixel-art game character as a detailed {f['cell']}x{f['cell']} studio-quality sprite,\n"
                 f"using Image 1 ONLY as the reference for {ref_for}.\n"

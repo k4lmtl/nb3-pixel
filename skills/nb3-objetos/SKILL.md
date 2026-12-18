@@ -5,7 +5,7 @@ description: Objetos e itens em pixel art para o jogo (baú, barril, tocha, poç
 
 # Objetos e itens no site grátis do Nano Banana
 
-O usuário gera as imagens no site do Gemini; você entrega cada geração pronta no chat, confere cada imagem que volta e extrai os itens. Vários objetos saem numa imagem só: cada um tem uma caixa cinza do tamanho certo numa carta, e o site desenha um objeto dentro de cada caixa. Tudo vem nesta pasta: as imagens de acabamento em `cards/style/` (seis objetos de exemplo, um baú, um barril, uma tocha, um vaso, um caixote e uma poção, no nível de detalhe de cada formato: `chibi_32`, `cozy_48` e `studio_64`) e as ferramentas em `tools/`. Precisa só de Python com `pillow` e `numpy`.
+O usuário gera as imagens no site do Gemini; você entrega cada geração pronta no chat, confere cada imagem que volta e extrai os itens. Vários objetos saem numa imagem só: cada um tem uma caixa cinza do tamanho certo numa carta, e o site desenha um objeto dentro de cada caixa. Tudo vem nesta pasta: as imagens de acabamento em `cards/style/` e as ferramentas em `tools/`. As imagens de acabamento são seis objetos de exemplo (baú, barril, tocha, vaso, caixote e poção) no nível de detalhe de cada formato (`chibi_32`, `cozy_48` e `studio_64`), nove ícones de inventário (`icones.png`) e, para a vista de lado, um personagem de perfil (`side_chibi_64`). Precisa só de Python com `pillow` e `numpy`.
 
 Ferramentas: `python <pasta desta skill>/tools/obj.py <comando>` (a pasta onde está este SKILL.md), com `--help` em cada comando. Um grupo de objetos mora numa pasta (`pixel_objetos/<grupo>/`) com `ficha.json`, `plan.json`, `cards/`, `raw/`, `items/`, `anims/`, `refs/` e `out/`; os nomes dos arquivos vêm das ferramentas. Num projeto Godot, ponha um `.gdignore` em `pixel_objetos/`.
 
@@ -36,7 +36,7 @@ Cada item tem `w` e `h` em pixels do jogo, de 4 a 96. O tamanho vem do jogo: um 
 - `obj.py style --palette-from <imagem>` tira dela a paleta do projeto (32 cores por padrão, `--colors`) e salva a amostra ao lado.
 - `obj.py style --anchor <imagem>` marca o visual aprovado (um `ref1` ou uma folha de objetos aprovada); dali em diante ela é a Imagem 1 no lugar da imagem de acabamento.
 
-Sem âncora, a Imagem 1 é a imagem de acabamento do formato da ficha (`arch`), que mostra o nível de detalhe e o contorno de objetos daquele tamanho; o prompt manda não copiar os objetos dela. Um formato sem imagem própria (por enquanto, o `side_chibi_64`) usa a do `cozy_48`.
+Sem âncora, a Imagem 1 é a imagem de acabamento: a de ícones num grupo de ícones (`kind: icone`), e nos outros a do formato da ficha (`arch`), que mostra o nível de detalhe e o contorno daquele tamanho. No `side_chibi_64` ela é o personagem de perfil, que dá o contorno preto e o pixel grande da vista de lado. O prompt manda não copiar nada do que ela mostra.
 
 Na ficha, `"style": "<caminho>"` aponta para outro arquivo e `"style": "none"` desliga. Sem estilo, tudo funciona com os padrões (luz de cima à esquerda, contorno escuro, 3 tons).
 

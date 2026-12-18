@@ -3,7 +3,10 @@ nb3-site
 SKILL.md, PROMPTS.md, tools/walk.py, tools/formats.py e tools/prompts.py: escritos para esta skill.
 
 cards/ e tools/nb3/ vêm da skill nb3-pixel-character-craft:
-- cards/<formato>/<vista>/ (bonecos) e cards/style/<formato>.png (os starters jp_urban):
-  CC0 1.0, domínio público.
+- cards/<formato>/<vista>/ (bonecos) e cards/style/chibi_32.png, cozy_48.png e studio_64.png
+  (os starters jp_urban): CC0 1.0, domínio público.
+
+cards/style/side_chibi_64.png (o personagem de perfil): gerado para este projeto no site do
+Gemini e limpo na grade de pixels para esta skill.
 - tools/nb3/extract_nb3_strip.py, assemble_sheet.py e stabilize_strip.py: licença MIT,
   com o aviso completo em tools/nb3/LICENSE, que deve acompanhar as cópias.

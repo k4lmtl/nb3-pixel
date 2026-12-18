@@ -10,7 +10,7 @@ Os textos ficam em inglês, que é como o modelo de imagem responde melhor. `obj
 |---|---|---|
 | `kind` | `objeto` (no mundo, na câmera do jogo, apoiado no chão) ou `icone` (inventário, de frente, centrado) | `objeto` |
 | `view` | a vista dos personagens: `topdown4`, `iso8` ou `side2`; padrão, a do estilo | `topdown4` |
-| `arch` | o formato dos personagens, que escolhe a imagem de acabamento (objetos de exemplo com o nível de detalhe daquele tamanho); padrão, o do estilo | `chibi_32` |
+| `arch` | o formato dos personagens, que escolhe a imagem de acabamento (objetos de exemplo com o nível de detalhe daquele tamanho, ou o personagem de perfil no `side_chibi_64`); padrão, o do estilo. Grupos de ícones usam sempre os ícones de exemplo | `chibi_32` |
 | `palette` | paleta e luz só deste grupo; opcional quando o estilo já diz | `Warm torch-lit dungeon colors.` |
 | `style` | outro arquivo de estilo, ou `none` para nenhum (opcional) | `../../pixel_estilo.json` |
 | `items` | a lista de objetos, um por caixa | veja abaixo |
