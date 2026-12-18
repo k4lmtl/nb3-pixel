@@ -6,19 +6,21 @@ poses de cada carta, que o prompt leva junto com a imagem.
 """
 
 import hashlib
+import json
 import os
 import shutil
 import tempfile
-import zipfile
 
 import numpy as np
 from PIL import Image
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CARDS = os.path.join(SKILL, "cards")
-# As cartas de cada formato vêm num zip (cards/<formato>.zip), porque o claude.ai aceita no máximo
-# 200 arquivos por skill. Na primeira vez o formato é extraído para uma pasta de cache gravável
+# As cartas vêm juntas em poucas imagens (cards/<formato>/<vista>_<ciclo>.png), com cards/atlas.json
+# dizendo o retângulo de cada uma: o claude.ai aceita no máximo 200 arquivos por skill e recusa zip
+# dentro do zip. Na primeira vez as cartas do formato são recortadas para uma pasta de cache gravável
 # (a pasta da skill pode ser só leitura). NB3_CACHE escolhe outra pasta de cache.
+ATLAS_INDEX = os.path.join(CARDS, "atlas.json")
 
 SILVER = (216, 220, 227)
 SLATE = (94, 98, 107)
@@ -131,43 +133,68 @@ def _cache_root():
     raise SystemExit("nenhuma pasta gravável para extrair as cartas (defina NB3_CACHE)")
 
 
+_DIRS = {}
+
+
+def atlas_index():
+    if not os.path.exists(ATLAS_INDEX):
+        raise SystemExit(f"falta {ATLAS_INDEX}: baixe a skill de novo")
+    return json.load(open(ATLAS_INDEX, encoding="utf-8"))
+
+
 def card_dir(arch):
-    """Pasta com as cartas do formato, extraída de cards/<formato>.zip na primeira vez."""
-    zpath = os.path.join(CARDS, f"{arch}.zip")
-    if not os.path.exists(zpath):
-        raise SystemExit(f"cartas do formato não existem: {zpath}")
-    with open(zpath, "rb") as fh:
-        tag = hashlib.sha256(fh.read()).hexdigest()[:12]
+    """Pasta com as cartas do formato, recortadas dos atlas na primeira vez."""
+    if arch in _DIRS:
+        return _DIRS[arch]
+    index = {k: v for k, v in atlas_index().items() if k.startswith(arch + "/")}
+    if not index:
+        raise SystemExit(f"o formato {arch} não tem cartas em {ATLAS_INDEX}")
+    atlases = sorted({v["atlas"] for v in index.values()})
+    h = hashlib.sha256(json.dumps(index, sort_keys=True).encode())
+    for rel in atlases:
+        path = os.path.join(CARDS, rel)
+        if not os.path.exists(path):
+            raise SystemExit(f"falta o atlas de cartas {rel}: baixe a skill de novo")
+        h.update(f"{rel}:{os.path.getsize(path)}".encode())
     root = _cache_root()
-    out = os.path.join(root, f"{arch}-{tag}")
-    if os.path.isdir(out):
-        return out
-    tmp = tempfile.mkdtemp(dir=root, prefix=f".{arch}-")
-    try:
-        with zipfile.ZipFile(zpath) as z:
-            for name in z.namelist():
-                target = os.path.realpath(os.path.join(tmp, name))
-                if not target.startswith(os.path.realpath(tmp) + os.sep):
-                    raise SystemExit(f"caminho inválido dentro de {zpath}: {name}")
-            z.extractall(tmp)
-    except zipfile.BadZipFile as e:
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise SystemExit(f"{arch}.zip está corrompido ({e}): baixe a skill de novo")
-    except BaseException:
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise
-    try:
-        os.replace(tmp, out)
-    except OSError:          # outra execução extraiu ao mesmo tempo
-        if not os.path.isdir(out):
+    out = os.path.join(root, f"{arch}-{h.hexdigest()[:12]}")
+    if not os.path.isdir(out):
+        tmp = tempfile.mkdtemp(dir=root, prefix=f".{arch}-")
+        try:
+            old = Image.MAX_IMAGE_PIXELS
+            Image.MAX_IMAGE_PIXELS = None      # um atlas tem dezenas de cartas empilhadas
+            try:
+                for rel in atlases:
+                    with Image.open(os.path.join(CARDS, rel)) as im:
+                        big = im.convert("RGB")
+                    for key, r in index.items():
+                        if r["atlas"] != rel:
+                            continue
+                        dest = os.path.join(tmp, *key.split("/")[1:])
+                        os.makedirs(os.path.dirname(dest), exist_ok=True)
+                        big.crop((r["x"], r["y"], r["x"] + r["w"], r["y"] + r["h"])).save(dest, compress_level=1)
+            finally:
+                Image.MAX_IMAGE_PIXELS = old
+        except OSError as e:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise SystemExit(f"não deu para recortar as cartas de {arch} ({e}): baixe a skill de novo")
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
             raise
+        try:
+            os.replace(tmp, out)
+        except OSError:          # outra execução recortou ao mesmo tempo
+            shutil.rmtree(tmp, ignore_errors=True)
+            if not os.path.isdir(out):
+                raise
+    _DIRS[arch] = out
     return out
 
 
 def card_file(arch, view, name):
     path = os.path.join(card_dir(arch), view, name)
     if not os.path.exists(path):
-        raise SystemExit(f"carta não existe: {arch}.zip/{view}/{name}")
+        raise SystemExit(f"carta não existe: {arch}/{view}/{name}")
     return path
 
 

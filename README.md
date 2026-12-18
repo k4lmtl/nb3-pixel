@@ -78,7 +78,7 @@ Cada pasta em `skills/` é completa sozinha: tem as próprias ferramentas, image
 2. Se ela ler o estilo, copie `tools/estilo.py`, `tools/palette.py` e `tools/doctor.py` de uma skill que já tem.
 3. Ponha uma linha na tabela acima e rode `python scripts/build_zips.py <nome>`.
 
-O claude.ai aceita no máximo 200 arquivos por skill, e o script para se alguma passar disso. A nb3-character guarda as cartas de cada formato num zip (`cards/<formato>.zip`) por esse motivo.
+O claude.ai aceita no máximo 200 arquivos por skill, e o script para se alguma passar disso. Ele também para se houver arquivo compactado dentro de uma skill (`.zip`, `.tar`...), que o claude.ai recusa. Por isso a nb3-character junta as cartas em poucas imagens (`cards/<formato>/<vista>_<ciclo>.png`, com `cards/atlas.json`); `scripts/pack_cards.py` refaz esses atlas a partir das cartas soltas.
 
 O plugin acha a skill nova sozinho, sem mudar o `plugin.json`.
 

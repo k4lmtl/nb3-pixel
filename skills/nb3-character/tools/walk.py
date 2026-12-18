@@ -2,7 +2,7 @@
 
 Cada subcomando repete uma operação que, feita à mão, dava resultados diferentes a cada vez.
 O personagem mora numa pasta (pixel_chars/<nome>/) com ficha.json, refs/, raw/, strips/ e out/;
-o formato e a vista vêm da ficha. Os bonecos ficam em ../cards (um zip por formato) e as ferramentas de extração e
+o formato e a vista vêm da ficha. Os bonecos ficam em ../cards (juntos em atlas, recortados no cache) e as ferramentas de extração e
 montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
 
     python walk.py doctor                                       (confere o ambiente; primeiro passo numa sessão nova)
@@ -45,24 +45,25 @@ def _doctor():
     def cards():
         import formats as F
         from PIL import Image
+        index = F.atlas_index()
         counts = []
         for arch, f in F.FORMATS.items():
             try:
                 d = F.card_dir(arch)
             except SystemExit as e:
                 return False, str(e), ""
-            n = 0
+            keys = [k for k in index if k.startswith(arch + "/")]
             for view in f["views"]:
-                vd = os.path.join(d, view)
-                pngs = [x for x in os.listdir(vd) if x.endswith(".png")] if os.path.isdir(vd) else []
-                if not pngs:
-                    return False, f"{arch}.zip sem cartas de {view}", "baixe a skill de novo: o zip das cartas está incompleto"
-                for x in pngs:
-                    with Image.open(os.path.join(vd, x)) as im:
-                        im.verify()
-                n += len(pngs)
-            counts.append(f"{arch} {n}")
-        return True, ", ".join(counts), ""
+                if not any(k.startswith(f"{arch}/{view}/") for k in keys):
+                    return False, f"{arch} sem cartas de {view} no atlas.json", "baixe a skill de novo"
+            for k in keys:
+                path = os.path.join(d, *k.split("/")[1:])
+                if not os.path.exists(path):
+                    return False, f"a carta {k} não saiu do atlas", "apague a pasta de cache e rode de novo"
+                with Image.open(path) as im:
+                    im.verify()
+            counts.append(f"{arch} {len(keys)}")
+        return True, ", ".join(counts) + " (dos atlas em cards/)", ""
 
     def style_images():
         import formats as F
