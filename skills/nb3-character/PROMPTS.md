@@ -44,3 +44,15 @@ Cada parte entrou por uma falha que aconteceu no site:
 - **THE POSES:** a pose de cada quadro em palavras (qual pé vai à frente, quanto, e o balanço da cabeça), lida das cores dos bonecos: prata = braço e perna direitos, ardósia = esquerdos. Só com a figura, o site repetiu as poses da metade anterior.
 - **Estilo do projeto:** com `pixel_estilo.json`, a luz, o contorno e a sombra saem dele em todos os prompts, e a âncora entra no `ref1` no lugar da imagem de acabamento; assim personagens e objetos do mesmo jogo combinam.
 - **STRICT GRID:** o tamanho da grade e do corpo em pixels do desenho; sem isso, o personagem encolhe ou ganha detalhe mais fino que a grade.
+
+## Quando der errado
+
+As linhas da tabela de problemas do original (`references/prompt-templates.md` da nb3-pixel-character-craft) que valem no site grátis, mais as que o site grátis trouxe. O `check` já pega poses erradas, espelho, ordem, quadro vazio, tamanho e cópia; esta tabela é para o que só aparece no `extract` ou no olho.
+
+| O que aparece | Como aparece | Por quê | O que fazer |
+|---|---|---|---|
+| Detalhe fino, mais fino que o pixel do formato (*fine/mixel sub-pixels*) | `MIXEL` na linha `grade` do `extract` (`var_score` acima de 3,0 ou `leak_pct` acima de 2,5%, os limites do original) | O site copiou o detalhe do `ref1` em vez da grade grossa dos bonecos | Gere de novo numa conversa nova: o prompt já dá a contagem de blocos do corpo e da cabeça e pede *coarse chunky virtual pixel blocks*. Nas tiras 16:9 do `studio_64`, o `extract` também tira uma cópia no pixel medido do desenho (`_autopitch.png`), como o `--auto-pitch` do original; se ela ficar melhor, `extract --auto-pitch`. No `side_chibi_64` a medida já é sempre usada. Na imagem de 8 quadros (32 e 48 px) o original não tem essa medida |
+| Olhos no N ou no NE | No olho | O site copiou o rosto do `ref1` | Gere de novo; o prompt de costas já proíbe rosto |
+| Cores neon comendo o fundo | Pixels faltando na roupa | Brilho magenta se mistura com o #FF00FF | Troque o brilho por ciano, âmbar ou verde-limão na ficha |
+| Roupa comprida engolindo as pernas | Pés juntos num borrão escuro | Casaco, calça e sapato escuros viram uma silhueta só | Abertura na barra do casaco, sapato em cor contrastante (veja "Roupas que funcionam") |
+| Metade 2 igual à metade 1 | `CÓPIA` ou `POSES` errado | O site repete a imagem anterior | Conversa nova; se não sair, o plano B do SKILL.md |

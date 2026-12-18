@@ -573,6 +573,20 @@ def cmd_check_cmd(a):
 
 
 # ---------------------------------------------------------------- extract
+MIXEL_VAR = 3.0     # os limites da tabela de problemas do original (references/prompt-templates.md)
+MIXEL_LEAK = 2.5
+
+
+def _extract_info(stdout):
+    """O JSON que o extract_nb3_strip.py imprime na última linha."""
+    for line in reversed(stdout.strip().splitlines()):
+        try:
+            return json.loads(line)
+        except ValueError:
+            continue
+    return {}
+
+
 def cmd_extract(a):
     c = Char(a.char)
     bad = F.extractor_grid_mismatches()
@@ -582,11 +596,36 @@ def cmd_extract(a):
     image = a.image or c.raw(a.cycle, a.step)
     out = c.strip(a.cycle, a.step)
     lay = {"halves": "1x4"}.get(c.f["layout"], c.f["layout"])
+    auto = getattr(a, "auto_pitch", False)
+    if auto and lay == "2x4":
+        raise SystemExit("--auto-pitch é para as tiras de 4 quadros em 16:9 (studio_64 e side_chibi_64), como no original;"
+                         " na imagem de 8 quadros, gere de novo (PROMPTS.md, \"Quando der errado\")")
+    if auto and c.f["layout"] == "halves":
+        print("--auto-pitch: use nas duas metades desta direção, para os pés ficarem na mesma linha no join")
+    if auto and c.arch == "side_chibi_64":
+        print("--auto-pitch: no side_chibi_64 a extração já mede o pixel do desenho sempre")
     cmd = [sys.executable, os.path.join(NB3_TOOLS, "extract_nb3_strip.py"), "--input", image,
            "--archetype", c.arch, "--layout", lay, "--ref2", F.card(c.arch, c.view, a.cycle, d, h), "--output", out]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd + (["--auto-pitch"] if auto else []), capture_output=True, text=True)
     if res.returncode:
         sys.exit(res.stderr)
+    info = _extract_info(res.stdout)
+    if info.get("nativePitch"):
+        print(f"pixel do desenho medido: {info['nativePitch'][0]:.1f} x {info['nativePitch'][1]:.1f} px na imagem"
+              f" (o formato pede {F.px_per_block(c.arch):.1f})")
+    mixel = info.get("var_score", 0) > MIXEL_VAR or info.get("leak_pct", 0) > MIXEL_LEAK
+    if "var_score" in info:
+        print(f"grade: var_score {info['var_score']:.2f}, leak_pct {info.get('leak_pct', 0):.2f}%"
+              + ("   <- MIXEL: detalhe mais fino que o pixel do formato" if mixel else ""))
+    if mixel and lay == "1x4" and not auto and c.arch != "side_chibi_64":
+        alt = out[:-4] + "_autopitch.png"
+        r2 = subprocess.run(cmd[:-1] + [alt, "--auto-pitch"], capture_output=True, text=True)
+        i2 = _extract_info(r2.stdout) if not r2.returncode else {}
+        if i2.get("nativePitch"):
+            print(f"  no pixel medido do desenho ({i2['nativePitch'][0]:.1f} px), como o --auto-pitch do original: {alt}")
+            print("  compare as duas tiras; para usar a medida: extract --auto-pitch. Ou gere de novo (PROMPTS.md, \"Quando der errado\")")
+    elif mixel:
+        print("  gere de novo numa conversa nova (PROMPTS.md, \"Quando der errado\")")
     s = rgba(out)
     fringe = int(purple_fringe(s).sum())
     s = clean(s, c.outline())
@@ -822,9 +861,11 @@ def main():
     p.add_argument("--image", help="padrão: raw/ref1.png ou raw/<nome>_<ciclo>_<passo>.png"); p.add_argument("--against")
     p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai a tira")
     p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta da ficha")
+    p.add_argument("--auto-pitch", action="store_true", help="com --extract: extrai no pixel medido do desenho (tiras 16:9)")
     p = add("extract", cmd_extract, cycle="req", step="req")
     p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png")
     p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta da ficha")
+    p.add_argument("--auto-pitch", action="store_true", help="extrai no pixel medido do desenho, como o original (tiras 16:9)")
     p = add("palette", cmd_palette)
     p.add_argument("--image", help="padrão: raw/ref1.png"); p.add_argument("--colors", type=int, help="padrão: 16 a 24 pelo formato")
     p.add_argument("--own", action="store_true", help="não junta com a paleta do projeto")

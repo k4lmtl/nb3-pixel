@@ -19,12 +19,14 @@ def is_magenta_bg(rgb):
     return strong, soft
 
 
-def find_best_grid_offset(arr, gw, gh):
-    """Procura a fase da grade (deslocamento de menos de um bloco) com a menor variação dentro dos blocos."""
+def find_best_grid_offset(arr, gw, gh, centered=False):
+    """Procura a fase da grade (deslocamento de menos de um bloco) com a menor variação dentro dos blocos.
+    centered: entre fases quase empatadas, fica a do meio delas (longe das emendas); é o que a medida de detalhe
+    fino e a extração no pixel do desenho usam. Sem ele, a primeira melhor, como no original."""
     H, W = arr.shape[:2]
     sx, sy = W / float(gw), H / float(gh)
-    best, best_off = 1e18, (0.0, 0.0)
     shifts = (-0.45, -0.35, -0.25, -0.15, -0.05, 0.05, 0.15, 0.25, 0.35, 0.45)
+    scores = {}
     for fy in shifts:
         for fx in shifts:
             ox, oy = fx * sx, fy * sy
@@ -36,18 +38,24 @@ def find_best_grid_offset(arr, gw, gh):
             b = arr[np.ix_(ys2, xs2)].astype(np.float32)
             c = arr[np.ix_(ys1, xs2)].astype(np.float32)
             d = arr[np.ix_(ys2, xs1)].astype(np.float32)
-            score = float((np.abs(a - b) + np.abs(c - d)).mean())
-            if score < best:
-                best, best_off = score, (ox, oy)
-    return best_off, best
+            scores[(fx, fy)] = float((np.abs(a - b) + np.abs(c - d)).mean())
+    best = min(scores.values())
+    if not centered:
+        fx, fy = min(scores, key=lambda k: (scores[k], shifts.index(k[1]), shifts.index(k[0])))
+        return (fx * sx, fy * sy), best
+    # várias fases empatam quando o miolo do bloco é liso: fica a do meio delas, longe das emendas dos blocos
+    near = [k for k, v in scores.items() if v <= best * 1.05 + 0.5]
+    fx = float(np.median([k[0] for k in near]))
+    fy = float(np.median([k[1] for k in near]))
+    return (fx * sx, fy * sy), best
 
 
-def sample(path, gw, gh):
+def sample(path, gw, gh, centered=False):
     """A imagem do site reduzida à grade (gw x gh): mediana de 3x3 pontos no miolo de cada bloco."""
     arr = np.array(Image.open(path).convert("RGB"))
     H, W = arr.shape[:2]
     sx, sy = W / float(gw), H / float(gh)
-    (ox, oy), _ = find_best_grid_offset(arr, gw, gh)
+    (ox, oy), _ = find_best_grid_offset(arr, gw, gh, centered)
     fr = (0.36, 0.50, 0.64)
     pts = []
     for fy in fr:
@@ -136,7 +144,7 @@ def fine_detail(path, gw, gh, fg):
     arr = np.array(Image.open(path).convert("RGB")).astype(int)
     H, W = arr.shape[:2]
     sx, sy = W / float(gw), H / float(gh)
-    (ox, oy), _ = find_best_grid_offset(arr.astype(np.uint8), gw, gh)
+    (ox, oy), _ = find_best_grid_offset(arr.astype(np.uint8), gw, gh, centered=True)
     pts = []
     for fy in (0.22, 0.78):
         ys = np.clip(np.round((np.arange(gh) + fy) * sy + oy).astype(int), 0, H - 1)

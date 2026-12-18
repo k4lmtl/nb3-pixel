@@ -5,6 +5,7 @@ o SKILL.md e o PROMPTS.md só explicam a ficha e por que cada parte existe.
 """
 
 import estilo as ES
+import layout as L
 
 CAMERA = {
     "topdown4": ("3/4 top-down camera, the same as the game's characters: each object shows its front face and its top; "
@@ -110,12 +111,15 @@ def _boxes_rule(plain, anim=False):
 
 def _grid_lock(sheet, style, gen, n, things):
     gw, gh = gen["grid"]
+    px = L.px_per_block(gen["aspect"], gen["grid"])
     outline = ES.outline_text(style, "1px closed dark colored outline")
     shading = ES.shading_text(style)
     look = ES.look_lines(style, sheet.get("palette", ""))
     lines = [f"STRICT GRID & STYLE LOCK:",
              f"- The whole image is a {gw}x{gh} grid of coarse virtual pixel blocks, and every box sits on it. Draw every",
              f"  {things[:-1]} on that same grid: no detail smaller than one block, no thin lines finer than a block.",
+             f"- Coarse chunky virtual pixel blocks: each block is one checker square of Image 2, about {px:.0f}x{px:.0f} image",
+             f"  pixels. ZERO sub-pixel fine lines, ZERO texture or dithering finer than one block.",
              f"- {outline}; {shading}."]
     if look:
         lines.append(f"- {look}")
@@ -137,7 +141,8 @@ def item_sheet(sheet, style, gen, items):
         lines.append(f"Row {r}, left to right:" if len(rows) > 1 else "Left to right:")
         for k, b in rows[r]:
             it = items[b["id"]]
-            lines.append(f"- Box {k} ({b['w']}x{b['h']} blocks, {shape_word(b['w'], b['h'])}): {it['what'].strip().rstrip('.')}.")
+            lines.append(f"- Box {k} ({b['w']}x{b['h']} blocks, {shape_word(b['w'], b['h'])}): {it['what'].strip().rstrip('.')}."
+                         f" Exactly {b['w']}x{b['h']} coarse chunky virtual pixel blocks.")
     rule = _boxes_rule(gen.get("plain")).format(thing="icon" if icon else "object", things=things)
     head = (f"Create a NEW {gen['aspect']} image: a pixel-art sprite sheet of {n} separate game {things}, one inside each grey box\n"
             f"of Image 2, on a flat magenta background.")
@@ -182,6 +187,7 @@ inside each grey box of Image 2, {order}.
 ROLE OF EACH IMAGE:
 {_image1('item' if has_item_image else 'look')}
 - Image 2 gives the ONLY layout: {n} grey boxes of the same size ({b['w']}x{b['h']} pixel blocks each) on magenta.
+  In every frame the object is exactly {b['w']}x{b['h']} coarse chunky virtual pixel blocks.
   {rule}
   The object sits at the same place in every box: {place}.
 

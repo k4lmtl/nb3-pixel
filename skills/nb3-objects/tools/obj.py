@@ -398,7 +398,7 @@ def cmd_prompt(a):
 # ---------------------------------------------------------------- leitura de uma imagem gerada
 def read_gen(g, gen, image):
     gw, gh = gen["grid"]
-    grid_rgb, mad = G.sample(image, gw, gh)
+    grid_rgb, mad = G.sample(image, gw, gh, centered=gen.get("_k", 1) != 1)
     a = G.remove_magenta(grid_rgb)
     fg = a[..., 3] > 0
     grey = L.box_grey(grid_rgb)
@@ -439,6 +439,41 @@ def content_image(r):
     px[~r["mask"]] = 0
     x0, y0, x1, y1 = r["bbox"]
     return px[y0:y1, x0:x1]
+
+
+FINE_MAX = 20      # % do miolo com detalhe menor que o pixel acima do qual a grade não serve
+SCALES = (1, 2, 3)
+
+
+def scale_gen(gen, k):
+    """A mesma geração lida numa grade k vezes mais fina: grade e caixas multiplicadas por k."""
+    if k == 1:
+        return gen
+    s = dict(gen, grid=[gen["grid"][0] * k, gen["grid"][1] * k], _k=k)
+    s["boxes"] = [dict(b, x=b["x"] * k, y=b["y"] * k, w=b["w"] * k, h=b["h"] * k) for b in gen["boxes"]]
+    return s
+
+
+def fine_at(g, gen, image, k):
+    s = scale_gen(gen, k)
+    _, _, _, fg = read_gen(g, s, image)
+    return G.fine_detail(image, s["grid"][0], s["grid"][1], fg)
+
+
+def choose_scale(g, gen, image, asked):
+    """Em que grade extrair: a da folha (1) ou a do pixel que o site desenhou (2), pelo detalhe que cabe em cada bloco.
+    Como no extract_nb3_strip.py --auto-pitch do original: extrai no pixel que o site desenhou, não no pedido.
+    asked: "auto" ou 1, 2, 3. Devolve (k, {k: % de detalhe fino})."""
+    fines = {1: fine_at(g, gen, image, 1)}
+    if asked != "auto":
+        k = int(asked)
+        if k != 1:
+            fines[k] = fine_at(g, gen, image, k)
+        return k, fines
+    if fines[1] <= FINE_MAX:
+        return 1, fines
+    fines[2] = fine_at(g, gen, image, 2)
+    return 2, fines
 
 
 def anim_bases(rs, anchor):
@@ -484,24 +519,34 @@ def cmd_check(a):
     if pure < 95:
         print("FUNDO: a borda não é magenta liso (chão, cenário, degradê ou outra cor)   <- a extração precisa de #FF00FF chapado")
         problems.append("fundo")
-    full, grid_rgb, rs, fgmask = read_gen(g, gen, image)
     block = W / gen["grid"][0]
     fig = ~PAL.is_magenta(arr)
     ys, xs = np.nonzero(fig)
+    k = 1
     if len(ys):
-        p = G.native_period(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1], block * 0.5, block * 2.0)
-        fine = G.fine_detail(image, gen["grid"][0], gen["grid"][1], fgmask)
-        print(f"pixel do desenho: ~{p:.1f} px na imagem (a folha pede {block:.1f}); detalhe menor que o pixel em {fine:.0f}% do miolo")
-        if fine > 20 or p < block * 0.8:
-            print("GRADE: detalhe mais fino que o pixel da folha   <- a extração vai borrar esse detalhe")
+        k, fines = choose_scale(g, gen, image, a.escala)
+        print(f"detalhe menor que o pixel da folha ({block:.1f} px na imagem): {fines[1]:.0f}% do miolo"
+              + (f"; no pixel {k}x mais fino ({block / k:.1f} px): {fines[k]:.0f}%" if k != 1 else ""))
+        if k == 1 and fines[1] > FINE_MAX:
+            print("GRADE: detalhe mais fino que o pixel da folha   <- extraindo na grade da folha (--escala 1), esse detalhe borra")
             problems.append("grade")
-        elif p > block * 1.2:
-            print("GRADE GROSSA: o pixel do desenho parece maior que o da folha   <- olhe se os objetos saíram com pouco detalhe")
-            notes.append("pixel grosso")
+        elif k != 1:
+            how = "o site desenhou com pixel menor que o da folha" if a.escala == "auto" else f"--escala {k}"
+            print(f"GRADE (pixel fino): {how}; o extract tira no pixel do desenho ({block / k:.1f} px), como o --auto-pitch do original:"
+                  f" os itens saem {k}x maiores que a ficha, com o detalhe")
+            print("  para itens no tamanho da ficha: gere de novo (PROMPTS.md, \"Quando der errado\"), ou force com --escala 1, com borrão")
+            notes.append(f"pixel fino: itens {k}x maiores que a ficha")
+        else:
+            p = G.native_period(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1], block * 0.5, block * 2.0)
+            if p > block * 1.2:
+                print("GRADE GROSSA: o pixel do desenho parece maior que o da folha   <- olhe se os objetos saíram com pouco detalhe")
+                notes.append("pixel grosso")
+    gen = scale_gen(gen, k)
+    full, grid_rgb, rs, fgmask = read_gen(g, gen, image)
     names = [b["id"] for b in gen["boxes"]]
-    for k, r in enumerate(rs, 1):
+    for i, r in enumerate(rs, 1):
         b = r["box"]
-        label = f"caixa {k} ({b['id']}, {b['w']}x{b['h']})"
+        label = f"caixa {i} ({b['id']}, {b['w']}x{b['h']})"
         if r["n"] < 0.05 * b["w"] * b["h"]:
             print(f"{label}: VAZIO")
             problems.append("caixa vazia")
@@ -609,6 +654,7 @@ def place(content, w, h, anchor):
 
 
 def preview(imgs, path, scale=None, gap=2):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     scale = scale or max(2, 192 // max(max(i.shape[:2]) for i in imgs))
     H = max(i.shape[0] for i in imgs)
     W = sum(i.shape[1] for i in imgs) + gap * (len(imgs) + 1)
@@ -646,6 +692,22 @@ def cmd_extract(a):
     image = a.image or g.raw(gen["id"])
     if not os.path.exists(image):
         raise SystemExit(f"sem imagem: {image}")
+    k, fines = choose_scale(g, gen, image, a.escala)
+    if k != 1:
+        print(f"escala {k}: extraindo no pixel que o site desenhou ({fines[1]:.0f}% de detalhe mais fino que o pixel da folha);"
+              f" os itens saem {k}x maiores que a ficha")
+    elif fines[1] > FINE_MAX:
+        print(f"escala 1: {fines[1]:.0f}% de detalhe mais fino que o pixel da folha vai borrar")
+    plan = g.load_plan()
+    other = {x["id"]: x.get("escala", 1) for x in plan["gens"] if x["id"] != gen["id"] and x.get("extracted")}
+    diff = [i for i, e in other.items() if e != k]
+    if diff:
+        print(f"AVISO: {', '.join(diff)} foi extraída em outra escala; os itens do grupo ficam com tamanhos de pixel diferentes")
+    for x in plan["gens"]:
+        if x["id"] == gen["id"]:
+            x["escala"], x["extracted"] = k, True
+    g.save_plan(plan)
+    gen = scale_gen(gen, k)
     _, _, rs, _ = read_gen(g, gen, image)
     pal, how = resolve_palette(g, image, a.no_palette)
     outline = g.outline()
@@ -668,10 +730,13 @@ def cmd_extract(a):
             Image.fromarray(img).save(path)
             ch, cw = img.shape[:2]
             grew = "" if (cw, ch) == (b["w"], b["h"]) else f"   <- MAIOR QUE A CAIXA ({b['w']}x{b['h']}): veja se é o desenho ou sobra"
-            print(f"{b['id']}: {cw}x{ch}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}{grew}")
+            ficha = f" (ficha {b['w'] // k}x{b['h'] // k})" if k != 1 else ""
+            print(f"{b['id']}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}{grew}")
             done.append(img)
         if done:
             print("prévia:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
+        if k != 1:
+            print(f"no jogo: para ocuparem o mesmo espaço que os itens no tamanho da ficha, desenhe estes com escala 1/{k}")
     else:
         an = g.anims()[gen["anim"]]
         anchor = gen.get("anchor", "chao")
@@ -808,9 +873,13 @@ def main():
     p.add_argument("--image", help="padrão: raw/<gen>.png")
     p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai os itens ou a animação")
     p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta")
+    p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
+                   help="grade da extração: auto (a da folha, ou o pixel 2x mais fino que o site desenhou), ou 1, 2, 3")
     p = add("extract", cmd_extract, gen=True)
     p.add_argument("--image", help="padrão: raw/<gen>.png")
     p.add_argument("--no-palette", action="store_true")
+    p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
+                   help="grade da extração: auto (a da folha, ou o pixel 2x mais fino que o site desenhou), ou 1, 2, 3")
     p = add("palette", cmd_palette, gen=True)
     p.add_argument("--image"); p.add_argument("--colors", type=int, default=AUTO_COLORS)
     p.add_argument("--add", action="store_true", help="soma as cores desta folha às da ficha")

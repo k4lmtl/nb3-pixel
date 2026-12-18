@@ -245,6 +245,8 @@ THE {n} POSES ({_legend(view, d)}):
 STRICT GRID & STYLE LOCK:
 - Match Image 2's EXACT coarse virtual pixel grid ({gw}x{gh} blocks; {f['body']}).
   Keep each character the same size as its mannequin in Image 2: do NOT shrink or enlarge it.
+- Coarse chunky virtual pixel blocks: each virtual pixel is a crisp solid square block, ZERO sub-pixel fine lines,
+  no detail smaller than one block.
 - Keep identity, hair, outfit, colors and face 100% consistent across all {n} frames.
 {style_extra}
 - {_look(sheet, style)}

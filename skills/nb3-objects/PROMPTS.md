@@ -50,3 +50,14 @@ O tamanho manda no quanto de detalhe cabe: um item de 8×8 é uma silhueta e dua
 - **CAMERA:** a mesma câmera dos personagens, para os objetos ficarem no mundo do jogo; ícones ficam de frente.
 - **STRICT GRID & STYLE LOCK:** a grade inteira em blocos, o contorno, os tons de sombra e a luz do estilo, e nada de chão ou sombra projetada, que viraria parte do sprite.
 - **Animação:** o que se mexe e o que fica parado, e cada quadro em palavras; o objeto tem o mesmo tamanho e o mesmo apoio em todos os quadros, e o `extract` ainda alinha a base de cada quadro.
+
+## Quando der errado
+
+Como na tabela de problemas do original (`references/prompt-templates.md` da nb3-pixel-character-craft), com o que mudou no site grátis.
+
+| O que aparece | Como o `check` mostra | Por quê | O que fazer |
+|---|---|---|---|
+| Detalhe fino, mais fino que o pixel da folha (o site desenhou com pixel de uns 5 px na imagem, e a folha pede uns 10) | `GRADE` com a % de detalhe fino; o `extract` tira no pixel do desenho e diz `escala 2` | Com objetos pequenos, o site prefere pôr detalhe a seguir a grade grossa | Use os itens 2x maiores (no jogo, com escala 1/2, para ocuparem o mesmo espaço), ou gere de novo numa conversa nova: o prompt já diz a contagem de blocos de cada caixa e pede *coarse chunky virtual pixel blocks*. `--escala 1` força o tamanho da ficha, com borrão |
+| A caixa cinza ou o xadrez no desenho | `CAIXA CINZA` | O site copiou a carta | `plan --plain` e gere de novo |
+| Item fora da caixa ou cortado | `SAIU DA CAIXA` | O desenho passou do espaço | Gere de novo; se repetir, aumente a caixa na ficha |
+| A mesma imagem de antes | `CÓPIA` | Mesma conversa | Conversa nova |
