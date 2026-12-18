@@ -5,6 +5,7 @@ O personagem mora numa pasta (pixel_chars/<nome>/) com ficha.json, refs/, raw/, 
 o formato e a vista vêm da ficha. Os bonecos ficam em ../cards (um zip por formato) e as ferramentas de extração e
 montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
 
+    python walk.py doctor                                       (confere o ambiente; primeiro passo numa sessão nova)
     python walk.py formats
     python walk.py style   --from pixel_chars/x                 (mostra o estilo do projeto; --new cria)
     python walk.py new     --char pixel_chars/x --arch studio_64 --view topdown4   (com estilo, os dois são opcionais)
@@ -14,7 +15,7 @@ montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
     python walk.py palette --char pixel_chars/x [--colors 20]
     python walk.py prompt  --char pixel_chars/x --cycle walk --step S_h0
     python walk.py status  --char pixel_chars/x --cycle walk
-    python walk.py check   --char pixel_chars/x --cycle walk --step S_h1
+    python walk.py check   --char pixel_chars/x --cycle walk --step S_h1 --extract   (confere e, se passar, já extrai)
     python walk.py extract --char pixel_chars/x --cycle walk --step S_h1
     python walk.py join    --char pixel_chars/x --cycle walk --dir S --head h1
     python walk.py mirror  --char pixel_chars/x --cycle walk --dir S
@@ -30,8 +31,69 @@ import shutil
 import subprocess
 import sys
 
-import numpy as np
-from PIL import Image, ImageOps, ImageSequence
+
+def _doctor():
+    """walk.py doctor: roda antes de importar numpy e pillow, para mostrar o que falta mesmo sem eles."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, here)
+    import doctor
+
+    def cache():
+        import formats as F
+        return True, F._cache_root(), ""
+
+    def cards():
+        import formats as F
+        from PIL import Image
+        counts = []
+        for arch, f in F.FORMATS.items():
+            try:
+                d = F.card_dir(arch)
+            except SystemExit as e:
+                return False, str(e), ""
+            n = 0
+            for view in f["views"]:
+                vd = os.path.join(d, view)
+                pngs = [x for x in os.listdir(vd) if x.endswith(".png")] if os.path.isdir(vd) else []
+                if not pngs:
+                    return False, f"{arch}.zip sem cartas de {view}", "baixe a skill de novo: o zip das cartas está incompleto"
+                for x in pngs:
+                    with Image.open(os.path.join(vd, x)) as im:
+                        im.verify()
+                n += len(pngs)
+            counts.append(f"{arch} {n}")
+        return True, ", ".join(counts), ""
+
+    def style_images():
+        import formats as F
+        from PIL import Image
+        for arch in F.FORMATS:
+            with Image.open(F.style_image(arch)) as im:
+                im.verify()
+        return True, f"{len(F.FORMATS)} em cards/style", ""
+
+    def extractor():
+        import formats as F
+        names = ("extract_nb3_strip.py", "assemble_sheet.py", "stabilize_strip.py")
+        gone = [n for n in names if not os.path.exists(os.path.join(here, "nb3", n))]
+        if gone:
+            return False, "faltam " + ", ".join(gone), "baixe a skill de novo"
+        bad = F.extractor_grid_mismatches()
+        if bad:
+            return False, "; ".join(bad), "as grades de formats.py e nb3/extract_nb3_strip.py têm de ser iguais"
+        return True, "tools/nb3", ""
+
+    doctor.run("nb3-character", [("pasta de cache gravável", cache), ("bonecos (cartas)", cards),
+                                  ("imagens de acabamento", style_images), ("ferramentas de extração", extractor),
+                                  ("estilo do projeto", doctor.style_check)])
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["doctor"]:
+    _doctor()
+    sys.exit(0)
+
+import numpy as np  # noqa: E402
+from PIL import Image, ImageOps, ImageSequence  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -491,8 +553,22 @@ def cmd_check(a):
             problems.append("cópia")
     if problems:
         print("CHECK: GERAR DE NOVO (" + ", ".join(problems) + ")")
-    else:
-        print("CHECK OK" + (f", mas olhe a imagem ({', '.join(notes)})" if notes else ""))
+        return False
+    print("CHECK OK" + (f", mas olhe a imagem ({', '.join(notes)})" if notes else ""))
+    return True
+
+
+def cmd_check_cmd(a):
+    """check; com --extract, extrai na mesma hora se a conferência passar."""
+    if a.extract and (a.ref1 or not (a.cycle and a.step)):
+        raise SystemExit("--extract é para uma geração: use com --cycle e --step (o ref1 não se extrai)")
+    ok = cmd_check(a)
+    if a.extract:
+        if ok:
+            print("---- extract")
+            cmd_extract(a)
+        else:
+            print("EXTRACT: não rodou, porque a conferência pediu para gerar de novo")
 
 
 # ---------------------------------------------------------------- extract
@@ -728,6 +804,7 @@ def main():
             p.add_argument("--step", required=step == "req", help="S_h0, S_h1, E_h0... ou S, SE, R... (veja status)")
         return p
 
+    sub.add_parser("doctor", help="confere Python, pillow, numpy, bonecos e imagens; primeiro passo numa sessão nova")
     add("formats", cmd_formats)
     ES.add_command(sub, ES.cmd_style)
     p = add("new", cmd_new)
@@ -739,9 +816,11 @@ def main():
     p = add("prompt", cmd_prompt, cycle="opt", step="opt")
     p.add_argument("--ref1", choices=["A", "B", "C"]); p.add_argument("--source", help="a imagem do usuário, em A e B")
     add("status", cmd_status, cycle="req")
-    p = add("check", cmd_check, cycle="opt", step="opt")
+    p = add("check", cmd_check_cmd, cycle="opt", step="opt")
     p.add_argument("--ref1", action="store_true", help="confere o ref1 em vez de uma geração")
     p.add_argument("--image", help="padrão: raw/ref1.png ou raw/<nome>_<ciclo>_<passo>.png"); p.add_argument("--against")
+    p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai a tira")
+    p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta da ficha")
     p = add("extract", cmd_extract, cycle="req", step="req")
     p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png")
     p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta da ficha")

@@ -17,11 +17,13 @@ Próximas, ainda não feitas: cenários (tiles e fundos) e outras que o jogo ped
 
 O arquivo `pixel_estilo.json` fica na pasta do jogo e guarda o que tudo no jogo tem em comum: formato e vista dos personagens, tamanho do tile, paleta em palavras e a paleta travada (`palette_hex`), direção da luz, contorno, tons de sombra e a imagem âncora (o visual aprovado).
 
-- As duas skills leem o arquivo com o mesmo código, `tools/estilo.py`, e cada uma leva a sua cópia dele (e de `tools/palette.py`). Quem mudar uma cópia muda a outra; o script de zips confere se estão iguais.
+- As duas skills leem o arquivo com o mesmo código, `tools/estilo.py`, e cada uma leva a sua cópia dele (e de `tools/palette.py` e `tools/doctor.py`). Quem mudar uma cópia muda a outra; o script de zips confere se estão iguais.
 - `walk.py style` (nb3-character) e `obj.py style` (nb3-objects) mostram o estilo achado, e `--new` cria um.
 - Sem o arquivo, tudo funciona com os padrões: luz de cima à esquerda, contorno escuro, 3 tons.
 
 ## Ordem de uso
+
+Numa sessão nova, cada skill começa pelo `doctor` (`walk.py doctor`, `obj.py doctor`), que confere o Python, o `pillow`, o `numpy` e os arquivos da skill antes do primeiro personagem ou objeto.
 
 1. **O primeiro personagem** com a `nb3-character`. Depois que o `ref1` dele for aprovado, a skill oferece criar o `pixel_estilo.json` com a paleta e a imagem âncora desse `ref1`.
 2. **Os outros personagens**, que herdam do estilo o formato, a vista, a luz e as cores.
@@ -73,7 +75,7 @@ Cada pasta em `skills/` é completa sozinha: tem as próprias ferramentas, image
 ## Nova skill
 
 1. Crie `skills/<nome>/` com um `SKILL.md` cujo `name` é igual a `<nome>`.
-2. Se ela ler o estilo, copie `tools/estilo.py` e `tools/palette.py` de uma skill que já tem.
+2. Se ela ler o estilo, copie `tools/estilo.py`, `tools/palette.py` e `tools/doctor.py` de uma skill que já tem.
 3. Ponha uma linha na tabela acima e rode `python scripts/build_zips.py <nome>`.
 
 O claude.ai aceita no máximo 200 arquivos por skill, e o script para se alguma passar disso. A nb3-character guarda as cartas de cada formato num zip (`cards/<formato>.zip`) por esse motivo.

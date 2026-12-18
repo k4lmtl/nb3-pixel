@@ -5,12 +5,13 @@ anims/ e out/. Os objetos parados saem vários por imagem, cada um numa caixa ci
 curtas (baú abrindo, tocha) saem com um quadro por caixa. O estilo do projeto (pixel_estilo.json), quando existe,
 dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-character.
 
+    python obj.py doctor                                    (confere o ambiente; primeiro passo numa sessão nova)
     python obj.py style     --from pixel_objetos/x          (mostra o estilo do projeto; --new cria)
     python obj.py new       --set pixel_objetos/x [--kind objeto|icone] [--view topdown4] [--arch chibi_32]
     python obj.py templates
     python obj.py plan      --set pixel_objetos/x [--redo f1] [--plain]
     python obj.py prompt    --set pixel_objetos/x --gen f1
-    python obj.py check     --set pixel_objetos/x --gen f1
+    python obj.py check     --set pixel_objetos/x --gen f1 --extract   (confere e, se passar, já extrai)
     python obj.py extract   --set pixel_objetos/x --gen f1
     python obj.py palette   --set pixel_objetos/x --gen f1 [--add]
     python obj.py status    --set pixel_objetos/x
@@ -23,8 +24,42 @@ import re
 import shutil
 import sys
 
-import numpy as np
-from PIL import Image, ImageSequence
+
+def _doctor():
+    """obj.py doctor: roda antes de importar numpy e pillow, para mostrar o que falta mesmo sem eles."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, here)
+    import doctor
+
+    def style_images():
+        from PIL import Image
+        folder = os.path.join(os.path.dirname(here), "cards", "style")
+        want = ("chibi_32", "cozy_48", "studio_64", "side_chibi_64", "icones")
+        gone = [w for w in want if not os.path.exists(os.path.join(folder, f"{w}.png"))]
+        if gone:
+            return False, "faltam " + ", ".join(f"{w}.png" for w in gone), "baixe a skill de novo"
+        for w in want:
+            with Image.open(os.path.join(folder, f"{w}.png")) as im:
+                im.verify()
+        return True, f"{len(want)} em cards/style", ""
+
+    def tools():
+        import grade  # noqa: F401
+        import layout  # noqa: F401
+        import palette  # noqa: F401
+        import prompts  # noqa: F401
+        return True, "grade, layout, palette, prompts", ""
+
+    doctor.run("nb3-objects", [("imagens de acabamento", style_images), ("ferramentas", tools),
+                                ("estilo do projeto", doctor.style_check)])
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["doctor"]:
+    _doctor()
+    sys.exit(0)
+
+import numpy as np  # noqa: E402
+from PIL import Image, ImageSequence  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -438,7 +473,7 @@ def cmd_check(a):
     if abs(W / H - want[0] / want[1]) > 0.03:
         print(f"TAMANHO: a proporção não é {asp}   <- o formato escolhido no site não foi o {asp}")
         print("CHECK: GERAR DE NOVO (formato errado)")
-        return
+        return False
     if abs(W - want[0]) / want[0] > 0.05:
         print("TAMANHO: largura diferente da do site   <- se for print de tela ou imagem reduzida, peça a imagem baixada")
         notes.append("tamanho")
@@ -516,8 +551,20 @@ def cmd_check(a):
     del names
     if problems:
         print("CHECK: GERAR DE NOVO (" + ", ".join(dict.fromkeys(problems)) + ")")
-    else:
-        print("CHECK OK" + (f", mas olhe a imagem ({', '.join(dict.fromkeys(notes))})" if notes else ""))
+        return False
+    print("CHECK OK" + (f", mas olhe a imagem ({', '.join(dict.fromkeys(notes))})" if notes else ""))
+    return True
+
+
+def cmd_check_cmd(a):
+    """check; com --extract, extrai na mesma hora se a conferência passar."""
+    ok = cmd_check(a)
+    if a.extract:
+        if ok:
+            print("---- extract")
+            cmd_extract(a)
+        else:
+            print("EXTRACT: não rodou, porque a conferência pediu para gerar de novo")
 
 
 # ---------------------------------------------------------------- extract
@@ -745,6 +792,7 @@ def main():
             p.add_argument("--gen", required=True, help="f1, f2... (folhas de objetos) ou o id de uma animação (veja plan)")
         return p
 
+    sub.add_parser("doctor", help="confere Python, pillow, numpy e as imagens de acabamento; primeiro passo numa sessão nova")
     ES.add_command(sub, ES.cmd_style)
     p = add("new", cmd_new)
     p.add_argument("--kind", choices=KINDS, default="objeto", help="objeto (no mundo, na vista do jogo) ou icone (inventário)")
@@ -756,8 +804,10 @@ def main():
     p.add_argument("--plain", action="store_true", help="caixas lisas, sem o xadrez (se o site desenhar o xadrez)")
     p.add_argument("--checker", action="store_true", help="volta às caixas com xadrez")
     add("prompt", cmd_prompt, gen=True)
-    p = add("check", cmd_check, gen=True)
+    p = add("check", cmd_check_cmd, gen=True)
     p.add_argument("--image", help="padrão: raw/<gen>.png")
+    p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai os itens ou a animação")
+    p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta")
     p = add("extract", cmd_extract, gen=True)
     p.add_argument("--image", help="padrão: raw/<gen>.png")
     p.add_argument("--no-palette", action="store_true")

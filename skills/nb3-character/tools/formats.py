@@ -7,6 +7,7 @@ poses de cada carta, que o prompt leva junto com a imagem.
 
 import hashlib
 import os
+import shutil
 import tempfile
 import zipfile
 
@@ -142,12 +143,19 @@ def card_dir(arch):
     if os.path.isdir(out):
         return out
     tmp = tempfile.mkdtemp(dir=root, prefix=f".{arch}-")
-    with zipfile.ZipFile(zpath) as z:
-        for name in z.namelist():
-            target = os.path.realpath(os.path.join(tmp, name))
-            if not target.startswith(os.path.realpath(tmp) + os.sep):
-                raise SystemExit(f"caminho inválido dentro de {zpath}: {name}")
-        z.extractall(tmp)
+    try:
+        with zipfile.ZipFile(zpath) as z:
+            for name in z.namelist():
+                target = os.path.realpath(os.path.join(tmp, name))
+                if not target.startswith(os.path.realpath(tmp) + os.sep):
+                    raise SystemExit(f"caminho inválido dentro de {zpath}: {name}")
+            z.extractall(tmp)
+    except zipfile.BadZipFile as e:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise SystemExit(f"{arch}.zip está corrompido ({e}): baixe a skill de novo")
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     try:
         os.replace(tmp, out)
     except OSError:          # outra execução extraiu ao mesmo tempo
