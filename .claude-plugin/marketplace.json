@@ -1,0 +1,12 @@
+{
+  "name": "nb3-pixel",
+  "owner": { "name": "k4lmtl" },
+  "description": "Conjunto de skills de pixel art nb3 para jogos.",
+  "plugins": [
+    {
+      "name": "nb3-pixel",
+      "source": "./",
+      "description": "Personagens animados (nb3-site) e objetos e itens (nb3-objetos) em pixel art, gerados no site grátis do Gemini (Nano Banana)."
+    }
+  ]
+}

@@ -1,20 +1,83 @@
-# nb3-site
+# nb3-pixel
 
-Skill do Claude para criar um personagem em pixel art com animações de andar, correr, ficar parado e pular, gerado no site grátis do Gemini (Nano Banana) e montado numa folha de sprites para o jogo.
+Conjunto de skills do Claude para fazer a arte em pixel de um jogo no site grátis do Gemini (Nano Banana). O usuário gera as imagens no site; a skill entrega cada prompt pronto, confere cada imagem que volta e monta o resultado no tamanho e com a paleta do jogo.
 
-- **Vistas:** top-down de 4 direções, isométrica de 8 direções ou de lado (plataforma).
-- **Tamanhos:** 32, 48 ou 64 px por quadro.
-- **Ponto de partida:** um sprite que o jogo já tem, um desenho ou foto, ou só uma descrição.
-- **Estilo do projeto:** lê o `pixel_estilo.json` do jogo (paleta, luz, contorno, imagem âncora), o mesmo arquivo da skill nb3-objetos, para personagens e objetos combinarem. Sem ele, funciona como antes.
+Todas as skills leem o mesmo arquivo de estilo do projeto, então personagens e objetos saem com a mesma luz, o mesmo contorno e as mesmas cores.
 
-## Conteúdo
+## As skills
 
-- `SKILL.md`: as instruções da skill.
-- `PROMPTS.md`: como preencher a ficha do personagem e os prompts.
-- `cards/`: os bonecos de referência (cartas) de cada formato e vista, e as imagens de acabamento.
-- `tools/`: as ferramentas em Python (`walk.py` e módulos de apoio). Precisam de `pillow` e `numpy`.
-- `LICENSE`: créditos e licença.
+| Skill | O que faz |
+| :- | :- |
+| [`nb3-site`](skills/nb3-site/) | Personagem animado (andar, correr, parado, pular) numa folha de sprites: top-down de 4 direções, isométrico de 8 ou de lado (plataforma), em 32, 48 ou 64 px. Parte de um sprite que o jogo já tem, de um desenho ou foto, ou só de uma descrição. |
+| [`nb3-objetos`](skills/nb3-objetos/) | Objetos e itens (baú, barril, tocha, poção, ícones de inventário), até 12 numa imagem só, e animações curtas de um objeto (baú abrindo, tocha acesa, moeda girando), de 2 a 6 quadros. |
 
-## Uso
+Próximas, ainda não feitas: cenários (tiles e fundos) e outras que o jogo pedir. Cada uma entra como uma pasta nova em `skills/`.
 
-Instale a pasta como uma skill do Claude. A skill é usada ao criar ou animar um personagem com o Nano Banana sem pagar, ou ao continuar um começado com ele.
+## O estilo do projeto
+
+O arquivo `pixel_estilo.json` fica na pasta do jogo e guarda o que tudo no jogo tem em comum: formato e vista dos personagens, tamanho do tile, paleta em palavras e a paleta travada (`palette_hex`), direção da luz, contorno, tons de sombra e a imagem âncora (o visual aprovado).
+
+- As duas skills leem o arquivo com o mesmo código, `tools/estilo.py`, e cada uma leva a sua cópia dele (e de `tools/palette.py`). Quem mudar uma cópia muda a outra; o script de zips confere se estão iguais.
+- `walk.py style` (nb3-site) e `obj.py style` (nb3-objetos) mostram o estilo achado, e `--new` cria um.
+- Sem o arquivo, tudo funciona com os padrões: luz de cima à esquerda, contorno escuro, 3 tons.
+
+## Ordem de uso
+
+1. **O primeiro personagem** com a `nb3-site`. Depois que o `ref1` dele for aprovado, a skill oferece criar o `pixel_estilo.json` com a paleta e a imagem âncora desse `ref1`.
+2. **Os outros personagens**, que herdam do estilo o formato, a vista, a luz e as cores.
+3. **Objetos e itens** com a `nb3-objetos`, que usa o mesmo estilo. Num projeto que começa pelos objetos, a `nb3-objetos` cria o estilo e a primeira folha aprovada vira a imagem âncora.
+4. **Cenários**, quando a skill existir, com o mesmo estilo.
+
+## Instalar
+
+### No claude.ai, uma skill de cada vez
+
+Monte os zips e suba cada um na parte de Skills das configurações do claude.ai:
+
+```bash
+python scripts/build_zips.py
+```
+
+Os zips ficam em `dist/` (`nb3-site.zip`, `nb3-objetos.zip`). Para uma só: `python scripts/build_zips.py nb3-objetos`.
+
+### No Claude Code, todas de uma vez
+
+O repositório é um plugin e um marketplace ao mesmo tempo. Dentro do Claude Code:
+
+```
+/plugin marketplace add k4lmtl/nb3-pixel
+/plugin install nb3-pixel@nb3-pixel
+```
+
+As skills aparecem como `nb3-pixel:nb3-site` e `nb3-pixel:nb3-objetos`. Como o repositório é privado, o git do computador precisa ter acesso a ele sem pedir senha, por exemplo com `gh auth login` e depois `gh auth setup-git`. Para pegar mudanças novas: `/plugin marketplace update nb3-pixel`.
+
+As ferramentas das skills precisam de Python com `pillow` e `numpy`.
+
+## Estrutura
+
+```
+nb3-pixel/
+├── .claude-plugin/
+│   ├── plugin.json        o plugin do Claude Code
+│   └── marketplace.json   o marketplace com esse plugin
+├── skills/
+│   ├── nb3-site/          SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
+│   └── nb3-objetos/       SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
+├── scripts/
+│   └── build_zips.py      um zip por skill, para o claude.ai
+└── README.md
+```
+
+Cada pasta em `skills/` é completa sozinha: tem as próprias ferramentas, imagens e licença.
+
+## Nova skill
+
+1. Crie `skills/<nome>/` com um `SKILL.md` cujo `name` é igual a `<nome>`.
+2. Se ela ler o estilo, copie `tools/estilo.py` e `tools/palette.py` de uma skill que já tem.
+3. Ponha uma linha na tabela acima e rode `python scripts/build_zips.py <nome>`.
+
+O plugin acha a skill nova sozinho, sem mudar o `plugin.json`.
+
+## Licença
+
+Cada skill tem o seu `LICENSE`, com os créditos do que veio de fora (bonecos de referência em CC0 e ferramentas de extração em MIT, da skill nb3-pixel-character-craft). Ver [LICENSE](LICENSE).

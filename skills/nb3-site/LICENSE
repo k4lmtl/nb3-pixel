@@ -1,0 +1,9 @@
+nb3-site
+
+SKILL.md, PROMPTS.md, tools/walk.py, tools/formats.py e tools/prompts.py: escritos para esta skill.
+
+cards/ e tools/nb3/ vêm da skill nb3-pixel-character-craft:
+- cards/<formato>/<vista>/ (bonecos) e cards/style/<formato>.png (os starters jp_urban):
+  CC0 1.0, domínio público.
+- tools/nb3/extract_nb3_strip.py, assemble_sheet.py e stabilize_strip.py: licença MIT,
+  com o aviso completo em tools/nb3/LICENSE, que deve acompanhar as cópias.

@@ -1,0 +1,52 @@
+# Ficha do grupo e prompts
+
+Os prompts saem prontos de `obj.py prompt`, montados em `tools/prompts.py` a partir da ficha (`ficha.json` na pasta do grupo) e do estilo do projeto (`pixel_estilo.json`). Mudar um prompt é mudar `prompts.py`; mudar um objeto é mudar a ficha.
+
+## A ficha
+
+Os textos ficam em inglês, que é como o modelo de imagem responde melhor. `obj.py new` cria a ficha com um item vazio.
+
+| Campo | O que diz | Exemplo |
+|---|---|---|
+| `kind` | `objeto` (no mundo, na câmera do jogo, apoiado no chão) ou `icone` (inventário, de frente, centrado) | `objeto` |
+| `view` | a vista dos personagens: `topdown4`, `iso8` ou `side2`; padrão, a do estilo | `topdown4` |
+| `arch` | o formato dos personagens, para a imagem de acabamento; padrão, o do estilo | `chibi_32` |
+| `palette` | paleta e luz só deste grupo; opcional quando o estilo já diz | `Warm torch-lit dungeon colors.` |
+| `style` | outro arquivo de estilo, ou `none` para nenhum (opcional) | `../../pixel_estilo.json` |
+| `items` | a lista de objetos, um por caixa | veja abaixo |
+| `anims` | as animações curtas (opcional) | veja abaixo |
+| `palette_hex` | a paleta travada, que `obj.py palette` grava; não vai no prompt, só no `extract` | `["#1F181E", ...]` |
+
+### Cada item
+
+| Campo | O que diz | Exemplo |
+|---|---|---|
+| `id` | nome do arquivo: letras minúsculas, números, `_` e `-` | `bau` |
+| `what` | o objeto numa frase, com material e cor (com hex se importa) | `a small wooden treasure chest with dark iron bands (#6B4A2B family)` |
+| `w`, `h` | largura e altura em pixels do jogo, de 4 a 96 | `24`, `20` |
+| `anchor` | `chao` (base embaixo) ou `centro`; padrão, `chao` em objeto e `centro` em ícone | `chao` |
+
+O tamanho manda no quanto de detalhe cabe: um item de 8×8 é uma silhueta e duas ou três cores; peça no `what` só o que cabe. A caixa é o limite do desenho, então um objeto alto e fino (tocha, espada) precisa de uma caixa alta e fina.
+
+### Cada animação
+
+| Campo | O que diz | Exemplo |
+|---|---|---|
+| `id` | nome dos arquivos | `bau_abrindo` |
+| `item` | o item da lista que anima; a imagem dele, já extraída, vira a Imagem 1 | `bau` |
+| `template` | um modelo pronto (`obj.py templates`): `bau`, `fogo`, `porta`, `moeda`, `brilho`, `alavanca` | `bau` |
+| `w`, `h` | o tamanho do quadro; padrão, o do item. Dê espaço ao que cresce (a tampa aberta, a chama) | `24`, `30` |
+| `frames` | os quadros em palavras, 2 a 6; só sem modelo, ou para trocar os dele | `["the lever to the left", ...]` |
+| `what_moves` | o que se mexe e o que fica parado; só sem modelo | `only the handle turns` |
+| `what` | o objeto, quando não há `item` | `a spinning blue gem` |
+| `ms`, `loop`, `anchor` | tempo por quadro, se repete e o apoio; padrão, os do modelo | `120`, `false`, `chao` |
+
+## O que cada parte do prompt faz
+
+- **Conversa nova:** na mesma conversa, o site devolve a imagem anterior.
+- **ROLE OF EACH IMAGE:** a Imagem 1 dá só o visual (tamanho do pixel, contorno, sombra, luz), sem desenhar o personagem dela; numa animação, a Imagem 1 é o próprio item aprovado, para todos os quadros serem o mesmo objeto. A Imagem 2 é só o lugar e o tamanho.
+- **As caixas cinza com xadrez:** cada caixa tem o tamanho do item em blocos e o xadrez marca o tamanho de um bloco, para o site desenhar no tamanho certo e na grade certa. O prompt manda não desenhar caixa nem xadrez; se o site desenhar mesmo assim, `plan --plain` tira o xadrez.
+- **A lista por linha, da esquerda para a direita, com o formato de cada caixa** (alta, larga, quadrada): só pela figura, o site troca objetos de lugar.
+- **CAMERA:** a mesma câmera dos personagens, para os objetos ficarem no mundo do jogo; ícones ficam de frente.
+- **STRICT GRID & STYLE LOCK:** a grade inteira em blocos, o contorno, os tons de sombra e a luz do estilo, e nada de chão ou sombra projetada, que viraria parte do sprite.
+- **Animação:** o que se mexe e o que fica parado, e cada quadro em palavras; o objeto tem o mesmo tamanho e o mesmo apoio em todos os quadros, e o `extract` ainda alinha a base de cada quadro.

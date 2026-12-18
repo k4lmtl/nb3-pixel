@@ -1,0 +1,119 @@
+"""Planejamento das folhas: quantos objetos cabem numa imagem do site, onde fica cada caixa, e a carta de caixas.
+
+A grade de cada imagem é escolhida para o pixel do desenho ficar com 7 a 10,5 px na imagem do site (a mesma faixa
+em que a extração dos personagens funciona). Cada objeto ganha uma caixa do tamanho dele em pixels do jogo,
+com folga entre as caixas, em fileiras, de cima para baixo.
+"""
+
+import numpy as np
+from PIL import Image
+
+SITE = {"4:3": (1152, 864), "16:9": (1344, 756)}   # o que o site grátis entrega
+
+# (formato, grade em pixels do desenho), do pixel maior para o menor
+GRIDS = [
+    ("4:3", (120, 90)),    # 9,6 px por pixel do desenho
+    ("16:9", (128, 72)),   # 10,5
+    ("4:3", (144, 108)),   # 8,0
+    ("16:9", (160, 90)),   # 8,4
+    ("4:3", (160, 120)),   # 7,2
+    ("16:9", (192, 108)),  # 7,0
+]
+MARGIN = 3        # pixels do desenho entre as caixas e a borda da imagem
+GAP = 4           # entre caixas
+MAX_ITEMS = 12    # mais que isso numa imagem, o site erra a ordem e o tamanho
+MAX_FRAMES = 6
+
+BOX_BORDER = (74, 78, 87)
+BOX_A = (200, 204, 210)
+BOX_B = (187, 191, 197)
+MAGENTA = (255, 0, 255)
+
+
+def px_per_block(aspect, grid):
+    return SITE[aspect][0] / grid[0]
+
+
+def pack(sizes, grid, one_row=False):
+    """Fileiras da esquerda para a direita, de cima para baixo, cada uma centrada; caixas apoiadas na base da fileira.
+    sizes: [(w, h)] na ordem desejada. Devolve [(x, y)] ou None se não couber."""
+    gw, gh = grid
+    rows, cur, cur_w = [], [], 0
+    for i, (w, h) in enumerate(sizes):
+        need = w if not cur else cur_w + GAP + w
+        if cur and (need > gw - 2 * MARGIN):
+            if one_row:
+                return None
+            rows.append(cur)
+            cur, cur_w = [], 0
+            need = w
+        if w > gw - 2 * MARGIN:
+            return None
+        cur.append(i)
+        cur_w = need
+    if cur:
+        rows.append(cur)
+    heights = [max(sizes[i][1] for i in r) for r in rows]
+    total_h = sum(heights) + GAP * (len(rows) - 1)
+    if total_h > gh - 2 * MARGIN:
+        return None
+    pos = [None] * len(sizes)
+    y = MARGIN + (gh - 2 * MARGIN - total_h) // 2
+    for r, rh in zip(rows, heights):
+        row_w = sum(sizes[i][0] for i in r) + GAP * (len(r) - 1)
+        x = (gw - row_w) // 2
+        for i in r:
+            w, h = sizes[i]
+            pos[i] = (x, y + rh - h, rows.index(r) + 1)
+            x += w + GAP
+        y += rh + GAP
+    return pos
+
+
+def best_grid(sizes, one_row=False):
+    """A grade de pixel maior em que tudo cabe: (formato, grade, posições) ou None."""
+    for aspect, grid in GRIDS:
+        pos = pack(sizes, grid, one_row)
+        if pos:
+            return aspect, grid, pos
+    return None
+
+
+def fits(sizes):
+    return best_grid(sizes) is not None
+
+
+def slot(box, grid):
+    """A área de busca de uma caixa: ela mais metade da folga em volta."""
+    gw, gh = grid
+    m = GAP // 2
+    return (max(0, box["x"] - m), max(0, box["y"] - m), min(gw, box["x"] + box["w"] + m), min(gh, box["y"] + box["h"] + m))
+
+
+def draw_card(gen, path):
+    """A carta de caixas: magenta, caixas cinza com borda escura e um xadrez claro do tamanho de um pixel do desenho."""
+    gw, gh = gen["grid"]
+    a = np.zeros((gh, gw, 3), np.uint8)
+    a[:] = MAGENTA
+    yy, xx = np.mgrid[0:gh, 0:gw]
+    checker = ((yy + xx) % 2 == 0)
+    for b in gen["boxes"]:
+        x0, y0, x1, y1 = b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]
+        a[y0:y1, x0:x1] = BOX_BORDER
+        inner = (slice(y0 + 1, y1 - 1), slice(x0 + 1, x1 - 1))
+        if gen.get("plain"):
+            a[inner] = BOX_A
+        else:
+            a[inner] = np.where(checker[inner][..., None], np.array(BOX_A, np.uint8), np.array(BOX_B, np.uint8))
+    scale = max(8, round(2304 / gw))
+    Image.fromarray(a).resize((gw * scale, gh * scale), Image.NEAREST).save(path)
+    return path
+
+
+def box_grey(rgb):
+    """Pixels com as cores da carta (cinza da caixa e borda): o site deixou a caixa no desenho."""
+    rgb = rgb.astype(int)
+    hit = np.zeros(rgb.shape[:2], bool)
+    for c in (BOX_A, BOX_B):
+        hit |= np.abs(rgb - np.array(c)).max(-1) <= 10
+    return hit
