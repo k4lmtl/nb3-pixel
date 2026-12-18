@@ -13,6 +13,7 @@ dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-cha
     python obj.py prompt    --set pixel_objetos/x --gen f1
     python obj.py check     --set pixel_objetos/x --gen f1 --extract   (confere e, se passar, já extrai)
     python obj.py extract   --set pixel_objetos/x --gen f1
+    python obj.py pick      --set pixel_objetos/x --gen f1 --item bau --from 2   (o item da tentativa 2; sem --from lista)
     python obj.py palette   --set pixel_objetos/x --gen f1 [--add]
     python obj.py status    --set pixel_objetos/x
 """
@@ -259,6 +260,29 @@ def make_gen(gid, gtype, members, sizes, one_row, plain, **extra):
     return g
 
 
+def attempt_number(path):
+    m = re.search(r"_tentativa(\d+)\.png$", path)
+    return int(m.group(1)) if m else None
+
+
+def attempts(g, gid):
+    """As imagens desta geração em raw/: as tentativas guardadas (<id>_tentativa<N>.png), a antiga e a atual."""
+    raw = g.p("raw")
+    if not os.path.isdir(raw):
+        return []
+    found = [f for f in os.listdir(raw) if re.fullmatch(rf"{re.escape(gid)}_tentativa\d+\.png", f)]
+    found.sort(key=lambda f: attempt_number(f))
+    for f in (f"{gid}_old.png", f"{gid}.png"):
+        if os.path.exists(os.path.join(raw, f)):
+            found.append(f)
+    return found
+
+
+def next_attempt(g, gid):
+    used = [attempt_number(f) for f in attempts(g, gid) if attempt_number(f)]
+    return g.p("raw", f"{gid}_tentativa{max(used, default=0) + 1}.png")
+
+
 def update_plan(g, redo=(), plain=None, quiet=False):
     items = g.items()
     anims = g.anims()
@@ -268,8 +292,10 @@ def update_plan(g, redo=(), plain=None, quiet=False):
         generated = os.path.exists(g.raw(gen["id"]))
         if gen["id"] in redo:
             if generated:
-                shutil.move(g.raw(gen["id"]), g.p("raw", f"{gen['id']}_old.png"))
-                msgs.append(f"{gen['id']}: a imagem gerada foi guardada como {gen['id']}_old.png e a folha será refeita")
+                kept = next_attempt(g, gen["id"])
+                shutil.move(g.raw(gen["id"]), kept)
+                msgs.append(f"{gen['id']}: a imagem gerada foi guardada como {os.path.basename(kept)} e a folha será refeita;"
+                            f" um item dela volta com: pick --gen {gen['id']} --item <id> --from {attempt_number(kept)}")
             continue
         if not generated:
             continue
@@ -706,6 +732,8 @@ def cmd_extract(a):
     for x in plan["gens"]:
         if x["id"] == gen["id"]:
             x["escala"], x["extracted"] = k, True
+            for iid, src in (x.pop("picked", None) or {}).items():
+                print(f"AVISO: {iid} tinha vindo de {src} e volta a ser desta imagem; para voltar: pick --item {iid} --from {src}")
     g.save_plan(plan)
     gen = scale_gen(gen, k)
     _, _, rs, _ = read_gen(g, gen, image)
@@ -796,6 +824,108 @@ def cmd_extract(a):
     print("EXTRACT OK")
 
 
+# ---------------------------------------------------------------- pick
+def resolve_attempt(g, gid, src):
+    """--from: um caminho, o número da tentativa (2), ou o nome de um arquivo em raw/ (f1_tentativa2, atual)."""
+    if os.path.exists(src):
+        return src
+    names = [f"{gid}_tentativa{src}.png"] if src.isdigit() else []
+    if src in ("atual", "current"):
+        names.append(f"{gid}.png")
+    names += [src, f"{src}.png", f"{gid}_{src}.png"]
+    for n in names:
+        fp = g.p("raw", n)
+        if os.path.exists(fp):
+            return fp
+    have = attempts(g, gid)
+    raise SystemExit(f"não achei a imagem {src}. Em raw/ há: " + (", ".join(have) if have else "nada desta geração"))
+
+
+def box_problem(r):
+    b = r["box"]
+    if r["n"] < 0.05 * b["w"] * b["h"]:
+        return "VAZIO"
+    if r["grey"] > 0.25:
+        return "CAIXA CINZA: o site deixou a caixa da carta no desenho"
+    if r["cut"] or r["outside"] > 0.10 * r["n"]:
+        return "SAIU DA CAIXA"
+    return None
+
+
+def cmd_pick(a):
+    """Troca só alguns itens de uma folha pelos de outra tentativa da mesma folha; os outros itens ficam como estão."""
+    g = Group(a.set)
+    gen = get_gen(g, a.gen)
+    if gen["type"] != "itens":
+        raise SystemExit("pick é para folhas de itens; uma animação sai inteira de uma imagem só")
+    names = [b["id"] for b in gen["boxes"]]
+    if not a.from_:
+        have = attempts(g, gen["id"])
+        print(f"imagens de {gen['id']} em raw/: " + (", ".join(have) if have else "nenhuma"))
+        picked = gen.get("picked") or {}
+        for iid in names:
+            src = picked.get(iid)
+            print(f"  {iid}: " + (f"veio de {src}" if src else ("da imagem extraída" if os.path.exists(g.p("items", f"{iid}.png")) else "não extraído")))
+        print(f"para trocar: pick --gen {gen['id']} --item <id> --from <número da tentativa ou arquivo>")
+        return
+    want = a.item or []
+    bad = [i for i in want if i not in names]
+    if bad or not want:
+        raise SystemExit(f"diga --item com itens desta folha: {', '.join(names)}" + (f" (não são dela: {', '.join(bad)})" if bad else ""))
+    image = resolve_attempt(g, gen["id"], a.from_)
+    plan = g.load_plan()
+    pgen = next(x for x in plan["gens"] if x["id"] == gen["id"])
+    if a.escala != "auto":
+        k = int(a.escala)
+    elif pgen.get("extracted"):
+        k = pgen.get("escala", 1)
+        auto, _ = choose_scale(g, gen, image, "auto")
+        if auto != k:
+            print(f"AVISO: esta imagem pediria escala {auto}, mas os outros itens da folha saíram em escala {k}; usando {k}"
+                  f" para o pixel ficar igual (force com --escala)")
+    else:
+        k, _ = choose_scale(g, gen, image, "auto")
+    print(f"de {os.path.basename(image)}, escala {k}" + (f" (itens {k}x maiores que a ficha)" if k != 1 else ""))
+    sg = scale_gen(gen, k)
+    _, _, rs, _ = read_gen(g, sg, image)
+    rs = {r["box"]["id"]: r for r in rs}
+    probs = {i: box_problem(rs[i]) for i in want}
+    for i, pr in probs.items():
+        if pr:
+            print(f"{i}: {pr}   <- nesta imagem o item não serve; escolha outra tentativa")
+    if any(probs.values()):
+        print("PICK: nada trocado")
+        return
+    main_img = g.raw(gen["id"]) if os.path.exists(g.raw(gen["id"])) else image
+    pal, how = resolve_palette(g, main_img, a.no_palette)
+    print(f"paleta: {how}" + (f" (a de {os.path.basename(main_img)}, para combinar com os outros itens)" if "automática" in how else ""))
+    items = g.items()
+    outline = g.outline()
+    os.makedirs(g.p("items"), exist_ok=True)
+    picked = pgen.setdefault("picked", {})
+    for i in want:
+        r, b = rs[i], rs[i]["box"]
+        img = place(content_image(r), b["w"], b["h"], g.item_anchor(items[i]))
+        img, _ = finish(img, outline, pal)
+        path = g.p("items", f"{i}.png")
+        Image.fromarray(img).save(path)
+        ch, cw = img.shape[:2]
+        ficha = f" (ficha {b['w'] // k}x{b['h'] // k})" if k != 1 else ""
+        print(f"{i}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}")
+        if os.path.abspath(image) == os.path.abspath(g.raw(gen["id"])):
+            picked.pop(i, None)
+        else:
+            picked[i] = os.path.basename(image)
+    if not picked:
+        pgen.pop("picked")
+    if not pgen.get("extracted"):
+        pgen["escala"], pgen["extracted"] = k, True
+    g.save_plan(plan)
+    done = [rgba(g.p("items", f"{i}.png")) for i in names if os.path.exists(g.p("items", f"{i}.png"))]
+    print("prévia da folha:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
+    print("PICK OK")
+
+
 # ---------------------------------------------------------------- palette / status
 def cmd_palette(a):
     g = Group(a.set)
@@ -838,6 +968,8 @@ def cmd_status(a):
         if gen["type"] == "itens":
             got = sum(os.path.exists(g.p("items", f"{b['id']}.png")) for b in gen["boxes"])
             print(f"{gen['id']}: {raw}, {got} de {len(gen['boxes'])} itens extraídos ({', '.join(b['id'] for b in gen['boxes'])})")
+            for iid, src in (gen.get("picked") or {}).items():
+                print(f"  {iid} veio de {src}")
         else:
             ok = os.path.exists(g.p("anims", f"{gen['anim']}.png"))
             print(f"{gen['id']}: {raw}, tira {'ok' if ok else 'falta'} (animação, {len(gen['boxes'])} quadros)")
@@ -865,7 +997,7 @@ def main():
     p.add_argument("--arch", help="formato dos personagens, para a imagem de acabamento (padrão: o do estilo)")
     add("templates", cmd_templates)
     p = add("plan", cmd_plan)
-    p.add_argument("--redo", action="append", help="refaz esta geração mesmo já gerada (a imagem vira <id>_old.png)")
+    p.add_argument("--redo", action="append", help="refaz esta geração mesmo já gerada (a imagem vira <id>_tentativa<N>.png)")
     p.add_argument("--plain", action="store_true", help="caixas lisas, sem o xadrez (se o site desenhar o xadrez)")
     p.add_argument("--checker", action="store_true", help="volta às caixas com xadrez")
     add("prompt", cmd_prompt, gen=True)
@@ -880,6 +1012,12 @@ def main():
     p.add_argument("--no-palette", action="store_true")
     p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
                    help="grade da extração: auto (a da folha, ou o pixel 2x mais fino que o site desenhou), ou 1, 2, 3")
+    p = add("pick", cmd_pick, gen=True)
+    p.add_argument("--item", action="append", help="o item a trocar (repita para mais de um)")
+    p.add_argument("--from", dest="from_", help="a tentativa: número (2), arquivo em raw/ ou caminho; sem --from, lista as imagens")
+    p.add_argument("--no-palette", action="store_true")
+    p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
+                   help="padrão: a mesma escala dos itens já extraídos desta folha")
     p = add("palette", cmd_palette, gen=True)
     p.add_argument("--image"); p.add_argument("--colors", type=int, default=AUTO_COLORS)
     p.add_argument("--add", action="store_true", help="soma as cores desta folha às da ficha")

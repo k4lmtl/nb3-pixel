@@ -47,6 +47,7 @@ O tamanho manda no quanto de detalhe cabe: um item de 8×8 é uma silhueta e dua
 - **ROLE OF EACH IMAGE:** a Imagem 1 dá só o visual (tamanho do pixel, contorno, sombra, luz), sem copiar os objetos de exemplo nem o personagem de uma âncora; numa animação, a Imagem 1 é o próprio item aprovado, para todos os quadros serem o mesmo objeto. A Imagem 2 é só o lugar e o tamanho.
 - **As caixas cinza com xadrez:** cada caixa tem o tamanho do item em blocos e o xadrez marca o tamanho de um bloco, para o site desenhar no tamanho certo e na grade certa. O prompt manda não desenhar caixa nem xadrez; se o site desenhar mesmo assim, `plan --plain` tira o xadrez.
 - **A lista por linha, da esquerda para a direita, com o formato de cada caixa** (alta, larga, quadrada): só pela figura, o site troca objetos de lugar.
+- **Cada objeto em pé** (só em objetos, não em ícones): na posição normal de uso, reto e alinhado com a caixa, sem inclinar nem deitar na diagonal, a não ser que o `what` diga outra coisa (um cobertor dobrado deitado, por exemplo). Sem isso, o site às vezes inclina um objeto para caber na caixa.
 - **CAMERA:** a mesma câmera dos personagens, para os objetos ficarem no mundo do jogo; ícones ficam de frente.
 - **STRICT GRID & STYLE LOCK:** a grade inteira em blocos, o contorno, os tons de sombra e a luz do estilo, e nada de chão ou sombra projetada, que viraria parte do sprite.
 - **Animação:** o que se mexe e o que fica parado, e cada quadro em palavras; o objeto tem o mesmo tamanho e o mesmo apoio em todos os quadros, e o `extract` ainda alinha a base de cada quadro.
@@ -61,3 +62,4 @@ Como na tabela de problemas do original (`references/prompt-templates.md` da nb3
 | A caixa cinza ou o xadrez no desenho | `CAIXA CINZA` | O site copiou a carta | `plan --plain` e gere de novo |
 | Item fora da caixa ou cortado | `SAIU DA CAIXA` | O desenho passou do espaço | Gere de novo; se repetir, aumente a caixa na ficha |
 | A mesma imagem de antes | `CÓPIA` | Mesma conversa | Conversa nova |
+| Um item torto ou deitado na diagonal, os outros bons | (o `check` passa; aparece na prévia) | O site às vezes inclina um objeto para caber na caixa, mesmo com o prompt pedindo cada um em pé | `pick --item <id> --from <N>` pega esse item de uma tentativa em que saiu reto; se nenhuma serviu, gere de novo e escolha os itens bons de cada uma. Se o objeto deve ficar deitado, diga isso no `what` |

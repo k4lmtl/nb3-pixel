@@ -143,6 +143,10 @@ def item_sheet(sheet, style, gen, items):
             it = items[b["id"]]
             lines.append(f"- Box {k} ({b['w']}x{b['h']} blocks, {shape_word(b['w'], b['h'])}): {it['what'].strip().rstrip('.')}."
                          f" Exactly {b['w']}x{b['h']} coarse chunky virtual pixel blocks.")
+    if not icon:
+        lines.append("\nEvery object stands upright in its normal resting position of use, straight and level, its main axis\n"
+                     "lined up with the box (vertical or horizontal): never tilted, rotated or lying diagonally, unless its\n"
+                     "description above says otherwise.")
     rule = _boxes_rule(gen.get("plain")).format(thing="icon" if icon else "object", things=things)
     head = (f"Create a NEW {gen['aspect']} image: a pixel-art sprite sheet of {n} separate game {things}, one inside each grey box\n"
             f"of Image 2, on a flat magenta background.")
