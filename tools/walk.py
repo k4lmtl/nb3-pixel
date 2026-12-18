@@ -9,6 +9,7 @@ montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
     python walk.py new     --char pixel_chars/x --arch studio_64 --view topdown4
     python walk.py refs    --char pixel_chars/x --sheet art/x.png --frames 3 --names S,N,E
     python walk.py prompt  --char pixel_chars/x --ref1 A --source refs/current_S.png
+    python walk.py palette --char pixel_chars/x [--colors 20]
     python walk.py prompt  --char pixel_chars/x --cycle walk --step S_h0
     python walk.py status  --char pixel_chars/x --cycle walk
     python walk.py check   --char pixel_chars/x --cycle walk --step S_h1
@@ -33,6 +34,7 @@ from PIL import Image, ImageOps, ImageSequence
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import formats as F  # noqa: E402
+import palette as PAL  # noqa: E402
 import prompts as P  # noqa: E402
 
 NB3_TOOLS = os.path.join(HERE, "nb3")
@@ -199,9 +201,32 @@ def cmd_prompt(a):
     show_generation([(c.p("raw", "ref1.png"), imgs[0][1]), (card, imgs[1][1])], aspect, text, c.raw(a.cycle, a.step))
 
 
+def cmd_palette(a):
+    c = Char(a.char)
+    src = a.image or c.p("raw", "ref1.png")
+    if not os.path.exists(src):
+        raise SystemExit(f"sem ref1: {src}")
+    n = a.colors or PAL.DEFAULT_COLORS.get(c.arch, 20)
+    hexes, used = PAL.build(src, n)
+    fp = c.p("ficha.json")
+    sheet = json.load(open(fp, encoding="utf-8"))
+    old = sheet.get("palette_hex")
+    sheet["palette_hex"] = hexes
+    json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    sw = c.p("out", "palette.png")
+    os.makedirs(os.path.dirname(sw), exist_ok=True)
+    PAL.swatch(hexes, sw)
+    print(f"{len(hexes)} cores (pedidas {n}), tiradas de {used} px lisos de {os.path.basename(src)}:")
+    print(" ".join(hexes))
+    if old and old != hexes:
+        print("a paleta anterior foi trocada: refaça o extract das gerações já extraídas")
+    print("amostra:", sw)
+
+
 def cmd_status(a):
     c = Char(a.char)
     print("ref1:", "ok" if os.path.exists(c.p("raw", "ref1.png")) else "falta")
+    print("paleta:", f"{len(c.sheet['palette_hex'])} cores" if c.sheet.get("palette_hex") else "falta (walk.py palette)")
     for s, d, h in F.steps(c.arch, c.view, a.cycle):
         r = "imagem ok" if os.path.exists(c.raw(a.cycle, s)) else "imagem falta"
         t = "tira ok" if os.path.exists(c.strip(a.cycle, s)) else "tira falta"
@@ -213,16 +238,50 @@ def cmd_status(a):
 
 
 # ---------------------------------------------------------------- check
+CHECK_WEAK = 0.45     # pernas abaixo disso, em média, mal batem com os bonecos
+CHECK_MARGIN = 0.05   # quanto o espelho ou outra ordem precisa ganhar da ordem pedida para contar
+
+
+def slot_boxes(W, H, rows):
+    return [(slice(r * H // rows, (r + 1) * H // rows), slice(k * W // 4, (k + 1) * W // 4))
+            for r in range(rows) for k in range(4)]
+
+
+def leg_iou(xs, cm, leg, flip=False):
+    """Semelhança das pernas: só a faixa de baixo da figura do boneco, onde fica a passada."""
+    if flip:
+        cm = cm[:, ::-1]
+    yy = np.where(cm.any(1))[0]
+    if not len(yy):
+        return None
+    band = slice(int(yy.max() - (yy.max() - yy.min()) * leg), yy.max() + 1)
+    return iou(xs[band], cm[band])
+
+
 def cmd_check(a):
     c = Char(a.char)
     d, h = c.step(a.cycle, a.step)
     image = a.image or c.raw(a.cycle, a.step)
     im = Image.open(image)
-    size = im.size
-    print(f"tamanho {size[0]}x{size[1]} (o site grátis dá {F.SITE_WIDTH[F.aspect(c.arch)]} de largura)")
+    W, H = im.size
+    asp = F.aspect(c.arch)
+    want_ratio = {"4:3": 4 / 3, "16:9": 16 / 9}[asp]
+    want_w = F.SITE_WIDTH[asp]
+    problems, notes = [], []
+    print(f"tamanho {W}x{H} (o site grátis dá {want_w} de largura em {asp})")
+    if abs(W / H - want_ratio) > 0.03:
+        print(f"TAMANHO: a proporção não é {asp}   <- o formato escolhido no site não foi o {asp}")
+        problems.append("formato errado")
+    elif abs(W - want_w) / want_w > 0.05:
+        print("TAMANHO: largura diferente da do site   <- se for print de tela ou imagem reduzida, peça a imagem baixada")
+        notes.append("tamanho")
     rows = 2 if c.f["layout"] == "2x4" else 1
-    W, H = size
-    x = mask_of(image, size)
+    boxes = slot_boxes(W, H, rows)
+    x = mask_of(image, (W, H))
+    empty = [i + 1 for i, (ys, xs) in enumerate(boxes) if x[ys, xs].sum() < 0.002 * x[ys, xs].size]
+    if empty:
+        print("QUADRO VAZIO: " + ", ".join(map(str, empty)))
+        problems.append("quadro vazio")
     scores = {}
     for cyc in F.VIEWS[c.view]["cycles"]:
         for hh in (("h0", "h1") if c.f["layout"] == "halves" else (None,)):
@@ -230,36 +289,66 @@ def cmd_check(a):
                 card = F.card(c.arch, c.view, cyc, d, hh)
             except SystemExit:
                 continue
-            m = mask_of(card, size)
-            vals = []
-            for r in range(rows):
-                for k in range(4):
-                    ys = slice(r * H // rows, (r + 1) * H // rows)
-                    xs = slice(k * W // 4, (k + 1) * W // 4)
-                    cm = m[ys, xs]
-                    yy = np.where(cm.any(1))[0]
-                    if not len(yy):
-                        continue
-                    band = slice(int(yy.max() - (yy.max() - yy.min()) * c.f["leg"]), yy.max() + 1)
-                    vals.append(iou(x[ys, xs][band], cm[band]))
-            scores[(cyc, hh)] = vals
+            m = mask_of(card, (W, H))
+            vals = [leg_iou(x[ys, xs], m[ys, xs], c.f["leg"]) for ys, xs in boxes]
+            scores[(cyc, hh)] = [v for v in vals if v is not None]
     best = max(scores, key=lambda k: np.mean(scores[k]))
     for k, v in sorted(scores.items(), key=lambda kv: -np.mean(kv[1]))[:3]:
         print(f"pernas x {k[0]} {k[1] or ''}: " + " ".join(f"{s:.2f}" for s in v) + f"  (média {np.mean(v):.2f})")
     want = (a.cycle, h)
-    print(f"POSES = {best[0]} {best[1] or ''}".rstrip() + ("" if best == want else f"   <- ERRADO: o pedido era {a.cycle} {h or ''}"))
+
+    # a carta pedida, quadro a quadro: ordem dos quadros e lado para onde anda
+    m = mask_of(F.card(c.arch, c.view, a.cycle, d, h), (W, H))
+    n = len(boxes)
+    M = np.zeros((n, n))
+    for i, (ys, xs) in enumerate(boxes):
+        for j, (yc, xc) in enumerate(boxes):
+            M[i, j] = leg_iou(x[ys, xs], m[yc, xc], c.f["leg"]) or 0.0
+    diag = float(np.mean(np.diag(M)))
+    alts = {f"deslocados {k} quadro(s)": float(np.mean([M[i, (i + k) % n] for i in range(n)])) for k in range(1, n)}
+    alts["na ordem inversa"] = max(float(np.mean([M[i, (k - i) % n] for i in range(n)])) for k in range(n))
+    order_name, order_val = max(alts.items(), key=lambda kv: kv[1])
+    reordered = order_val > diag + CHECK_MARGIN and order_val >= np.mean(scores[best]) - 0.01
+    mir = None
+    if F.DIRS[d][1][0] != 0:
+        mir = float(np.mean([leg_iou(x[ys, xs], m[ys, xs], c.f["leg"], flip=True) or 0.0 for ys, xs in boxes]))
+    mirrored = mir is not None and mir > diag + CHECK_MARGIN
+    if mirrored:
+        reordered = False
+    if best == want or reordered or (mirrored and mir >= np.mean(scores[best]) - 0.01):
+        print(f"POSES = {a.cycle} {h or ''}".rstrip())
+    else:
+        print(f"POSES = {best[0]} {best[1] or ''}".rstrip() + f"   <- ERRADO: o pedido era {a.cycle} {h or ''}")
+        problems.append("poses de outro ciclo")
+    if reordered:
+        print(f"FORA DE ORDEM: os quadros batem melhor com os bonecos {order_name} ({order_val:.2f} contra {diag:.2f})")
+        problems.append("fora de ordem")
+    if mir is not None:
+        print(f"pernas x bonecos espelhados: {mir:.2f} (na direção pedida: {diag:.2f})")
+    if mirrored:
+        print("ESPELHADO: o personagem anda para o lado oposto ao pedido")
+        problems.append("espelhado")
+    if not problems and diag < CHECK_WEAK:
+        print(f"FRACO: as pernas batem pouco com os bonecos (média {diag:.2f})   <- olhe a imagem antes de seguir")
+        notes.append("fraco")
+
     prev = None
     if h == "h1":
         prev = c.raw(a.cycle, a.step.replace("h1", "h0"))
     if a.against:
         prev = a.against
     if prev and os.path.exists(prev):
-        same = iou(x, mask_of(prev, size))
+        same = iou(x, mask_of(prev, (W, H)))
         pix = np.abs(np.asarray(im.convert("RGB")).astype(int)
-                     - np.asarray(Image.open(prev).convert("RGB").resize(size)).astype(int)).mean()
+                     - np.asarray(Image.open(prev).convert("RGB").resize((W, H))).astype(int)).mean()
         print(f"contra {os.path.basename(prev)}: silhueta {same:.3f}, diferença média de cor {pix:.1f}")
         if same > 0.99 and pix < 4:
             print("CÓPIA: a imagem repete a outra; o site devolveu a anterior.")
+            problems.append("cópia")
+    if problems:
+        print("CHECK: GERAR DE NOVO (" + ", ".join(problems) + ")")
+    else:
+        print("CHECK OK" + (f", mas olhe a imagem ({', '.join(notes)})" if notes else ""))
 
 
 # ---------------------------------------------------------------- extract
@@ -277,6 +366,10 @@ def cmd_extract(a):
     s = rgba(out)
     fringe = int(purple_fringe(s).sum())
     s = clean(s)
+    pal = c.sheet.get("palette_hex")
+    snapped = None
+    if pal and not a.no_palette:
+        s, snapped = PAL.snap(s, pal)
     Image.fromarray(s).save(out)
     lo, hi = c.f["height"]
     bad = 0
@@ -291,6 +384,12 @@ def cmd_extract(a):
         bad += not ok
         print(f"quadro {i + 1}: altura {hgt} px (linhas {ys.min()}-{ys.max()}), x {xs.min()}-{xs.max()}" + ("" if ok else "   <- FORA"))
     print(f"franja roxa trocada pelo contorno: {fringe} px")
+    if snapped:
+        print(f"PALETA: {snapped['before']} cores viraram {snapped['after']} da paleta de {len(pal)}"
+              + (f"   <- {snapped['far_pct']}% dos pixels têm cor que o ref1 não tem: veja se a roupa mudou"
+                 if snapped["far_pct"] > PAL.FAR_WARN_PCT else ""))
+    elif not pal:
+        print("PALETA: a ficha não tem palette_hex; rode walk.py palette depois de aprovar o ref1")
     print(out)
     print("ALTURAS OK" if not bad else f"ALTURAS: {bad} quadro(s) fora de {lo}-{hi} px")
 
@@ -484,6 +583,9 @@ def main():
     p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png"); p.add_argument("--against")
     p = add("extract", cmd_extract, cycle="req", step="req")
     p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png")
+    p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta da ficha")
+    p = add("palette", cmd_palette)
+    p.add_argument("--image", help="padrão: raw/ref1.png"); p.add_argument("--colors", type=int, help="padrão: 16 a 24 pelo formato")
     p = add("join", cmd_join, cycle="req")
     p.add_argument("--dir", required=True); p.add_argument("--head", default="none", choices=["h0", "h1", "none"])
     p.add_argument("--head-rows", type=int, default=16); p.add_argument("--neck", type=int, default=20)

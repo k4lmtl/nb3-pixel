@@ -18,6 +18,7 @@ Os campos ficam em inglês, que é como o modelo de imagem responde melhor. Escr
 | `outfit_side` | como a roupa aparece de lado | `the same long dark slate-blue coat with a high closed collar, reaching the hips; the mustard-yellow strip shows only as a thin yellow line on the right-hand edge of the coat. The charcoal trousers and black shoes stay clearly visible under the coat on every frame.` |
 | `outfit_back` | as costas da roupa, com o que a arte original mostra de costas | `the same long dark slate-blue coat, high collar, reaching the hips, seen from the back, with a center back seam; a narrow mustard-yellow band runs across the back of the collar. The charcoal trousers and black shoes stay clearly visible under the coat on every frame.` |
 | `palette` | paleta e luz | `Muted, desaturated palette suited to a dark house lit by a flashlight. Top-left key light.` |
+| `palette_hex` | a paleta travada, que `walk.py palette` tira do `ref1` aprovado; não vai no prompt, só no `extract` | `["#29202D", "#602935", ...]` |
 
 ### O rosto pelo formato
 
