@@ -2,14 +2,14 @@ nb3-pixel
 
 Cada skill tem a sua licença, que vale para os arquivos da pasta dela:
 
-- skills/nb3-site/LICENSE
-- skills/nb3-objetos/LICENSE
+- skills/nb3-character/LICENSE
+- skills/nb3-objects/LICENSE
 
 Os bonecos de referência e as imagens de acabamento em cards/ vêm da skill
 nb3-pixel-character-craft, em CC0 1.0 (domínio público). As ferramentas de extração
-adaptadas dela (skills/nb3-site/tools/nb3/ e skills/nb3-objetos/tools/grade.py) têm
-licença MIT, com o aviso completo em skills/nb3-site/tools/nb3/LICENSE e
-skills/nb3-objetos/tools/LICENSE-nb3, que deve acompanhar as cópias.
+adaptadas dela (skills/nb3-character/tools/nb3/ e skills/nb3-objects/tools/grade.py) têm
+licença MIT, com o aviso completo em skills/nb3-character/tools/nb3/LICENSE e
+skills/nb3-objects/tools/LICENSE-nb3, que deve acompanhar as cópias.
 
 O resto (SKILL.md, PROMPTS.md, as demais ferramentas e scripts/build_zips.py) foi
 escrito para este conjunto.

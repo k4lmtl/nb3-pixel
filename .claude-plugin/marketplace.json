@@ -6,7 +6,7 @@
     {
       "name": "nb3-pixel",
       "source": "./",
-      "description": "Personagens animados (nb3-site) e objetos e itens (nb3-objetos) em pixel art, gerados no site grátis do Gemini (Nano Banana)."
+      "description": "Personagens animados (nb3-character) e objetos e itens (nb3-objects) em pixel art, gerados no site grátis do Gemini (Nano Banana)."
     }
   ]
 }

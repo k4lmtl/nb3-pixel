@@ -8,8 +8,8 @@ Todas as skills leem o mesmo arquivo de estilo do projeto, então personagens e 
 
 | Skill | O que faz |
 | :- | :- |
-| [`nb3-site`](skills/nb3-site/) | Personagem animado (andar, correr, parado, pular) numa folha de sprites: top-down de 4 direções, isométrico de 8 ou de lado (plataforma), em 32, 48 ou 64 px. Parte de um sprite que o jogo já tem, de um desenho ou foto, ou só de uma descrição. |
-| [`nb3-objetos`](skills/nb3-objetos/) | Objetos e itens (baú, barril, tocha, poção, ícones de inventário), até 12 numa imagem só, e animações curtas de um objeto (baú abrindo, tocha acesa, moeda girando), de 2 a 6 quadros. |
+| [`nb3-character`](skills/nb3-character/) | Personagem animado (andar, correr, parado, pular) numa folha de sprites: top-down de 4 direções, isométrico de 8 ou de lado (plataforma), em 32, 48 ou 64 px. Parte de um sprite que o jogo já tem, de um desenho ou foto, ou só de uma descrição. |
+| [`nb3-objects`](skills/nb3-objects/) | Objetos e itens (baú, barril, tocha, poção, ícones de inventário), até 12 numa imagem só, e animações curtas de um objeto (baú abrindo, tocha acesa, moeda girando), de 2 a 6 quadros. |
 
 Próximas, ainda não feitas: cenários (tiles e fundos) e outras que o jogo pedir. Cada uma entra como uma pasta nova em `skills/`.
 
@@ -18,14 +18,14 @@ Próximas, ainda não feitas: cenários (tiles e fundos) e outras que o jogo ped
 O arquivo `pixel_estilo.json` fica na pasta do jogo e guarda o que tudo no jogo tem em comum: formato e vista dos personagens, tamanho do tile, paleta em palavras e a paleta travada (`palette_hex`), direção da luz, contorno, tons de sombra e a imagem âncora (o visual aprovado).
 
 - As duas skills leem o arquivo com o mesmo código, `tools/estilo.py`, e cada uma leva a sua cópia dele (e de `tools/palette.py`). Quem mudar uma cópia muda a outra; o script de zips confere se estão iguais.
-- `walk.py style` (nb3-site) e `obj.py style` (nb3-objetos) mostram o estilo achado, e `--new` cria um.
+- `walk.py style` (nb3-character) e `obj.py style` (nb3-objects) mostram o estilo achado, e `--new` cria um.
 - Sem o arquivo, tudo funciona com os padrões: luz de cima à esquerda, contorno escuro, 3 tons.
 
 ## Ordem de uso
 
-1. **O primeiro personagem** com a `nb3-site`. Depois que o `ref1` dele for aprovado, a skill oferece criar o `pixel_estilo.json` com a paleta e a imagem âncora desse `ref1`.
+1. **O primeiro personagem** com a `nb3-character`. Depois que o `ref1` dele for aprovado, a skill oferece criar o `pixel_estilo.json` com a paleta e a imagem âncora desse `ref1`.
 2. **Os outros personagens**, que herdam do estilo o formato, a vista, a luz e as cores.
-3. **Objetos e itens** com a `nb3-objetos`, que usa o mesmo estilo. Num projeto que começa pelos objetos, a `nb3-objetos` cria o estilo e a primeira folha aprovada vira a imagem âncora.
+3. **Objetos e itens** com a `nb3-objects`, que usa o mesmo estilo. Num projeto que começa pelos objetos, a `nb3-objects` cria o estilo e a primeira folha aprovada vira a imagem âncora.
 4. **Cenários**, quando a skill existir, com o mesmo estilo.
 
 ## Instalar
@@ -38,7 +38,7 @@ Monte os zips e suba cada um na parte de Skills das configurações do claude.ai
 python scripts/build_zips.py
 ```
 
-Os zips ficam em `dist/` (`nb3-site.zip`, `nb3-objetos.zip`). Para uma só: `python scripts/build_zips.py nb3-objetos`.
+Os zips ficam em `dist/` (`nb3-character.zip`, `nb3-objects.zip`). Para uma só: `python scripts/build_zips.py nb3-objects`.
 
 ### No Claude Code, todas de uma vez
 
@@ -49,7 +49,7 @@ O repositório é um plugin e um marketplace ao mesmo tempo. Dentro do Claude Co
 /plugin install nb3-pixel@nb3-pixel
 ```
 
-As skills aparecem como `nb3-pixel:nb3-site` e `nb3-pixel:nb3-objetos`. Como o repositório é privado, o git do computador precisa ter acesso a ele sem pedir senha, por exemplo com `gh auth login` e depois `gh auth setup-git`. Para pegar mudanças novas: `/plugin marketplace update nb3-pixel`.
+As skills aparecem como `nb3-pixel:nb3-character` e `nb3-pixel:nb3-objects`. Como o repositório é privado, o git do computador precisa ter acesso a ele sem pedir senha, por exemplo com `gh auth login` e depois `gh auth setup-git`. Para pegar mudanças novas: `/plugin marketplace update nb3-pixel`.
 
 As ferramentas das skills precisam de Python com `pillow` e `numpy`.
 
@@ -61,8 +61,8 @@ nb3-pixel/
 │   ├── plugin.json        o plugin do Claude Code
 │   └── marketplace.json   o marketplace com esse plugin
 ├── skills/
-│   ├── nb3-site/          SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
-│   └── nb3-objetos/       SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
+│   ├── nb3-character/          SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
+│   └── nb3-objects/       SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
 ├── scripts/
 │   └── build_zips.py      um zip por skill, para o claude.ai
 └── README.md

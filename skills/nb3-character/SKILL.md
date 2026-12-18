@@ -1,5 +1,5 @@
 ---
-name: nb3-site
+name: nb3-character
 description: Personagem em pixel art com animações de andar, correr, ficar parado e pular, gerado no site grátis do Gemini (Nano Banana) e montado numa folha para o jogo: top-down de 4 direções, isométrico de 8 ou de lado (plataforma), em 32, 48 ou 64 px. Parte de um sprite existente, de um desenho ou foto, ou só de uma descrição. Use ao criar ou animar um personagem com o Nano Banana sem pagar, ou ao continuar um começado com ele.
 ---
 
@@ -18,7 +18,7 @@ Ferramentas: `python <pasta desta skill>/tools/walk.py <comando>` (a pasta onde 
 
 ## O estilo do projeto
 
-`pixel_estilo.json`, na pasta do jogo ou numa pasta acima, guarda o que todo personagem e objeto do projeto tem em comum: formato e vista, paleta em palavras, luz (`top-left`, `top-right`, `top`, `front`), contorno (`dark`, `black`, `selective`), tons de sombra, a paleta travada do projeto (`palette_hex`) e a imagem âncora (`anchor`, o visual aprovado). A skill nb3-objetos lê o mesmo arquivo, com o mesmo código (`tools/estilo.py`). Sem estilo, tudo sai como antes.
+`pixel_estilo.json`, na pasta do jogo ou numa pasta acima, guarda o que todo personagem e objeto do projeto tem em comum: formato e vista, paleta em palavras, luz (`top-left`, `top-right`, `top`, `front`), contorno (`dark`, `black`, `selective`), tons de sombra, a paleta travada do projeto (`palette_hex`) e a imagem âncora (`anchor`, o visual aprovado). A skill nb3-objects lê o mesmo arquivo, com o mesmo código (`tools/estilo.py`). Sem estilo, tudo sai como antes.
 
 - `walk.py style` mostra o estilo achado a partir da pasta atual (`--from <pasta>` para outra).
 - `walk.py style --new <pasta do jogo> --arch <formato> --view <vista>` cria um. Edite os textos à mão depois.

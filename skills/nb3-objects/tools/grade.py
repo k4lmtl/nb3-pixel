@@ -1,6 +1,6 @@
 """Leitura da grade de pixels do desenho numa imagem do site e remoção do fundo magenta.
 
-As funções de amostragem e de fundo vêm de tools/nb3/extract_nb3_strip.py da skill nb3-site, que vem da
+As funções de amostragem e de fundo vêm de tools/nb3/extract_nb3_strip.py da skill nb3-character, que vem da
 nb3-pixel-character-craft (licença MIT; o aviso completo está em LICENSE-nb3, que acompanha esta cópia).
 Aqui elas recebem a grade da folha planejada, em vez da grade fixa de um formato de personagem.
 """

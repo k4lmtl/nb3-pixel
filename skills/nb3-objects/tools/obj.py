@@ -1,9 +1,9 @@
-"""Ferramentas da skill nb3-objetos: objetos e itens em pixel art no site grátis do Gemini (Nano Banana).
+"""Ferramentas da skill nb3-objects: objetos e itens em pixel art no site grátis do Gemini (Nano Banana).
 
 Um grupo de objetos mora numa pasta (pixel_objetos/<grupo>/) com ficha.json, plan.json, cards/, raw/, items/,
 anims/ e out/. Os objetos parados saem vários por imagem, cada um numa caixa cinza do tamanho dele; as animações
 curtas (baú abrindo, tocha) saem com um quadro por caixa. O estilo do projeto (pixel_estilo.json), quando existe,
-dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-site.
+dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-character.
 
     python obj.py style     --from pixel_objetos/x          (mostra o estilo do projeto; --new cria)
     python obj.py new       --set pixel_objetos/x [--kind objeto|icone] [--view topdown4] [--arch chibi_32]

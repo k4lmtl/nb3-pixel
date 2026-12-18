@@ -3,10 +3,10 @@
 
 Uso:
     python scripts/build_zips.py                 # todas as skills, em dist/
-    python scripts/build_zips.py nb3-objetos     # só uma
+    python scripts/build_zips.py nb3-objects     # só uma
     python scripts/build_zips.py --out ~/zips    # outra pasta de saída
 
-Cada zip tem a pasta da skill na raiz (nb3-site/SKILL.md, nb3-site/tools/...),
+Cada zip tem a pasta da skill na raiz (nb3-character/SKILL.md, nb3-character/tools/...),
 sem __pycache__, .pyc nem .DS_Store. Antes de montar, confere:
 - que cada SKILL.md tem name igual ao nome da pasta e uma description;
 - que os arquivos compartilhados (tools/estilo.py, tools/palette.py) são

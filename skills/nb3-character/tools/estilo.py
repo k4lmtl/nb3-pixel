@@ -1,4 +1,4 @@
-"""Estilo do projeto: o arquivo pixel_estilo.json que personagens (nb3-site) e objetos (nb3-objetos) leem.
+"""Estilo do projeto: o arquivo pixel_estilo.json que personagens (nb3-character) e objetos (nb3-objects) leem.
 
 Este arquivo é igual nas duas skills; quem mudar um muda o outro. O estilo guarda o que precisa ser igual
 em tudo que o jogo desenha: o formato e a vista dos personagens (que dão o tamanho do pixel), a paleta

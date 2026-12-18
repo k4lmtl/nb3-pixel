@@ -1,4 +1,4 @@
-"""Ferramentas da skill nb3-site.
+"""Ferramentas da skill nb3-character.
 
 Cada subcomando repete uma operação que, feita à mão, dava resultados diferentes a cada vez.
 O personagem mora numa pasta (pixel_chars/<nome>/) com ficha.json, refs/, raw/, strips/ e out/;
