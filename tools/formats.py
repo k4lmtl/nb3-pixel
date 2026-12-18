@@ -63,6 +63,25 @@ FRAME_MS = {"walk": 111, "run": 83, "idle": 166, "jump": 150}
 CYCLE_WORD = {"walk": "walking", "run": "running", "idle": "idle (standing and breathing)", "jump": "jumping"}
 
 
+def extractor_grid_mismatches():
+    """A grade de cada formato vive aqui; a extração (nb3/extract_nb3_strip.py) tem suas próprias tabelas, com os
+    centros e limites calculados para essa grade. Devolve as diferenças, para a ferramenta parar antes de extrair errado."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nb3", "extract_nb3_strip.py")
+    spec = importlib.util.spec_from_file_location("_nb3_extract", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    out = []
+    for arch, f in FORMATS.items():
+        table = mod.ARCH_GRID_2X4 if f["layout"] == "2x4" else mod.ARCH_GRID
+        row = table.get(arch)
+        if row is None:
+            out.append(f"{arch}: a extração não tem a grade do layout {f['layout']}")
+        elif tuple(row["grid"]) != tuple(f["grid"]) or row["cell"] != f["cell"]:
+            out.append(f"{arch}: formats.py diz grade {f['grid']} e quadro {f['cell']}, a extração diz {tuple(row['grid'])} e {row['cell']}")
+    return out
+
+
 def fmt(arch):
     if arch not in FORMATS:
         raise SystemExit(f"formato desconhecido: {arch}. Há: {', '.join(FORMATS)} (heroic_128 fica de fora: "

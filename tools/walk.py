@@ -7,8 +7,9 @@ montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
 
     python walk.py formats
     python walk.py new     --char pixel_chars/x --arch studio_64 --view topdown4
-    python walk.py refs    --char pixel_chars/x --sheet art/x.png --frames 3 --names S,N,E
+    python walk.py refs    --char pixel_chars/x --sheet art/x.png --frames 3 [--rows 2] --names S,N,E[,...]
     python walk.py prompt  --char pixel_chars/x --ref1 A --source refs/current_S.png
+    python walk.py check   --char pixel_chars/x --ref1
     python walk.py palette --char pixel_chars/x [--colors 20]
     python walk.py prompt  --char pixel_chars/x --cycle walk --step S_h0
     python walk.py status  --char pixel_chars/x --cycle walk
@@ -38,7 +39,7 @@ import palette as PAL  # noqa: E402
 import prompts as P  # noqa: E402
 
 NB3_TOOLS = os.path.join(HERE, "nb3")
-OUTLINE = (26, 24, 32, 255)          # cor que substitui a franja roxa na borda
+OUTLINE = (26, 24, 32, 255)          # cor que substitui a franja roxa na borda, sem paleta
 SHEET_ROWS = {"topdown4": ["S", "E", "N", "W"], "iso8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"], "side2": ["R", "L"]}
 GIF_MS = {"side2": {"walk": 180, "run": 120, "idle": 200, "jump": 150}}
 
@@ -56,6 +57,24 @@ class Char:
         self.view = self.sheet["view"]
         self.f = F.fmt(self.arch)
         self.cell = self.f["cell"]
+
+    def outline(self):
+        """Cor do contorno: a mais escura da paleta; sem paleta, preto puro no side2 e quase preto nas outras."""
+        pal = self.sheet.get("palette_hex")
+        if pal:
+            cols = PAL.from_hex(pal)
+            return tuple(int(v) for v in cols[np.argmin(cols @ np.array([0.299, 0.587, 0.114]))]) + (255,)
+        return (0, 0, 0, 255) if self.view == "side2" else OUTLINE
+
+    def frame_ms(self, cycle):
+        return GIF_MS.get(self.view, {}).get(cycle) or F.FRAME_MS[cycle]
+
+    def save_sheet_choice(self, key, value):
+        fp = self.p("ficha.json")
+        sheet = json.load(open(fp, encoding="utf-8"))
+        sheet[key] = value
+        json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        self.sheet[key] = value
 
     def p(self, *parts):
         return os.path.join(self.dir, *parts)
@@ -99,10 +118,10 @@ def purple_fringe(a):
     return (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
 
 
-def clean(a):
+def clean(a, outline=OUTLINE):
     """Troca a franja roxa da borda pelo contorno e deixa o alfa binário e o transparente zerado."""
     a = a.copy()
-    a[purple_fringe(a)] = OUTLINE
+    a[purple_fringe(a)] = outline
     a[..., 3] = np.where(a[..., 3] > 0, 255, 0)
     a[a[..., 3] == 0] = 0
     return a
@@ -121,6 +140,8 @@ def head_box(f, rows):
 
 # ---------------------------------------------------------------- formats / new
 def cmd_formats(a):
+    for line in F.extractor_grid_mismatches():
+        print("GRADE DIVERGENTE:", line)
     for arch, f in F.FORMATS.items():
         print(f"{arch}: quadro {f['cell']}x{f['cell']}, personagem de {f['height'][0]} a {f['height'][1]} px, vistas "
               f"{'/'.join(f['views'])}, {F.aspect(arch)} em {'metades h0+h1' if f['layout'] == 'halves' else f['layout']}, "
@@ -155,16 +176,25 @@ def cmd_refs(a):
     c = Char(a.char)
     src = Image.open(a.sheet).convert("RGBA")
     names = a.names.split(",")
-    fw = src.width // a.frames
+    if len(names) != a.frames * a.rows:
+        raise SystemExit(f"--names tem {len(names)} nomes; a folha tem {a.frames} x {a.rows} = {a.frames * a.rows} desenhos "
+                         "(nomes linha por linha, da esquerda para a direita; use - para pular um desenho)")
+    fw, fh = src.width // a.frames, src.height // a.rows
     for i, name in enumerate(names):
-        f = src.crop((i * fw, 0, (i + 1) * fw, src.height))
-        k = max(1, min(900 // f.height, 900 // f.width))
-        f = f.resize((f.width * k, f.height * k), Image.NEAREST)
+        if name in ("-", ""):
+            continue
+        r, k = divmod(i, a.frames)
+        f = src.crop((k * fw, r * fh, (k + 1) * fw, (r + 1) * fh))
+        if f.getchannel("A").getextrema()[1] == 0:
+            print(f"{name}: vazio, pulado")
+            continue
+        k2 = max(1, min(900 // f.height, 900 // f.width))
+        f = f.resize((f.width * k2, f.height * k2), Image.NEAREST)
         canvas = Image.new("RGBA", (1024, 1024), (255, 0, 255, 255))
         canvas.alpha_composite(f, ((1024 - f.width) // 2, (1024 - f.height) // 2))
         path = c.p("refs", f"current_{name}.png")
         canvas.convert("RGB").save(path)
-        print(path, f"(x{k})")
+        print(path, f"(x{k2})")
 
 
 # ---------------------------------------------------------------- prompt / status
@@ -258,8 +288,87 @@ def leg_iou(xs, cm, leg, flip=False):
     return iou(xs[band], cm[band])
 
 
+def native_period(a, lo, hi):
+    """Tamanho do pixel do desenho, em px da imagem, pelo ritmo das bordas (o menor que explica as bordas)."""
+    g = np.abs(np.diff(a.astype(float), axis=1)).mean(2)
+    prof = g.mean(0)
+    L = len(prof)
+    res = []
+    for p in np.linspace(lo, hi, 241):
+        s = max(float(prof[np.clip(np.round(np.arange(ph, L, p)).astype(int), 0, L - 1)].mean())
+                for ph in np.arange(0, p, 0.5))
+        res.append((p, s))
+    top = max(s for _, s in res)
+    return min(p for p, s in res if s >= 0.9 * top)
+
+
+def cmd_check_ref1(c, image):
+    im = Image.open(image).convert("RGB")
+    a = np.asarray(im).astype(int)
+    H, W = a.shape[:2]
+    cell = c.cell
+    block = W / cell
+    problems, notes = [], []
+    print(f"tamanho {W}x{H} (o ref1 sai em 1:1)")
+    if abs(W / H - 1) > 0.03:
+        print("TAMANHO: a imagem não é quadrada   <- o formato escolhido no site não foi o 1:1")
+        problems.append("formato errado")
+    # fundo: a borda inteira tem de ser magenta liso
+    border = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)])
+    pure = (np.abs(border - [255, 0, 255]).max(1) <= 40).mean() * 100
+    print(f"fundo: {pure:.0f}% da borda é magenta puro")
+    if pure < 95:
+        print("FUNDO: a borda não é magenta liso (degradê, sombra, cenário ou outra cor)   <- a extração precisa de #FF00FF chapado")
+        problems.append("fundo")
+    fig = ~PAL.is_magenta(a)
+    ys, xs = np.where(fig)
+    if not len(ys):
+        print("VAZIO: não há personagem")
+        print("REF1: GERAR DE NOVO (vazio)")
+        return
+    hb = (ys.max() - ys.min() + 1) / block
+    lo, hi = c.f["height"]
+    print(f"altura: {hb:.0f} pixels do desenho (o formato pede {lo} a {hi})")
+    if not lo - 3 <= hb <= hi + 3:
+        print("ALTURA: fora do tamanho do formato   <- o personagem saiu " + ("pequeno" if hb < lo else "grande") + " demais")
+        problems.append("altura")
+    if ys.min() <= 2 or xs.min() <= 2 or xs.max() >= W - 3 or ys.max() >= H - 3:
+        print("CORTADO: o personagem encosta na borda da imagem")
+        problems.append("cortado")
+    p = native_period(a[ys.min():ys.max() + 1], block * 0.5, block * 2.0)
+    print(f"pixel do desenho: ~{p:.1f} px na imagem (o formato pede {block:.1f}, uma grade de {cell}x{cell})")
+    if abs(p / block - 1) > 0.2:
+        print("GRADE: o pixel do desenho não tem o tamanho do formato   <- detalhe "
+              + ("fino" if p < block else "grosso") + " demais; o extract vai borrar ou perder detalhe")
+        problems.append("grade")
+    sharp = len(PAL.flat_pixels(image)) / max(1, int(fig.sum())) * 100
+    print(f"nitidez: {sharp:.0f}% do personagem em blocos lisos")
+    if sharp < 45:
+        print("NITIDEZ: pouca área lisa   <- a grade está borrada ou tem detalhe mais fino que o pixel do formato")
+        problems.append("nitidez")
+    # rosa na roupa: tons parecidos com o magenta, lisos (não a franja da borda) e longe do #FF00FF puro
+    flat = np.ones(a.shape[:2], bool)
+    for dy, dx in ((2, 0), (-2, 0), (0, 2), (0, -2)):
+        flat &= np.abs(a - np.roll(np.roll(a, dy, 0), dx, 1)).max(2) <= 12
+    pinkish = PAL.is_magenta(a) & (np.abs(a - [255, 0, 255]).max(2) > 60) & flat
+    box = np.zeros_like(pinkish)
+    box[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = True
+    pink = (pinkish & box).sum() / max(1, int(fig.sum())) * 100
+    if pink > 0.5 and "fundo" not in problems:
+        print(f"ROSA: {pink:.1f}% do personagem tem rosa ou lilás parecido com o fundo   <- a extração apaga essas cores; troque na ficha")
+        problems.append("rosa na roupa")
+    if problems:
+        print("REF1: GERAR DE NOVO (" + ", ".join(problems) + ")")
+    else:
+        print("REF1 OK" + (f", mas olhe a imagem ({', '.join(notes)})" if notes else "") + "; o rosto e as cores da ficha ficam para o olho")
+
+
 def cmd_check(a):
     c = Char(a.char)
+    if a.ref1:
+        return cmd_check_ref1(c, a.image or c.p("raw", "ref1.png"))
+    if not (a.cycle and a.step):
+        raise SystemExit("use --ref1, ou --cycle e --step")
     d, h = c.step(a.cycle, a.step)
     image = a.image or c.raw(a.cycle, a.step)
     im = Image.open(image)
@@ -354,6 +463,9 @@ def cmd_check(a):
 # ---------------------------------------------------------------- extract
 def cmd_extract(a):
     c = Char(a.char)
+    bad = F.extractor_grid_mismatches()
+    if bad:
+        raise SystemExit("as grades divergem entre formats.py e nb3/extract_nb3_strip.py:\n  " + "\n  ".join(bad))
     d, h = c.step(a.cycle, a.step)
     image = a.image or c.raw(a.cycle, a.step)
     out = c.strip(a.cycle, a.step)
@@ -365,7 +477,7 @@ def cmd_extract(a):
         sys.exit(res.stderr)
     s = rgba(out)
     fringe = int(purple_fringe(s).sum())
-    s = clean(s)
+    s = clean(s, c.outline())
     pal = c.sheet.get("palette_hex")
     snapped = None
     if pal and not a.no_palette:
@@ -404,6 +516,12 @@ def cmd_join(a):
     c = Char(a.char)
     need_halves(c)
     h0, h1 = rgba(c.strip(a.cycle, f"{a.dir}_h0")), rgba(c.strip(a.cycle, f"{a.dir}_h1"))
+    if a.head is None:
+        a.head = c.sheet.get("head_half", "none")
+        print(f"cabeça: {a.head}" + (" (a escolha guardada na ficha)" if "head_half" in c.sheet else " (nenhuma escolha na ficha)"))
+    elif a.head != "none" and c.sheet.get("head_half") != a.head:
+        c.save_sheet_choice("head_half", a.head)
+        print(f"cabeça {a.head} guardada na ficha como head_half: as outras direções usam a mesma")
     if a.head != "none":
         src, dst = (h0, h1) if a.head == "h0" else (h1, h0)
         for i, (fs, fd) in enumerate(zip(frames(src, c.cell), frames(dst, c.cell))):
@@ -415,7 +533,7 @@ def cmd_join(a):
             fd[:cut] = head[:cut]
             print(f"quadro {i + 1}: cabeça movida dy={dy} dx={dx}; larguras {rs - ls} e {rd - ld}")
     out = c.strip(a.cycle, a.dir)
-    Image.fromarray(clean(np.concatenate([h0, h1], 1))).save(out)
+    Image.fromarray(clean(np.concatenate([h0, h1], 1), c.outline())).save(out)
     print(out)
 
 
@@ -437,7 +555,7 @@ def cmd_mirror(a):
     path = c.strip(a.cycle, f"{a.dir}_h1")
     if os.path.exists(path):
         shutil.copy(path, os.path.splitext(path)[0] + "_generated.png")
-    Image.fromarray(clean(np.concatenate(out, 1))).save(path)
+    Image.fromarray(clean(np.concatenate(out, 1), c.outline())).save(path)
     print(path)
 
 
@@ -456,9 +574,13 @@ def cmd_sheet(a):
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode:
         sys.exit(res.stderr)
-    meta = json.load(open(os.path.splitext(out)[0] + ".meta.json", encoding="utf-8"))
+    meta_path = os.path.splitext(out)[0] + ".meta.json"
+    meta = json.load(open(meta_path, encoding="utf-8"))
+    ms = c.frame_ms(a.cycle)
+    meta.update(output=os.path.basename(out), cycle=a.cycle, frameDurationMs=ms, recommendedFps=round(1000 / ms, 2))
+    json.dump(meta, open(meta_path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     qc = meta["qc"]
-    print(f"folha {meta['sheetSize']}, linhas {meta['rows']}, passou: {qc['pass']}")
+    print(f"folha {meta['sheetSize']}, linhas {meta['rows']}, {ms} ms por quadro, passou: {qc['pass']}")
     for v in qc.values():
         if isinstance(v, list):
             for r in v:
@@ -498,7 +620,7 @@ def cmd_adopt(a):
         return
     base = os.path.splitext(sheet)[0]
     shutil.copy(sheet, base + "_before_edit.png")
-    ed = clean(ed)
+    ed = clean(ed, c.outline())
     Image.fromarray(ed).save(sheet)
     for r, d in enumerate(rows):
         if d in F.VIEWS[c.view]["mirrored"]:
@@ -531,7 +653,7 @@ def save_gif(imgs, path, ms):
 def cmd_gifs(a):
     c = Char(a.char)
     cell = c.cell
-    ms = a.ms or GIF_MS.get(c.view, {}).get(a.cycle) or F.FRAME_MS[a.cycle]
+    ms = a.ms or c.frame_ms(a.cycle)
     scale = a.scale or max(2, 384 // cell)
     sh = Image.open(c.out(a.cycle)).convert("RGBA")
     out = c.p("out", "gif")
@@ -575,19 +697,21 @@ def main():
     p = add("new", cmd_new)
     p.add_argument("--arch", required=True, choices=list(F.FORMATS)); p.add_argument("--view", required=True, choices=list(F.VIEWS))
     p = add("refs", cmd_refs)
-    p.add_argument("--sheet", required=True); p.add_argument("--frames", type=int, required=True); p.add_argument("--names", required=True)
+    p.add_argument("--sheet", required=True); p.add_argument("--frames", type=int, required=True, help="desenhos por linha")
+    p.add_argument("--rows", type=int, default=1, help="linhas da folha"); p.add_argument("--names", required=True, help="nomes linha por linha; - pula")
     p = add("prompt", cmd_prompt, cycle="opt", step="opt")
     p.add_argument("--ref1", choices=["A", "B", "C"]); p.add_argument("--source", help="a imagem do usuário, em A e B")
     add("status", cmd_status, cycle="req")
-    p = add("check", cmd_check, cycle="req", step="req")
-    p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png"); p.add_argument("--against")
+    p = add("check", cmd_check, cycle="opt", step="opt")
+    p.add_argument("--ref1", action="store_true", help="confere o ref1 em vez de uma geração")
+    p.add_argument("--image", help="padrão: raw/ref1.png ou raw/<nome>_<ciclo>_<passo>.png"); p.add_argument("--against")
     p = add("extract", cmd_extract, cycle="req", step="req")
     p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png")
     p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta da ficha")
     p = add("palette", cmd_palette)
     p.add_argument("--image", help="padrão: raw/ref1.png"); p.add_argument("--colors", type=int, help="padrão: 16 a 24 pelo formato")
     p = add("join", cmd_join, cycle="req")
-    p.add_argument("--dir", required=True); p.add_argument("--head", default="none", choices=["h0", "h1", "none"])
+    p.add_argument("--dir", required=True); p.add_argument("--head", choices=["h0", "h1", "none"], help="padrão: a escolha guardada na ficha (head_half)")
     p.add_argument("--head-rows", type=int, default=16); p.add_argument("--neck", type=int, default=20)
     p = add("mirror", cmd_mirror, cycle="req")
     p.add_argument("--dir", required=True); p.add_argument("--neck", type=int, default=21)

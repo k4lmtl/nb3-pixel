@@ -27,6 +27,8 @@ from PIL import Image
 
 SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# A skill nb3-site usa a grade de tools/formats.py e confere estas tabelas contra ela antes de extrair:
+# chibi_32 e cozy_48 usam ARCH_GRID_2X4; studio_64 e side_chibi_64 usam ARCH_GRID. As outras linhas não são usadas.
 ARCH_GRID = {
     "chibi_32":      {"cell": 32,  "foot_y": 27,  "grid": (96, 54),   "centers": [13, 36, 59, 82],    "base_y": 46},
     "cozy_48":       {"cell": 48,  "foot_y": 40,  "grid": (128, 72),  "centers": [17, 48, 79, 110],   "base_y": 58},
