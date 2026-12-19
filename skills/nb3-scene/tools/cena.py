@@ -734,19 +734,23 @@ def best_crop(patch, tw, th, axes):
     return ox, oy, ex, ey
 
 
-def wrap_seam(t, axes):
-    """Quanto a junta do tile repetido destoa do resto: diferença na junta / diferença média entre vizinhos dentro."""
-    rgb = t[..., :3].astype(int)
-    out = {}
-    if "x" in axes:
-        wrap = np.abs(rgb[:, -1] - rgb[:, 0]).sum(-1).mean()
-        inner = np.abs(rgb[:, 1:] - rgb[:, :-1]).sum(-1).mean()
-        out["x"] = float(wrap / max(inner, 1.0))
-    if "y" in axes:
-        wrap = np.abs(rgb[-1] - rgb[0]).sum(-1).mean()
-        inner = np.abs(rgb[1:] - rgb[:-1]).sum(-1).mean()
-        out["y"] = float(wrap / max(inner, 1.0))
-    return out
+def measure_bands(t, sup):
+    """As alturas das faixas da parede no tile: perto de cada divisa pedida (até 6 px para cima ou para baixo), a linha
+    onde a cor média da linha muda mais. Devolve as alturas em px, ou None sem faixas."""
+    bands = sup.get("faixas") or []
+    if len(bands) < 2:
+        return None
+    H = t.shape[0]
+    k = H / sup["h"]
+    rows = t[..., :3].astype(float).mean(1)
+    step = np.abs(np.diff(rows, axis=0)).sum(-1)      # step[y] = mudança entre a linha y e a y+1
+    cuts, y = [], 0
+    for b in bands[:-1]:
+        y += b["h"] * k
+        lo, hi = int(max(0, y - 1 - 6 * k)), int(min(H - 1, y - 1 + 6 * k + 1))
+        cuts.append(lo + int(np.argmax(step[lo:hi])) + 1)
+    edges = [0] + cuts + [H]
+    return [int(edges[i + 1] - edges[i]) for i in range(len(bands))]
 
 
 def seam_band(w, h, half, axis):
@@ -839,9 +843,9 @@ def extract_boxes(c, gen, image, a):
     return rs, k
 
 
-def preview_tiling(t, path, n=3):
-    """O tile repetido n x n, ampliado: a junta aparece aqui se existir."""
-    big = tiled(t, n, n)
+def preview_tiling(t, path, n=3, ny=None):
+    """O tile repetido n x n (a parede, n lado a lado), ampliado: a junta aparece aqui se existir."""
+    big = tiled(t, n, n if ny is None else ny)
     return save_scaled(big, path, max(2, 768 // max(big.shape[:2])))
 
 
@@ -862,16 +866,20 @@ def do_sample(c, gen, sup, image, a):
             t[t[..., 3] == 0] = (*mean.astype(np.uint8), 255)
     pal, how = resolve_palette(c, patch, getattr(a, "no_palette", False))
     t = finish(t, pal)
-    seam = wrap_seam(t, axes)
     os.makedirs(c.p("tiles"), exist_ok=True)
     Image.fromarray(t).save(c.tile_path(sup["id"]))
-    prev = preview_tiling(t, c.p("out", f"{sup['id']}_preview.png"), 3 if sup["tipo"] != "parede" else 4)
+    prev = preview_tiling(t, c.p("out", f"{sup['id']}_preview.png"), *((3,) if sup["tipo"] != "parede" else (4, 1)))
     save_scaled(patch, c.p("out", f"{gen['id']}_amostra.png"), max(2, 512 // max(patch.shape[:2])))
     err = max(ex, ey)
     print(f"paleta: {how}")
     print(f"recorte {tw}x{th} na posição ({ox}, {oy}) da amostra de {patch.shape[1]}x{patch.shape[0]};"
           f" a junta segue o padrão em {100 - ex * 100:.0f}%" + (f" (lado a lado) e {100 - ey * 100:.0f}% (em cima e embaixo)" if "y" in axes else ""))
-    print("junta / vizinhos de dentro: " + ", ".join(f"{ax} {v:.2f}" for ax, v in seam.items()) + " (até ~1,5 a junta não destoa do resto)")
+    bands = measure_bands(t, sup) if sup["tipo"] == "parede" else None
+    if bands:
+        want = [b["h"] * k for b in sup["faixas"]]
+        print(f"faixas medidas no tile: {'/'.join(map(str, bands))} px (pedidas {'/'.join(map(str, want))})")
+        if any(abs(x - y) > 3 * k for x, y in zip(bands, want)):
+            print("FAIXAS: uma faixa saiu com mais de 3 px de diferença   <- olhe a prévia; se importar no jogo, gere de novo")
     if holes > 0.02:
         print(f"AVISO: {holes * 100:.0f}% do tile veio vazio e foi preenchido com a cor média")
     if err > SEAM_WARN:
@@ -879,7 +887,9 @@ def do_sample(c, gen, sup, image, a):
               f"   <- olhe {os.path.basename(prev)}; para tirar: cena.py emenda --sup {sup['id']}")
     print(f"tile: {c.tile_path(sup['id'])}")
     print(f"prévia (o tile repetido): {prev}")
-    gen["extract"] = {"k": k, "crop": [ox, oy], "erro_junta": round(err, 3), "seam": {kk: round(v, 2) for kk, v in seam.items()}}
+    gen["extract"] = {"k": k, "crop": [ox, oy], "erro_junta": round(err, 3)}
+    if bands:
+        gen["extract"]["faixas"] = bands
     return t
 
 
@@ -949,10 +959,9 @@ def do_seam(c, gen, sup, image, a):
     hist = c.p("out", f"{sup['id']}_antes_{gen['id'].split('_')[-1]}.png")
     Image.fromarray(base).save(hist)
     Image.fromarray(t).save(c.tile_path(sup["id"]))
-    prev = preview_tiling(t, c.p("out", f"{sup['id']}_preview.png"), 3 if sup["tipo"] != "parede" else 4)
+    prev = preview_tiling(t, c.p("out", f"{sup['id']}_preview.png"), *((3,) if sup["tipo"] != "parede" else (4, 1)))
     print(f"paleta: {how}")
-    print("junta / vizinhos de dentro, antes: " + ", ".join(f"{k} {v:.2f}" for k, v in wrap_seam(base, axes_of(sup)).items())
-          + "; depois: " + ", ".join(f"{k} {v:.2f}" for k, v in wrap_seam(t, axes_of(sup)).items()) + " (até ~1,5 a junta não destoa do resto)")
+    print(f"emenda: {int(band.sum())} px da faixa da junta vieram da imagem nova; o resto do tile ficou como estava")
     print(f"tile novo: {c.tile_path(sup['id'])} (o anterior ficou em {hist})")
     print(f"prévia: {prev}")
     done = [g["id"] for g in c.load_plan()["gens"] if g["type"] == "variacoes" and g["sup"] == sup["id"] and os.path.exists(c.raw(g["id"]))]

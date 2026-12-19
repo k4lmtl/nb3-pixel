@@ -47,6 +47,7 @@ Quantas variações: 3 ou 4 por superfície quebram a repetição sem custar mui
 - **Parede em 3D com câmera de cima:** 3 m de altura a 32 px por metro dão 96 px; um lambri de 1 m (32 px) e um rodapé de 15 cm (5 px) deixam 59 px de papel. O topo da parede, visto de cima, é uma faixa quase preta: uma superfície `teto` com `liso`.
 - **Câmera inclinada:** com pitch de −40°, o chão aparece com 0,64 da altura e a parede com 0,77. Linhas de 1 px que correm de lado no chão somem ou serrilham: peça tábuas que correm para o fundo (top to bottom) e juntas de 2 px. Listras verticais no papel sobrevivem bem.
 - **Detalhe por tamanho:** um tile de 32 px leva 3 a 5 tábuas ou um motivo de papel; mais que isso vira ruído.
+- **Motivos em blocos:** dê o tamanho de cada motivo e listra em blocos no `what` ("green stripes 6 blocks wide", "a diamond of four 1-block squares, 3x3 blocks in all"). Sem isso, o site desenha o motivo com pixel maior que o da grade (uns 1,5 bloco) e ele sai torto na extração, porque a ferramenta lê tudo no pixel da carta.
 
 ## O que cada parte do prompt faz
 
@@ -69,6 +70,8 @@ Quantas variações: 3 ou 4 por superfície quebram a repetição sem custar mui
 | A junta do tile aparece na prévia repetida | `EMENDA` no extract | O site não desenhou cópias iguais | `cena.py emenda --sup <superfície>`; ou `pick` de outra tentativa com junta melhor |
 | Moldura ou margem dentro da caixa | `INCOMPLETO`, ou uma linha a cada tile na prévia | O site tratou a caixa como um quadro | Gere de novo; o prompt já pede a textura passando da borda |
 | Detalhe mais fino que o pixel pedido | `GRADE (pixel fino)`: o tile sai 2x maior | O site prefere detalhe a pixel grosso | Gere de novo, ou use o tile 2x se o jogo aceitar a densidade maior (em 3D, ele cobre o mesmo metro com o dobro de pixels) |
+| Um motivo (losango, flor) torto ou diferente de cópia para cópia no tile, mas certo na imagem do site | (aparece na prévia) | O site desenhou o motivo com pixel maior que o da grade, uns 1,5 bloco, e a leitura na grade da carta quebra o desenho | Gere de novo com o tamanho do motivo em blocos no `what` (veja "Motivos em blocos") |
+| Faixa da parede com altura diferente da pedida | `FAIXAS` no extract (mais de 3 px de diferença) | O site mediu no olho | Diferença de 1 ou 2 px não aparece no jogo; mais que isso, gere de novo |
 | A caixa ou o xadrez no desenho | `CAIXA CINZA` | O site copiou a carta | `plan --plain` e gere de novo |
 | A variação igual ao tile | `IGUAL` | O site não mexeu na caixa | Gere de novo; descreva no `what` algo maior e mais visível |
 | A borda da variação mudou | o check diz quanto a borda guardou | O site redesenhou tudo | O extract devolve a borda do tile; olhe se a emenda entre a borda e o miolo ficou boa na prévia |
