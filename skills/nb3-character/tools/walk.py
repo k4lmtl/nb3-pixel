@@ -106,6 +106,7 @@ import prompts as P  # noqa: E402
 
 NB3_TOOLS = os.path.join(HERE, "nb3")
 OUTLINE = (26, 24, 32, 255)          # cor que substitui a franja roxa na borda, sem paleta
+HEAD_ROWS = 10                       # linhas do alto que dão a largura da cabeça no join e no mirror
 SHEET_ROWS = {"topdown4": ["S", "E", "N", "W"], "iso8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"], "side2": ["R", "L"]}
 GIF_MS = {"side2": {"walk": 180, "run": 120, "idle": 200, "jump": 150}}
 
@@ -196,11 +197,71 @@ def frames(strip, cell):
     return [strip[:, i * cell:(i + 1) * cell] for i in range(strip.shape[1] // cell)]
 
 
-def head_box(f, rows):
-    ys, _ = np.where(f[..., 3] > 0)
-    top = ys.min()
-    cols = np.where((f[top:top + rows, :, 3] > 0).any(0))[0]
-    return top, cols.min(), cols.max()
+def _runs(row):
+    idx = np.nonzero(row)[0]
+    if not len(idx):
+        return []
+    br = np.nonzero(np.diff(idx) > 1)[0]
+    return list(zip(np.r_[idx[0], idx[br + 1]], np.r_[idx[br], idx[-1]]))
+
+
+def head_mask(f, rows, neck):
+    """Só a cabeça de um quadro: em cada linha do alto até `neck` linhas abaixo do topo, o trecho ligado ao meio
+    da cabeça. A largura dela vem das primeiras `rows` linhas (o cabelo e o rosto); abaixo disso o trecho não passa
+    dessa largura. Uma mão erguida ou um braço na mesma altura ficam de fora. Devolve (máscara, topo, centro x)."""
+    a = f[..., 3] > 0
+    m = np.zeros_like(a)
+    ys, _ = np.where(a)
+    if not len(ys):
+        return m, 0, 0.0
+    top = int(ys.min())
+    cx = float(np.nonzero(a[top:top + 4].any(0))[0].mean())
+    lo = hi = None
+    for y in range(top, min(top + neck, a.shape[0])):
+        rr = _runs(a[y])
+        if not rr:
+            continue
+        hit = [r for r in rr if r[0] - 1 <= cx <= r[1] + 1]
+        s, e = hit[0] if hit else min(rr, key=lambda r: min(abs(r[0] - cx), abs(r[1] - cx)))
+        if lo is None:
+            lo, hi = s, e
+        elif y - top < rows:
+            # a cabeça alarga aos poucos; um salto de mais de 2 px por linha é mão ou braço encostado
+            lo, hi = max(min(lo, s), lo - 2), min(max(hi, e), hi + 2)
+        s, e = max(s, lo - 1), min(e, hi + 1)
+        if s <= e:
+            m[y, s:e + 1] = a[y, s:e + 1]
+    if lo is None:
+        return m, top, cx
+    return m, top, (lo + hi) / 2
+
+
+def _shift(x, dy, dx):
+    out = np.zeros_like(x)
+    H, W = x.shape[:2]
+    ys, yd = (slice(0, H - dy), slice(dy, H)) if dy >= 0 else (slice(-dy, H), slice(0, H + dy))
+    xs, xd = (slice(0, W - dx), slice(dx, W)) if dx >= 0 else (slice(-dx, W), slice(0, W + dx))
+    out[yd, xd] = x[ys, xs]
+    return out
+
+
+def paste_head(fs, fd, rows, neck):
+    """Põe a cabeça do quadro fs no quadro fd, alinhada pelo topo e pelo centro da cabeça. Só os pixels da cabeça
+    vão; o resto de fd (mãos, braços, gola fora da cabeça) fica. Pixels da cabeça antiga de fd que sobram fora da
+    cabeça nova, nas mesmas linhas, saem. Devolve (quadro, dy, dx, largura de fs, largura de fd)."""
+    ms, ts, cs = head_mask(fs, rows, neck)
+    md, td, cd = head_mask(fd, rows, neck)
+    dy, dx = td - ts, int(round(cd - cs))
+    src, msk = _shift(fs, dy, dx), _shift(ms, dy, dx)
+    out = fd.copy()
+    for y in np.nonzero(msk.any(1))[0]:
+        xs = np.nonzero(msk[y])[0]
+        ghost = md[y].copy()
+        ghost[xs.min():xs.max() + 1] = False
+        out[y, ghost] = 0
+    out[msk] = src[msk]
+    width = lambda m: int(np.ptp(np.nonzero(m.any(0))[0]) + 1) if m.any() else 0
+    return out, dy, dx, width(ms), width(md)
 
 
 # ---------------------------------------------------------------- formats / new
@@ -716,13 +777,9 @@ def cmd_join(a):
     if a.head != "none":
         src, dst = (h0, h1) if a.head == "h0" else (h1, h0)
         for i, (fs, fd) in enumerate(zip(frames(src, c.cell), frames(dst, c.cell))):
-            ts, ls, rs = head_box(fs, a.head_rows)
-            td, ld, rd = head_box(fd, a.head_rows)
-            dy, dx = td - ts, ld - ls
-            head = np.roll(np.roll(fs, dy, 0), dx, 1)
-            cut = td + a.neck
-            fd[:cut] = head[:cut]
-            print(f"quadro {i + 1}: cabeça movida dy={dy} dx={dx}; larguras {rs - ls} e {rd - ld}")
+            new, dy, dx, ws, wd = paste_head(fs, fd, a.head_rows, a.neck)
+            fd[:] = new
+            print(f"quadro {i + 1}: cabeça movida dy={dy} dx={dx}; larguras {ws} e {wd}")
     out = c.strip(a.cycle, a.dir)
     Image.fromarray(clean(np.concatenate([h0, h1], 1), c.outline())).save(out)
     print(out)
@@ -740,8 +797,7 @@ def cmd_mirror(a):
         ys, xs = np.where(f[..., 3] > 0)
         cx = (xs.min() + xs.max()) / 2
         m = np.roll(f[:, ::-1], int(round(cx - (c.cell - 1 - cx))), axis=1).copy()
-        cut = ys.min() + a.neck
-        m[:cut] = f[:cut]
+        m, _, _, _, _ = paste_head(f, m, HEAD_ROWS, a.neck)
         out.append(m)
     path = c.strip(a.cycle, f"{a.dir}_h1")
     if os.path.exists(path):
@@ -914,7 +970,8 @@ def main():
     p.add_argument("--only-style", action="store_true", help="usa só a paleta do projeto")
     p = add("join", cmd_join, cycle="req")
     p.add_argument("--dir", required=True); p.add_argument("--head", choices=["h0", "h1", "none"], help="padrão: a escolha guardada na ficha (head_half)")
-    p.add_argument("--head-rows", type=int, default=16); p.add_argument("--neck", type=int, default=20)
+    p.add_argument("--head-rows", type=int, default=HEAD_ROWS, help="linhas do alto que dão a largura da cabeça")
+    p.add_argument("--neck", type=int, default=20, help="até quantas linhas abaixo do topo vai a cabeça copiada")
     p = add("mirror", cmd_mirror, cycle="req")
     p.add_argument("--dir", required=True); p.add_argument("--neck", type=int, default=21)
     p = add("sheet", cmd_sheet, cycle="req")
