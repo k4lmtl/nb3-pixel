@@ -824,6 +824,7 @@ def resolve_palette(c, img, no_palette):
 
 
 NEW_COLOR_DIST = 14    # cor de uma variação mais longe que isso da paleta travada: cor nova (a mancha, a madeira gasta)
+NEW_TINT_DIST = 12     # ... ou com matiz diferente da mais próxima (diferença do desvio de cada canal para a média)
 MAX_NEW_COLORS = 6
 
 
@@ -835,7 +836,12 @@ def extend_palette(c, pal, imgs):
     new = []
     for h in cands:
         cc = PAL.from_hex([h])[0]
-        if PAL.dist(cc, cur).min() > NEW_COLOR_DIST and (not new or PAL.dist(cc, PAL.from_hex(new)).min() > PAL.MERGE_DIST):
+        d = PAL.dist(cc, cur)
+        i = int(d.argmin())
+        # a mais próxima pode ter outro matiz (cinza do reboco virando o marrom da madeira): conta como cor nova
+        tint = np.linalg.norm((cc - cc.mean()) - (cur[i] - cur[i].mean()))
+        far = d[i] > NEW_COLOR_DIST or (d[i] > 5 and tint > NEW_TINT_DIST)
+        if far and (not new or PAL.dist(cc, PAL.from_hex(new)).min() > PAL.MERGE_DIST):
             new.append(h)
     new = new[:MAX_NEW_COLORS]
     if not new:
@@ -969,7 +975,7 @@ def do_variants(c, gen, sup, image, a, only=None):
         for s in shown:
             canvas[Hh - s.shape[0]:, x:x + s.shape[1]] = s
             x += s.shape[1] + 4
-        p = save_scaled(canvas, c.p("out", f"{gen['id']}_preview.png"), max(2, 1024 // max(canvas.shape[:2])))
+        p = save_scaled(canvas, c.p("out", f"{gen['id']}_preview.png"), max(2, min(1280 // canvas.shape[1], 512 // canvas.shape[0])))
         print(f"prévia (cada variação cercada pelo tile): {p}")
 
 
