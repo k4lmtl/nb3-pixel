@@ -1324,6 +1324,7 @@ def cmd_montar(a):
         pieces = [(vid, t) for vid, v, t in vs if v["largura"] > 1 or v["furo"]]
         smallw = [(vid, t) for vid, v, t in vs if not (v["largura"] > 1 or v["furo"])]
         x = 1
+        covered = set()
         for vid, t in pieces:
             n = t.shape[1] // wwid
             if x + n > nx - 1:
@@ -1333,9 +1334,17 @@ def cmd_montar(a):
             area[~hole] = t[~hole]
             area[hole] = (12, 12, 16, 255)
             used_pieces.append(vid)
+            covered.update(range(x, x + n))
             x += n + 1
+        free = [xx for xx in range(nx) if xx not in covered]
+        if smallw and free and not a.sem_variacoes:
+            # pelo menos uma de cada variação pequena, se couber, e o resto pelo sorteio
+            rng.shuffle(free)
+            for (vid, t), xx in zip(smallw, free):
+                wall_img[:, xx * wwid:(xx + 1) * wwid] = t
+                covered.add(xx)
         for xx in range(nx):
-            if smallw and rng.random() < a.peso_variacao and xx >= x:
+            if smallw and rng.random() < a.peso_variacao and xx not in covered:
                 vid, t = smallw[rng.integers(len(smallw))]
                 wall_img[:, xx * wwid:(xx + 1) * wwid] = t
     fimg = squash(floor_img, fs) if floor_img is not None else None
