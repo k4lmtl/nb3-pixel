@@ -1,0 +1,73 @@
+---
+name: nb3-scene
+description: Cenário em pixel art para o jogo (chão, parede com papel, lambri e rodapé, teto ou topo das paredes, porta e janela na parede, variações com mancha e desgaste) gerado no site grátis do Gemini (Nano Banana) como texturas que repetem sem junta, no tamanho do tile do jogo e com a paleta e o estilo (pixel_estilo.json) que a nb3-character e a nb3-objects também usam. Serve para tilemap top-down 2D, para paredes e chão de um jogo 3D e para fundos de jogo de lado. Use ao pedir chão, parede, piso, teto, tileset ou cenário em pixel art com o Nano Banana sem pagar.
+---
+
+# Cenário no site grátis do Nano Banana
+
+O usuário gera as imagens no site do Gemini; você entrega cada geração pronta no chat, confere cada imagem que volta e extrai os tiles. Cada superfície do cenário (um chão, uma parede, um teto) é uma textura que se repete: o site desenha uma amostra com várias cópias do tile, e a ferramenta acha nela o recorte do tamanho do tile que repete sem junta. As variações (mancha, nó, rachadura) e as peças da parede (porta, janela) saem depois, desenhadas por cima do tile aprovado e com a borda dele, então encaixam em qualquer vizinho. Tudo vem nesta pasta: as imagens de acabamento em `cards/style/` e as ferramentas em `tools/`. Precisa só de Python com `pillow` e `numpy`.
+
+Ferramentas: `python <pasta desta skill>/tools/cena.py <comando>` (a pasta onde está este SKILL.md), com `--help` em cada comando. Um conjunto de cenário mora numa pasta (`pixel_cenario/<conjunto>/`) com `ficha.json`, `plan.json`, `cards/`, `raw/`, `tiles/`, `out/` e `export/`; os nomes dos arquivos vêm das ferramentas. Num projeto Godot, ponha um `.gdignore` em `pixel_cenario/`.
+
+## O que a skill faz e o que não faz
+
+- **Superfícies planas que repetem:** chão visto de cima, parede vista de frente, teto. Servem para um tilemap top-down 2D (chão, face da parede e topo da parede), para as texturas de um jogo 3D com câmera de cima (o chão e as faces das paredes de um GridMap, por exemplo) e para fundos de jogo de lado.
+- **Parede em faixas:** papel de parede em cima, lambri no meio, rodapé embaixo, cada um com a altura em pixels do jogo. A parede repete só de lado.
+- **Teto ou topo da parede:** uma textura que repete nos dois sentidos, ou uma cor só (`liso`), como o topo quase preto das paredes cortadas de um jogo visto de cima.
+- **Emenda:** quando a junta do tile aparece, uma geração de conserto leva a junta para o meio e o site redesenha só aquela faixa.
+- **Variações e peças:** o mesmo tile com mancha, desgaste ou marca de quadro tirado, e peças de 1 a 3 tiles de largura (porta com o vão vazado, janela), sempre com a borda do tile aprovado.
+- **Bordas para tilemap 2D:** 16 tiles do teto com borda nos lados que dão para fora (`bordas`).
+- **Cômodo de prova:** chão, parede com as peças, topo das paredes e um personagem da nb3-character juntos, para ver a escala e a repetição (`montar`). Com a câmera inclinada de um jogo 3D, o chão e a parede encolhem como na tela do jogo.
+- **Atlas:** todos os tiles numa imagem com um JSON dos retângulos, para o TileSet do Godot (`exportar`).
+- **Não faz:** cenário isométrico (`iso8`), a cena pintada inteira de uma vez (como a nb3-pixel-scene-craft faz com uma maquete 3D), nem móveis e objetos, que são da nb3-objects (tapete, mesa, abajur).
+
+## Limites do site, que decidem o método
+
+- **Resolução fixa em ~1 megapixel.** O site entrega 1152×864 em `4:3` e 1344×756 em `16:9`. A grade da carta é escolhida para cada pixel do desenho ter 7 a 10 pixels da imagem (só peças grandes descem a 5,25). Uma amostra de chão de 32 px leva 3×3 cópias (96×96 pixels do desenho); uma parede de 32×96 leva 3 cópias lado a lado. Um lado maior que 192 px do jogo não cabe.
+- **Memória da conversa.** Na mesma conversa o site devolve a imagem anterior. Toda geração vai numa **conversa nova**.
+- **Repetição não é garantida.** O site raramente desenha cópias idênticas. Por isso a amostra tem várias cópias e a ferramenta procura nela o recorte cuja última coluna continua igual à primeira (e a última linha igual à primeira): onde a textura de fato se repete. Se nenhum recorte repete bem, o `check` avisa `EMENDA` e a geração de emenda conserta.
+- **Luz no motor ou no desenho.** Num jogo com luz de verdade (3D, ou 2D com luzes), a textura sai como *albedo*: luz chapada, sem sombra nem canto escuro, cores no meio da escala, porque o jogo escurece e tinge com as luzes dele. Esta é a lição da nb3-pixel-scene-craft (deixar o clima para o motor). Num jogo 2D sem luzes, a textura sai com a luz do estilo.
+
+## Formatos e grades
+
+| Formato do site | Grades (blocos) | Pixels da imagem por bloco |
+|---|---|---|
+| `4:3` | 120×90, 144×108, 160×120 (e 192×144 em peças grandes) | 9,6 / 8,0 / 7,2 (6,0) |
+| `16:9` | 128×72, 160×90, 192×108 (e 256×144 em peças grandes) | 10,5 / 8,4 / 7,0 (5,25) |
+
+O `plan` escolhe a grade mais grossa em que a caixa cabe.
+
+## O estilo do projeto
+
+O mesmo `pixel_estilo.json` da nb3-character e da nb3-objects, lido com o mesmo código (`tools/estilo.py`): o `tile` dá o tamanho do tile em pixels do jogo; a paleta em palavras, os tons de sombra e a paleta travada (`palette_hex`) vão para o cenário; a luz vai só com `"luz": "estilo"` na ficha. `cena.py style` mostra o estilo achado e `--new`, `--palette-from` e `--anchor` funcionam como nas outras skills.
+
+A Imagem 1 da amostra dá só o visual (tamanho do pixel, escuro das linhas, sombreado, cores): `look` na ficha (uma imagem aprovada do projeto, como uma folha de objetos da nb3-objects), senão a âncora do estilo, senão a imagem de acabamento do formato dos personagens, com objetos de exemplo. O prompt manda não copiar nada dela. Num projeto que já tem objetos aprovados, ponha uma folha deles em `look`: é o que mais aproxima o cenário do resto.
+
+## Entrega de cada geração
+
+`cena.py prompt --set <pasta> --gen <geração>` monta a geração inteira: as imagens com legenda, o formato, onde salvar e o prompt. Passe ao usuário, sem abrir pastas nem editar texto, nesta ordem:
+
+1. **As imagens na conversa.** Envie cada `IMAGEM` com a ferramenta de enviar arquivos ao usuário (`SendUserFile`, exibição `render`), uma chamada por imagem, na ordem em que vão no site, com a legenda que o comando dá. Sem essa ferramenta, dê o caminho completo de cada uma. A emenda tem uma imagem só.
+2. **O roteiro curto:** abrir uma conversa nova no site, anexar as imagens na ordem, escolher o `FORMATO`, colar o prompt, gerar e devolver a imagem aqui (anexada ao chat ou salva no caminho de `SALVAR COMO`).
+3. **O prompt, sozinho num bloco ` ```text `**, copiado como o comando o imprime, pronto para copiar com um clique. Um bloco por geração.
+
+Imagens que o usuário manda no chat chegam num caminho temporário: copie para o caminho de `SALVAR COMO` antes de qualquer coisa.
+
+## Passos
+
+0. **Conferir o ambiente**, uma vez em cada sessão nova: `cena.py doctor`. Pronto quando sai `DOCTOR OK`; cada `FALTA` diz como resolver (em geral, `pip install pillow numpy`).
+1. **Ler o projeto.** A vista e a câmera do jogo (2D top-down, 3D de cima e inclinada, de lado), o tamanho do tile, a altura das paredes, se o jogo tem luzes, e o estilo (`cena.py style --from <pasta do jogo>`). Pronto quando você sabe a vista, os tamanhos, a luz e o estilo.
+2. **Ficha.** `cena.py new --set pixel_cenario/<conjunto>` cria a ficha com um chão, uma parede e um topo de exemplo (tile e vista vêm do estilo; `--tile` e `--view` mudam). Combine com o usuário as superfícies, as faixas da parede, as variações e as peças, e preencha seguindo [PROMPTS.md](PROMPTS.md). Diga o que vem além do chão, da parede e do teto e por quê: o topo da parede, as variações para quebrar a repetição, a porta e a janela, as bordas (só em tilemap 2D) e o cômodo de prova. Pronto quando a ficha não tem campo vazio e o usuário confirmou a lista e os tamanhos.
+3. **Plano.** `cena.py plan --set <pasta>` faz uma geração de amostra por superfície (o id da superfície) e as gerações de variações (`<superfície>_v1`...), e desenha as cartas. A carta das variações só sai depois que a amostra for extraída, porque ela traz o tile aprovado. Mostre a carta da primeira amostra. Pronto quando o plano passa sem erro.
+4. **Amostra de cada superfície.** Entregue com `cena.py prompt --gen <superfície>` e, na volta, `cena.py check --gen <superfície> --extract`, que confere e, se passar, já extrai. Pronto quando sai `CHECK OK` e `EXTRACT OK`.
+   - `CHECK: GERAR DE NOVO` diz o motivo e não extrai: `TAMANHO` (formato errado no site), `FUNDO` (o site desenhou fora da caixa, por exemplo um cômodo inteiro), `GRADE` (detalhe mais fino que o pixel da carta, só com `--escala 1`), `VAZIO` ou `INCOMPLETO` (a textura não enche a caixa), `SAIU DA CAIXA`, `CAIXA CINZA` (o site deixou a caixa ou o xadrez da carta; se repetir, `plan --plain`) ou `CÓPIA` (o site devolveu uma imagem anterior).
+   - `GRADE (pixel fino)` extrai mesmo assim: o site desenhou com pixel menor, e o tile sai 2x maior que a ficha (64 px num tile de 32), com o dobro da densidade do personagem. Diga isso ao usuário e ofereça gerar de novo; `--escala 1` força o tamanho da ficha, com borrão. Use a mesma escala em todo o conjunto.
+   - O extract passa pelo snapper (fundo magenta fora, cada pixel com a cor que mais aparece nele, com prioridade média para os escuros), recorta o tile onde a textura mais se repete e grava `tiles/<superfície>.png`. A linha `recorte ... a junta segue o padrão em N%` diz quanto da junta continua igual. `EMENDA` (menos de 75%) quer dizer que a junta vai aparecer no jogo: passe ao passo 5. Mostre sempre a prévia `out/<superfície>_preview.png`, o tile repetido 3×3 (4 na parede): é nela que se vê junta, repetição óbvia ou faixa no lugar errado.
+   - Imagem errada: diga o que falhou e gere de novo numa conversa nova, com `cena.py plan --redo <superfície>` (a imagem anterior fica em `raw/<superfície>_tentativa<N>.png`). Para voltar a uma tentativa melhor: `cena.py pick --gen <superfície> --from <N>`.
+5. **Emenda, se precisar.** `cena.py emenda --sup <superfície>` prepara a geração `<superfície>_e1`: o tile deslocado meio tile, com a junta no meio, e um prompt que pede para redesenhar só uma faixa em volta dela. Entregue com `prompt` e confira com `check --gen <superfície>_e1 --extract`. A ferramenta usa só a faixa da imagem nova, o resto continua o tile de antes; o tile anterior fica em `out/`. Faça a emenda antes das variações, porque elas copiam a borda do tile. Pronto quando a prévia não mostra junta.
+6. **Paleta.** Com as amostras aprovadas, `cena.py palette` tira as cores dos tiles, junta com a paleta do projeto e grava em `palette_hex` na ficha; a amostra fica em `out/palette.png`. Refaça o `extract` das amostras para levar os tiles à paleta travada. Pronto quando a amostra tem as cores do cenário.
+7. **Variações e peças.** `cena.py plan` de novo desenha as cartas das variações; entregue cada `<superfície>_v1` com `prompt` (a Imagem 1 é o tile aprovado repetido 2x2, a Imagem 2 tem uma cópia do tile em cada caixa) e confira com `check --gen <superfície>_v1 --extract`. `IGUAL` quer dizer que o site não mudou aquela caixa. A ferramenta devolve a borda do tile a cada variação (2 px em volta no chão, 2 px dos lados na parede), então todas encaixam umas nas outras; numa peça com `furo`, o magenta vira transparente (o vão da porta). A prévia mostra cada variação cercada pelo tile. Uma variação errada volta de outra tentativa com `pick --gen <superfície>_v1 --item <id> --from <N>`.
+8. **Cômodo de prova.** `cena.py montar --set <pasta> --boneco <folha da nb3-character>` monta o chão com as variações sorteadas, a parede do fundo com as peças, o topo das paredes em volta e o personagem no meio (`out/montagem.png`). Com `camera_inclinada` na ficha, o chão e a parede encolhem como na câmera do jogo; `--plano` mostra sem isso. Mostre ao usuário e pergunte da escala, da repetição e da cor perto do personagem. Pronto quando o usuário aprova ou diz o que mudar.
+9. **Entregar.** `cena.py exportar` grava o atlas e o JSON em `export/`; as texturas soltas ficam em `tiles/`. Num tilemap 2D com teto, `cena.py bordas --sup <teto>` faz os 16 tiles de borda. Diga onde estão os arquivos e, num jogo 3D, que as texturas vão com filtro Nearest. `cena.py status` resume o que falta. Pronto quando toda geração do plano está extraída.
+
+Superfícies novas num conjunto já começado: acrescente na ficha e rode o `plan` de novo; o que já foi gerado fica como está.
