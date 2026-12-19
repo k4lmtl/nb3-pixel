@@ -163,8 +163,9 @@ ROLE OF EACH IMAGE:
   colors, edge darkness and pattern.
 - Image 2 shows {n} copies of that tile on magenta, one per box (a wide box holds the tile repeated). Edit each copy
   as listed below, drawn over the tile where it is.
-- KEEP {keep} EXACTLY as they are, pixel for pixel, so every variation still tiles with the original tile. Change
-  only the inside. Each box keeps its size and place, on the same pixel grid.
+- KEEP {keep} EXACTLY as they are, pixel for pixel,
+  so every variation still tiles with the original tile. Change only the inside. Each box keeps its size and place,
+  on the same pixel grid.
 
 THE {n} VARIATIONS:
 {chr(10).join(lines)}
