@@ -247,21 +247,94 @@ def _shift(x, dy, dx):
     return out
 
 
+def _keys(f):
+    return (f[..., 0].astype(np.int64) << 16) | (f[..., 1].astype(np.int64) << 8) | f[..., 2].astype(np.int64)
+
+
+def _grow(m, steps=1):
+    for _ in range(steps):
+        m = m | _shift(m, 1, 0) | _shift(m, -1, 0) | _shift(m, 0, 1) | _shift(m, 0, -1)
+    return m
+
+
+def _components(mask):
+    lab = np.zeros(mask.shape, int)
+    n = 0
+    H, W = mask.shape
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if lab[y0, x0]:
+            continue
+        n += 1
+        lab[y0, x0] = n
+        st = [(y0, x0)]
+        while st:
+            y, x = st.pop()
+            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= ny < H and 0 <= nx < W and mask[ny, nx] and not lab[ny, nx]:
+                    lab[ny, nx] = n
+                    st.append((ny, nx))
+    return lab, n
+
+
+def head_colors(f, neck):
+    """As cores do cabelo (as que se repetem nas 6 primeiras linhas) e as da roupa (as que se repetem logo abaixo
+    do pescoço, sem as do cabelo). O resto é pele."""
+    a = f[..., 3] > 0
+    ys, _ = np.where(a)
+    top = int(ys.min())
+    k = _keys(f)
+    hair = [c for c, n in zip(*np.unique(k[top:top + 6][a[top:top + 6]], return_counts=True)) if n >= 2]
+    low = k[top + neck:top + neck + 6][a[top + neck:top + neck + 6]]
+    body = [c for c, n in zip(*np.unique(low, return_counts=True)) if n >= 2 and c not in hair]
+    return hair, body
+
+
+def hand_mask(fd, hair, body, center):
+    """A mão no quadro: pele ligada à roupa (pela manga, através do contorno) que não passa pelo meio da cabeça,
+    com o contorno dela. O rosto e a nuca passam pelo meio; as orelhas não encostam na roupa."""
+    a = fd[..., 3] > 0
+    k = _keys(fd)
+    skin = a & ~np.isin(k, hair) & ~np.isin(k, body)
+    near = _grow(a & np.isin(k, body), 2)
+    lab, n = _components(skin)
+    hand = np.zeros_like(a)
+    c = int(round(center))
+    for i in range(1, n + 1):
+        m = lab == i
+        xs = np.nonzero(m.any(0))[0]
+        if (m & near).any() and not xs.min() <= c <= xs.max():
+            hand |= m
+    return _grow(hand) & a
+
+
 def paste_head(fs, fd, rows, neck):
-    """Põe a cabeça do quadro fs no quadro fd, alinhada pelo topo e pelo centro da cabeça. Só os pixels da cabeça
-    vão; o resto de fd (mãos, braços, gola fora da cabeça) fica. Pixels da cabeça antiga de fd que sobram fora da
-    cabeça nova, nas mesmas linhas, saem. Devolve (quadro, dy, dx, largura de fs, largura de fd)."""
+    """Põe a cabeça do quadro fs no quadro fd, alinhada pelo topo e pelo centro da cabeça. Vão só os pixels da
+    cabeça de fs (cabelo e pele; a gola só onde fd tinha cabeça), e só por cima: onde fs não tem pixel, fd fica como
+    está. A mão de fd (pele ligada à manga, fora do meio da cabeça) fica por cima e nunca é apagada; só saem os
+    restos da cabeça antiga de fd (cabelo e rosto) que ficariam fora da cabeça nova.
+    Devolve (quadro, dy, dx, largura de fs, largura de fd)."""
+    hair, body = head_colors(fs, neck)
     ms, ts, cs = head_mask(fs, rows, neck)
     md, td, cd = head_mask(fd, rows, neck)
+    ks = _keys(fs)
     dy, dx = td - ts, int(round(cd - cs))
-    src, msk = _shift(fs, dy, dx), _shift(ms, dy, dx)
+    src = _shift(fs, dy, dx)
+    head = _shift(ms & ~np.isin(ks, body), dy, dx)
+    collar = _shift(ms & np.isin(ks, body), dy, dx)
+    kd = _keys(fd)
+    dst_head = md & (fd[..., 3] > 0) & ~np.isin(kd, body)
+    keep = hand_mask(fd, hair, body, cd)
+    # a cabeça de fs por cima; a gola de fs só onde fd tinha cabeça (o queixo maior de fd não sobra)
+    write = (head | (collar & dst_head)) & ~keep & (src[..., 3] > 0)
     out = fd.copy()
-    for y in np.nonzero(msk.any(1))[0]:
-        xs = np.nonzero(msk[y])[0]
-        ghost = md[y].copy()
-        ghost[xs.min():xs.max() + 1] = False
-        out[y, ghost] = 0
-    out[msk] = src[msk]
+    out[write] = src[write]
+    # restos da cabeça antiga de fd (cabelo e rosto fora da cabeça nova) saem; mão, braço e roupa nunca
+    gone = dst_head & ~keep & (src[..., 3] == 0)
+    out[gone] = 0
+    # um pixel que ficou sozinho (um pedaço de contorno colado ou ao lado do que saiu) sai também
+    a = out[..., 3] > 0
+    nb = sum(_shift(a, y, x).astype(int) for y, x in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    out[a & (nb == 0) & (_grow(gone) | write)] = 0
     width = lambda m: int(np.ptp(np.nonzero(m.any(0))[0]) + 1) if m.any() else 0
     return out, dy, dx, width(ms), width(md)
 
