@@ -13,7 +13,7 @@ dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-cha
     python obj.py prompt    --set pixel_objetos/x --gen f1
     python obj.py check     --set pixel_objetos/x --gen f1 --extract   (confere e, se passar, já extrai)
     python obj.py extract   --set pixel_objetos/x --gen f1
-    python obj.py extract   --set pixel_objetos/x --gen f1 --snap   (pelo snapper, nos passos do Pixel Snapper)
+    python obj.py extract   --set pixel_objetos/x --gen f1 --snap   (pelo snapper; já é o padrão com pixel fino)
     python obj.py pick      --set pixel_objetos/x --gen f1 --item bau --from 2   (o item da tentativa 2; sem --from lista)
     python obj.py palette   --set pixel_objetos/x --gen f1 [--add]
     python obj.py status    --set pixel_objetos/x
@@ -563,7 +563,8 @@ def cmd_check(a):
             print(f"GRADE (pixel fino): {how}; o extract tira no pixel do desenho ({block / k:.1f} px), como o --auto-pitch do original:"
                   f" os itens saem {k}x maiores que a ficha, com o detalhe")
             print("  para itens no tamanho da ficha: gere de novo (PROMPTS.md, \"Quando der errado\"), ou force com --escala 1, com borrão")
-            print("  para a extração mais limpa nesse caso: --snap (o snapper, nos passos do Pixel Snapper, sem o fundo)")
+            if a.escala == "auto":
+                print("  o extract usa o snapper nesse caso (os passos do Pixel Snapper, sem o fundo); --sem-snap volta à extração anterior")
             notes.append(f"pixel fino: itens {k}x maiores que a ficha")
         else:
             p = G.native_period(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1], block * 0.5, block * 2.0)
@@ -825,7 +826,14 @@ def cmd_extract(a):
     if not os.path.exists(image):
         raise SystemExit(f"sem imagem: {image}")
     snapped = None
-    if getattr(a, "snap", False):
+    auto_snap = False
+    if not getattr(a, "snap", False) and not getattr(a, "sem_snap", False) and a.escala == "auto" and gen["type"] == "itens":
+        k0, fines0 = choose_scale(g, gen, image, "auto")
+        if k0 != 1:
+            auto_snap = True
+            print(f"pixel fino ({fines0[1]:.0f}% de detalhe mais fino que o pixel da folha): extraindo pelo snapper;"
+                  " --sem-snap volta à extração anterior")
+    if getattr(a, "snap", False) or auto_snap:
         if gen["type"] != "itens":
             raise SystemExit("--snap é para folhas de itens; uma animação sai pelo extract normal")
         snapped, sinfo, k = snap_items(g, gen, image, a)
@@ -998,7 +1006,10 @@ def cmd_pick(a):
     image = resolve_attempt(g, gen["id"], a.from_)
     plan = g.load_plan()
     pgen = next(x for x in plan["gens"] if x["id"] == gen["id"])
-    if a.snap or (pgen.get("snap") and not a.sem_snap):
+    use_snap = a.snap or (pgen.get("snap") and not a.sem_snap)
+    if not use_snap and not pgen.get("extracted") and not a.sem_snap and a.escala == "auto":
+        use_snap = choose_scale(g, gen, image, "auto")[0] != 1   # pixel fino: snapper, como no extract
+    if use_snap:
         import snap as SN
         main_img = g.raw(gen["id"])
         cents = None
@@ -1171,11 +1182,13 @@ def cmd_status(a):
 def snap_args(p):
     p.add_argument("--snap", action="store_true",
                    help="folhas de itens: limpa a imagem com o snapper (cores, perfis de borda, cortes, reamostragem, como o"
-                        " Pixel Snapper), sem o fundo, e recorta cada item dela")
+                        " Pixel Snapper), sem o fundo, e recorta cada item dela; já é o padrão quando o site desenhou pixel fino")
     p.add_argument("--cores", type=int, default=16, help="com --snap: quantas cores (padrão 16, como o Pixel Snapper)")
     p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="media",
                    help="com --snap: prioridade para pixels escuros no voto de cada pixel (padrão media)")
     p.add_argument("--passos", action="store_true", help="com --snap: grava out/<gen>_snap_passos.png com os quatro passos")
+    p.add_argument("--sem-snap", action="store_true",
+                   help="não usa o snapper, nem quando o site desenhou pixel fino nem quando a folha saiu por ele")
 
 
 def main():
@@ -1224,7 +1237,6 @@ def main():
     p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
                    help="padrão: a mesma escala dos itens já extraídos desta folha")
     snap_args(p)
-    p.add_argument("--sem-snap", action="store_true", help="não usa o snapper, mesmo que a folha tenha saído por ele")
     p = add("palette", cmd_palette, gen=True)
     p.add_argument("--image"); p.add_argument("--colors", type=int, default=AUTO_COLORS)
     p.add_argument("--add", action="store_true", help="soma as cores desta folha às da ficha")
