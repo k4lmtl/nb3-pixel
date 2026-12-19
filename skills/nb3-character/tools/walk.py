@@ -107,6 +107,8 @@ import prompts as P  # noqa: E402
 NB3_TOOLS = os.path.join(HERE, "nb3")
 OUTLINE = (26, 24, 32, 255)          # cor que substitui a franja roxa na borda, sem paleta
 HEAD_ROWS = 10                       # linhas do alto que dão a largura da cabeça no join e no mirror
+HEAD_HALF = "h0"                     # de que metade vem a cabeça no join
+HEAD_FRAME = 3                       # de que quadro dessa metade; 0 = cada quadro com o quadro igual da metade
 SHEET_ROWS = {"topdown4": ["S", "E", "N", "W"], "iso8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"], "side2": ["R", "L"]}
 GIF_MS = {"side2": {"walk": 180, "run": 120, "idle": 200, "jump": 150}}
 
@@ -765,21 +767,42 @@ def need_halves(c):
 
 
 def cmd_join(a):
+    """Junta as duas metades de uma direção. Padrão: a cabeça do quadro 3 da metade h0 vai para os 8 quadros, cada
+    uma no lugar da cabeça daquele quadro (o balanço segue o quadro), e só a cabeça é copiada (paste_head)."""
     c = Char(a.char)
     need_halves(c)
     h0, h1 = rgba(c.strip(a.cycle, f"{a.dir}_h0")), rgba(c.strip(a.cycle, f"{a.dir}_h1"))
     if a.head is None:
-        a.head = c.sheet.get("head_half", "none")
-        print(f"cabeça: {a.head}" + (" (a escolha guardada na ficha)" if "head_half" in c.sheet else " (nenhuma escolha na ficha)"))
+        a.head = c.sheet.get("head_half", HEAD_HALF)
+        print(f"cabeça: {a.head}" + (" (a escolha guardada na ficha)" if "head_half" in c.sheet else " (o padrão)"))
     elif a.head != "none" and c.sheet.get("head_half") != a.head:
         c.save_sheet_choice("head_half", a.head)
         print(f"cabeça {a.head} guardada na ficha como head_half: as outras direções usam a mesma")
+    if a.head_frame is None:
+        a.head_frame = c.sheet.get("head_frame", HEAD_FRAME)
+    elif c.sheet.get("head_frame", HEAD_FRAME) != a.head_frame:
+        c.save_sheet_choice("head_frame", a.head_frame)
+        print(f"quadro da cabeça {a.head_frame} guardado na ficha como head_frame")
     if a.head != "none":
         src, dst = (h0, h1) if a.head == "h0" else (h1, h0)
-        for i, (fs, fd) in enumerate(zip(frames(src, c.cell), frames(dst, c.cell))):
-            new, dy, dx, ws, wd = paste_head(fs, fd, a.head_rows, a.neck)
-            fd[:] = new
-            print(f"quadro {i + 1}: cabeça movida dy={dy} dx={dx}; larguras {ws} e {wd}")
+        sf = frames(src, c.cell)
+        if a.head_frame:
+            if not 1 <= a.head_frame <= len(sf):
+                raise SystemExit(f"--head-frame vai de 1 a {len(sf)} (0: cada quadro com a cabeça do quadro igual da metade {a.head})")
+            fs = sf[a.head_frame - 1]
+            print(f"a cabeça do quadro {a.head_frame} da metade {a.head} vai para os {2 * len(sf)} quadros")
+            for name, half in ((a.head, src), ("h1" if a.head == "h0" else "h0", dst)):
+                for i, fd in enumerate(frames(half, c.cell)):
+                    if half is src and i == a.head_frame - 1:
+                        continue
+                    new, dy, dx, ws, wd = paste_head(fs, fd, a.head_rows, a.neck)
+                    fd[:] = new
+                    print(f"{name} quadro {i + 1}: cabeça movida dy={dy} dx={dx}; larguras {ws} e {wd}")
+        else:
+            for i, (fs, fd) in enumerate(zip(sf, frames(dst, c.cell))):
+                new, dy, dx, ws, wd = paste_head(fs, fd, a.head_rows, a.neck)
+                fd[:] = new
+                print(f"quadro {i + 1}: cabeça movida dy={dy} dx={dx}; larguras {ws} e {wd}")
     out = c.strip(a.cycle, a.dir)
     Image.fromarray(clean(np.concatenate([h0, h1], 1), c.outline())).save(out)
     print(out)
@@ -969,7 +992,10 @@ def main():
     p.add_argument("--own", action="store_true", help="não junta com a paleta do projeto")
     p.add_argument("--only-style", action="store_true", help="usa só a paleta do projeto")
     p = add("join", cmd_join, cycle="req")
-    p.add_argument("--dir", required=True); p.add_argument("--head", choices=["h0", "h1", "none"], help="padrão: a escolha guardada na ficha (head_half)")
+    p.add_argument("--dir", required=True)
+    p.add_argument("--head", choices=["h0", "h1", "none"], help="de que metade vem a cabeça; padrão: a da ficha (head_half), senão h0")
+    p.add_argument("--head-frame", type=int, help="de que quadro dessa metade vem a cabeça para os 8 quadros;"
+                   " padrão: o da ficha (head_frame), senão 3; 0 = cada quadro com o quadro igual da metade")
     p.add_argument("--head-rows", type=int, default=HEAD_ROWS, help="linhas do alto que dão a largura da cabeça")
     p.add_argument("--neck", type=int, default=20, help="até quantas linhas abaixo do topo vai a cabeça copiada")
     p = add("mirror", cmd_mirror, cycle="req")
