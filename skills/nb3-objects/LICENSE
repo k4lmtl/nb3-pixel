@@ -9,3 +9,8 @@ projeto no site do Gemini e limpas na grade de pixels para esta skill.
 tools/grade.py adapta funções de tools/nb3/extract_nb3_strip.py da skill nb3-pixel-character-craft
 (achar a grade virtual, amostrar os blocos, tirar o fundo magenta): licença MIT,
 com o aviso completo em tools/LICENSE-nb3, que deve acompanhar as cópias.
+
+tools/snap.py é uma porta em Python do Sprite Fusion Pixel Snapper
+(https://github.com/Hugo-Dz/spritefusion-pixel-snapper, src/lib.rs), de Hugo Duprez: licença MIT,
+com o aviso completo em tools/LICENSE-pixel-snapper, que deve acompanhar as cópias. A retirada do fundo
+magenta, a franja roxa e a prioridade para pixels escuros foram acrescentadas para esta skill.

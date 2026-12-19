@@ -13,6 +13,7 @@ dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-cha
     python obj.py prompt    --set pixel_objetos/x --gen f1
     python obj.py check     --set pixel_objetos/x --gen f1 --extract   (confere e, se passar, já extrai)
     python obj.py extract   --set pixel_objetos/x --gen f1
+    python obj.py extract   --set pixel_objetos/x --gen f1 --snap   (pelo snapper, nos passos do Pixel Snapper)
     python obj.py pick      --set pixel_objetos/x --gen f1 --item bau --from 2   (o item da tentativa 2; sem --from lista)
     python obj.py palette   --set pixel_objetos/x --gen f1 [--add]
     python obj.py status    --set pixel_objetos/x
@@ -49,7 +50,8 @@ def _doctor():
         import layout  # noqa: F401
         import palette  # noqa: F401
         import prompts  # noqa: F401
-        return True, "grade, layout, palette, prompts", ""
+        import snap  # noqa: F401
+        return True, "grade, layout, palette, prompts, snap", ""
 
     doctor.run("nb3-objects", [("imagens de acabamento", style_images), ("ferramentas", tools),
                                 ("estilo do projeto", doctor.style_check)])
@@ -561,6 +563,7 @@ def cmd_check(a):
             print(f"GRADE (pixel fino): {how}; o extract tira no pixel do desenho ({block / k:.1f} px), como o --auto-pitch do original:"
                   f" os itens saem {k}x maiores que a ficha, com o detalhe")
             print("  para itens no tamanho da ficha: gere de novo (PROMPTS.md, \"Quando der errado\"), ou force com --escala 1, com borrão")
+            print("  para a extração mais limpa nesse caso: --snap (o snapper, nos passos do Pixel Snapper, sem o fundo)")
             notes.append(f"pixel fino: itens {k}x maiores que a ficha")
         else:
             p = G.native_period(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1], block * 0.5, block * 2.0)
@@ -712,18 +715,131 @@ def save_gif(frames, path, ms, loop, scale):
     return leak
 
 
+# ---------------------------------------------------------------- snapper (--snap)
+def snap_items(g, gen, image, a, palette=None):
+    """--snap: os quatro passos do Pixel Snapper (snap.py) na folha inteira, sem o fundo, e cada item recortado
+    pela caixa dele. Devolve ({id: {img, n, cut, box}}, info, k), com k = quantos pixels do desenho cabem num
+    pixel da folha (2 quando o site desenhou fino)."""
+    import snap as SN
+    src = rgba(image)
+    steps = {} if getattr(a, "passos", False) else None
+    out, info = SN.snap(src, k=a.cores, dark=SN.DARK[a.escuros], steps=steps, outline=g.outline(), palette=palette)
+    own, _ = g.palette()
+    if own:
+        out, _ = PAL.snap(out, own)
+    os.makedirs(g.p("out"), exist_ok=True)
+    Image.fromarray(out).save(g.p("out", f"{gen['id']}_snap.png"))
+    H, W = src.shape[:2]
+    gw, gh = gen["grid"]
+    bx, by = W / gw, H / gh
+    cols, rows = info["cols"], info["rows"]
+    k = max(1, round(bx / info["pixel"]))
+    res = {}
+    for b in gen["boxes"]:
+        x0, y0, x1, y1 = L.slot(b, gen["grid"])
+        c0, c1 = SN.cell_of(cols, x0 * bx), SN.cell_of(cols, x1 * bx - 1) + 1
+        r0, r1 = SN.cell_of(rows, y0 * by), SN.cell_of(rows, y1 * by - 1) + 1
+        sub = out[r0:r1, c0:c1]
+        inbox = np.zeros(sub.shape[:2], bool)
+        ic0, ic1 = SN.cell_of(cols, b["x"] * bx) - c0, SN.cell_of(cols, (b["x"] + b["w"]) * bx - 1) + 1 - c0
+        ir0, ir1 = SN.cell_of(rows, b["y"] * by) - r0, SN.cell_of(rows, (b["y"] + b["h"]) * by - 1) + 1 - r0
+        inbox[max(0, ir0 - 1):ir1 + 1, max(0, ic0 - 1):ic1 + 1] = True
+        lab, sizes = G.components(sub[..., 3] > 0)
+        keep = np.zeros_like(inbox)
+        for i in range(1, len(sizes)):
+            m = lab == i
+            if (m & inbox).any() and sizes[i] >= 2:
+                keep |= m
+        n = int(keep.sum())
+        cut = bool((x0 > 0 and keep[:, 0].any()) or (x1 < gw and keep[:, -1].any())
+                   or (y0 > 0 and keep[0].any()) or (y1 < gh and keep[-1].any()))
+        img = None
+        if n:
+            ys, xs = np.nonzero(keep)
+            px = sub.copy()
+            px[~keep] = 0
+            img = px[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        res[b["id"]] = {"img": img, "n": n, "cut": cut, "box": b}
+    if steps is not None:
+        print("passos do snapper:", snap_steps(gen, steps, out, info, g.p("out", f"{gen['id']}_snap_passos.png"), bx, by))
+    return res, info, k
+
+
+def snap_steps(gen, st, out, info, path, bx, by):
+    """Uma imagem com os quatro passos em volta do primeiro item: cores, perfis de borda, cortes e o resultado."""
+    from PIL import ImageDraw
+    b = gen["boxes"][0]
+    x0, y0, x1, y1 = L.slot(b, gen["grid"])
+    X0, Y0, X1, Y1 = int(x0 * bx), int(y0 * by), int(x1 * bx), int(y1 * by)
+    z = max(2, 360 // max(X1 - X0, Y1 - Y0))
+    bgc = (40, 40, 48, 255)
+
+    def panel(arr):
+        im = Image.fromarray(arr[Y0:Y1, X0:X1])
+        base = Image.new("RGBA", im.size, bgc)
+        base.alpha_composite(im)
+        return base.resize((base.width * z, base.height * z), Image.NEAREST)
+
+    p1 = panel(st["cores"])
+    p2 = p1.copy()
+    d = ImageDraw.Draw(p2)
+    px, py = st["perfil_x"][X0:X1], st["perfil_y"][Y0:Y1]
+    for i, v in enumerate(px):
+        hgt = int(v / (px.max() or 1) * p2.height * 0.4)
+        d.line([(i * z + z // 2, p2.height), (i * z + z // 2, p2.height - hgt)], fill=(170, 220, 190, 200))
+    for i, v in enumerate(py):
+        wid = int(v / (py.max() or 1) * p2.width * 0.4)
+        d.line([(0, i * z + z // 2), (wid, i * z + z // 2)], fill=(170, 200, 230, 200))
+    p3 = p1.copy()
+    d = ImageDraw.Draw(p3)
+    cols, rows = info["cols"], info["rows"]
+    for c in cols:
+        if X0 <= c <= X1:
+            d.line([((c - X0) * z, 0), ((c - X0) * z, p3.height)], fill=(120, 230, 160, 255))
+    for r in rows:
+        if Y0 <= r <= Y1:
+            d.line([(0, (r - Y0) * z), (p3.width, (r - Y0) * z)], fill=(120, 230, 160, 255))
+    import snap as SN
+    c0, c1 = SN.cell_of(cols, X0), SN.cell_of(cols, X1 - 1) + 1
+    r0, r1 = SN.cell_of(rows, Y0), SN.cell_of(rows, Y1 - 1) + 1
+    res = Image.fromarray(out[r0:r1, c0:c1])
+    base = Image.new("RGBA", res.size, bgc)
+    base.alpha_composite(res)
+    p4 = base.resize(p1.size, Image.NEAREST)
+    names = ["1. cores", "2. perfis de borda", "3. cortes", "4. reamostragem"]
+    gap = 10
+    sheet = Image.new("RGBA", (p1.width * 4 + gap * 5, p1.height + 30 + gap), (20, 20, 24, 255))
+    d = ImageDraw.Draw(sheet)
+    for i, (pn, nm) in enumerate(zip((p1, p2, p3, p4), names)):
+        x = gap + i * (p1.width + gap)
+        sheet.paste(pn, (x, 30))
+        d.text((x, 8), nm, fill=(230, 230, 230, 255))
+    sheet.save(path)
+    return path
+
+
 def cmd_extract(a):
     g = Group(a.set)
     gen = get_gen(g, a.gen)
     image = a.image or g.raw(gen["id"])
     if not os.path.exists(image):
         raise SystemExit(f"sem imagem: {image}")
-    k, fines = choose_scale(g, gen, image, a.escala)
-    if k != 1:
-        print(f"escala {k}: extraindo no pixel que o site desenhou ({fines[1]:.0f}% de detalhe mais fino que o pixel da folha);"
-              f" os itens saem {k}x maiores que a ficha")
-    elif fines[1] > FINE_MAX:
-        print(f"escala 1: {fines[1]:.0f}% de detalhe mais fino que o pixel da folha vai borrar")
+    snapped = None
+    if getattr(a, "snap", False):
+        if gen["type"] != "itens":
+            raise SystemExit("--snap é para folhas de itens; uma animação sai pelo extract normal")
+        snapped, sinfo, k = snap_items(g, gen, image, a)
+        print(f"snapper: pixel do desenho de {sinfo['pixel']:.1f} px, folha limpa de {sinfo['size'][0]}x{sinfo['size'][1]}"
+              f" com {sinfo['colors']} cores ({g.p('out', gen['id'] + '_snap.png')}); prioridade para escuros: {a.escuros}")
+        if k != 1:
+            print(f"escala {k}: os itens saem {k}x maiores que a ficha")
+    else:
+        k, fines = choose_scale(g, gen, image, a.escala)
+        if k != 1:
+            print(f"escala {k}: extraindo no pixel que o site desenhou ({fines[1]:.0f}% de detalhe mais fino que o pixel da folha);"
+                  f" os itens saem {k}x maiores que a ficha")
+        elif fines[1] > FINE_MAX:
+            print(f"escala 1: {fines[1]:.0f}% de detalhe mais fino que o pixel da folha vai borrar")
     plan = g.load_plan()
     other = {x["id"]: x.get("escala", 1) for x in plan["gens"] if x["id"] != gen["id"] and x.get("extracted")}
     diff = [i for i, e in other.items() if e != k]
@@ -732,9 +848,16 @@ def cmd_extract(a):
     for x in plan["gens"]:
         if x["id"] == gen["id"]:
             x["escala"], x["extracted"] = k, True
+            if snapped is not None:
+                x["snap"] = True
+            else:
+                x.pop("snap", None)
             for iid, src in (x.pop("picked", None) or {}).items():
                 print(f"AVISO: {iid} tinha vindo de {src} e volta a ser desta imagem; para voltar: pick --item {iid} --from {src}")
     g.save_plan(plan)
+    if snapped is not None:
+        extract_snapped(g, gen, snapped, k)
+        return
     gen = scale_gen(gen, k)
     _, _, rs, _ = read_gen(g, gen, image)
     pal, how = resolve_palette(g, image, a.no_palette)
@@ -875,6 +998,41 @@ def cmd_pick(a):
     image = resolve_attempt(g, gen["id"], a.from_)
     plan = g.load_plan()
     pgen = next(x for x in plan["gens"] if x["id"] == gen["id"])
+    if a.snap or (pgen.get("snap") and not a.sem_snap):
+        import snap as SN
+        main_img = g.raw(gen["id"])
+        cents = None
+        if os.path.exists(main_img) and os.path.abspath(main_img) != os.path.abspath(image):
+            # as cores da imagem atual da folha, para o item trocado combinar com os outros
+            cents = SN.kmeans_palette(SN.remove_background(rgba(main_img), g.outline()), a.cores)
+        snapped, sinfo, k = snap_items(g, gen, image, a, palette=cents)
+        if pgen.get("extracted") and pgen.get("escala", 1) != k:
+            print(f"AVISO: nesta imagem o snapper achou escala {k}, e os outros itens da folha saíram em escala {pgen.get('escala', 1)}")
+        print(f"de {os.path.basename(image)}, pelo snapper (pixel de {sinfo['pixel']:.1f} px), escala {k}")
+        bad = [i for i in want if not snapped[i]["n"]]
+        for i in bad:
+            print(f"{i}: VAZIO   <- nesta imagem o item não serve; escolha outra tentativa")
+        if bad:
+            print("PICK: nada trocado")
+            return
+        items = g.items()
+        os.makedirs(g.p("items"), exist_ok=True)
+        picked = pgen.setdefault("picked", {})
+        for i in want:
+            save_snapped_item(g, items[i], snapped[i], k, g.outline())
+            if os.path.abspath(image) == os.path.abspath(g.raw(gen["id"])):
+                picked.pop(i, None)
+            else:
+                picked[i] = os.path.basename(image)
+        if not picked:
+            pgen.pop("picked")
+        if not pgen.get("extracted"):
+            pgen["escala"], pgen["extracted"], pgen["snap"] = k, True, True
+        g.save_plan(plan)
+        done = [rgba(g.p("items", f"{i}.png")) for i in names if os.path.exists(g.p("items", f"{i}.png"))]
+        print("prévia da folha:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
+        print("PICK OK")
+        return
     if a.escala != "auto":
         k = int(a.escala)
     elif pgen.get("extracted"):
@@ -926,6 +1084,41 @@ def cmd_pick(a):
     print("PICK OK")
 
 
+def save_snapped_item(g, it, r, k, outline):
+    b = r["box"]
+    img = place(r["img"], b["w"] * k, b["h"] * k, g.item_anchor(it))
+    img, _ = finish(img, outline, None)
+    path = g.p("items", f"{b['id']}.png")
+    Image.fromarray(img).save(path)
+    ch, cw = img.shape[:2]
+    grew = "" if (cw, ch) == (b["w"] * k, b["h"] * k) else f"   <- MAIOR QUE A CAIXA ({b['w'] * k}x{b['h'] * k}): veja se é o desenho ou sobra"
+    ficha = f" (ficha {b['w']}x{b['h']})" if k != 1 else ""
+    print(f"{b['id']}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}{grew}")
+    return img
+
+
+def extract_snapped(g, gen, snapped, k):
+    items = g.items()
+    outline = g.outline()
+    own, _ = g.palette()
+    print("paleta: " + ("a da ficha" if own else "as cores do snapper; trave com obj.py palette"))
+    os.makedirs(g.p("items"), exist_ok=True)
+    done = []
+    for b in gen["boxes"]:
+        r = snapped[b["id"]]
+        if not r["n"]:
+            print(f"{b['id']}: VAZIO, pulado")
+            continue
+        if r["cut"]:
+            print(f"{b['id']}: o desenho encosta na borda da área da caixa e pode ter sido cortado")
+        done.append(save_snapped_item(g, items[b["id"]], r, k, outline))
+    if done:
+        print("prévia:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
+    if k != 1:
+        print(f"no jogo: para ocuparem o mesmo espaço que os itens no tamanho da ficha, desenhe estes com escala 1/{k}")
+    print("EXTRACT OK")
+
+
 # ---------------------------------------------------------------- palette / status
 def cmd_palette(a):
     g = Group(a.set)
@@ -975,6 +1168,16 @@ def cmd_status(a):
             print(f"{gen['id']}: {raw}, tira {'ok' if ok else 'falta'} (animação, {len(gen['boxes'])} quadros)")
 
 
+def snap_args(p):
+    p.add_argument("--snap", action="store_true",
+                   help="folhas de itens: limpa a imagem com o snapper (cores, perfis de borda, cortes, reamostragem, como o"
+                        " Pixel Snapper), sem o fundo, e recorta cada item dela")
+    p.add_argument("--cores", type=int, default=16, help="com --snap: quantas cores (padrão 16, como o Pixel Snapper)")
+    p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="media",
+                   help="com --snap: prioridade para pixels escuros no voto de cada pixel (padrão media)")
+    p.add_argument("--passos", action="store_true", help="com --snap: grava out/<gen>_snap_passos.png com os quatro passos")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -1007,17 +1210,21 @@ def main():
     p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta")
     p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
                    help="grade da extração: auto (a da folha, ou o pixel 2x mais fino que o site desenhou), ou 1, 2, 3")
+    snap_args(p)
     p = add("extract", cmd_extract, gen=True)
     p.add_argument("--image", help="padrão: raw/<gen>.png")
     p.add_argument("--no-palette", action="store_true")
     p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
                    help="grade da extração: auto (a da folha, ou o pixel 2x mais fino que o site desenhou), ou 1, 2, 3")
+    snap_args(p)
     p = add("pick", cmd_pick, gen=True)
     p.add_argument("--item", action="append", help="o item a trocar (repita para mais de um)")
     p.add_argument("--from", dest="from_", help="a tentativa: número (2), arquivo em raw/ ou caminho; sem --from, lista as imagens")
     p.add_argument("--no-palette", action="store_true")
     p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
                    help="padrão: a mesma escala dos itens já extraídos desta folha")
+    snap_args(p)
+    p.add_argument("--sem-snap", action="store_true", help="não usa o snapper, mesmo que a folha tenha saído por ele")
     p = add("palette", cmd_palette, gen=True)
     p.add_argument("--image"); p.add_argument("--colors", type=int, default=AUTO_COLORS)
     p.add_argument("--add", action="store_true", help="soma as cores desta folha às da ficha")
