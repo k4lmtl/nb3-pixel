@@ -767,7 +767,7 @@ def clean_for_extract(c, gen, image, k, a):
     import snap as SN
     src = rgba(image)
     W = src.shape[1]
-    own = c.palette()
+    own = c.palette() if gen["type"] != "variacoes" else None
     cents = PAL.from_hex(own) if own else None
     img, info = SN.clean_image(src, k=getattr(a, "cores", 16), palette=cents, dark=SN.DARK[getattr(a, "escuros", "media")],
                                outline=c.outline(), pixel=W / gen["grid"][0] / k)
@@ -821,6 +821,35 @@ def resolve_palette(c, img, no_palette):
         hexes, kk = ES.merge_palette(hexes, project)
         return hexes, f"automática desta imagem ({len(hexes)} cores, {kk} da paleta do projeto); trave com cena.py palette"
     return hexes, f"automática desta imagem ({len(hexes)} cores); trave com cena.py palette"
+
+
+NEW_COLOR_DIST = 14    # cor de uma variação mais longe que isso da paleta travada: cor nova (a mancha, a madeira gasta)
+MAX_NEW_COLORS = 6
+
+
+def extend_palette(c, pal, imgs):
+    """Variações trazem cores que o tile não tem (a mancha escura, a madeira gasta): as que ficam longe da paleta travada
+    entram nela, até 6, e vão para a ficha, para as próximas extrações usarem as mesmas."""
+    cands = native_palette(imgs, 24)
+    cur = PAL.from_hex(pal)
+    new = []
+    for h in cands:
+        cc = PAL.from_hex([h])[0]
+        if PAL.dist(cc, cur).min() > NEW_COLOR_DIST and (not new or PAL.dist(cc, PAL.from_hex(new)).min() > PAL.MERGE_DIST):
+            new.append(h)
+    new = new[:MAX_NEW_COLORS]
+    if not new:
+        print(f"paleta: da ficha ({len(pal)} cores; nenhuma cor nova nesta geração)")
+        return pal
+    out = pal + new
+    fp = c.p("ficha.json")
+    sheet = json.load(open(fp, encoding="utf-8"))
+    sheet["palette_hex"] = out
+    json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    c.sheet["palette_hex"] = out
+    PAL.swatch(out, c.p("out", "palette.png"))
+    print(f"paleta: da ficha + {len(new)} cores novas desta geração ({' '.join(new)}), gravadas na ficha ({len(out)} cores)")
+    return out
 
 
 def finish(img, pal):
@@ -899,7 +928,10 @@ def do_variants(c, gen, sup, image, a, only=None):
         raise SystemExit(f"falta o tile de {sup['id']}: extraia a amostra antes")
     rs, _ = extract_boxes(c, gen, image, a)
     pal, how = resolve_palette(c, base, getattr(a, "no_palette", False))
-    print(f"paleta: {how}")
+    if pal and c.palette():
+        pal = extend_palette(c, pal, [r["px"] for r in rs if not only or r["box"]["id"] in only])
+    else:
+        print(f"paleta: {how}")
     axes = axes_of(sup)
     shown = []
     for r in rs:
