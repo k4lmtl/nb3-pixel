@@ -482,7 +482,8 @@ def cmd_prompt(a):
             raise SystemExit(f"a amostra de {sup['id']} ainda não foi extraída: gere e extraia {sup['id']} antes das variações")
         text = P.variations(c.sheet, c.style, gen, sup, sup["variantes"])
         imgs = [(c.p("cards", f"{gen['id']}_base.png"), f"o tile de {sup['id']} aprovado, repetido 2x2"),
-                (c.card(gen["id"]), f"as {len(gen['boxes'])} cópias do tile, uma para cada variação")]
+                (c.card(gen["id"]), f"as {len(gen['boxes'])} cópias do tile, uma para cada variação"
+                                    if len(gen["boxes"]) > 1 else "o tile, para a variação ser desenhada por cima")]
     else:
         text = P.seam(c.sheet, c.style, gen, sup)
         imgs = [(c.card(gen["id"]), f"o tile de {sup['id']} deslocado meio tile, com a junta no meio")]

@@ -157,19 +157,31 @@ def variations(sheet, style, gen, sup, variants):
             extra = " Any opening (where you can see through) is pure flat #FF00FF magenta."
         span = f", {v['largura']} tiles wide" if v["largura"] > 1 else ""
         lines.append(f"- Box {k} ({b['w']}x{b['h']} blocks{span}): {v['what'].strip().rstrip('.')}.{extra}")
-    text = f"""Create a NEW {gen['aspect']} image: {n} variations of the same pixel-art {name} tile for a game, one inside each box of
-Image 2, read {order}, on a flat magenta background.
+    if n == 1:
+        head = (f"Create a NEW {gen['aspect']} image: 1 variation of the pixel-art {name} tile for a game, inside the box of\n"
+                f"Image 2, on a flat magenta background.")
+        copies = "Image 2 shows the tile on magenta, inside one box (a wide box holds the tile repeated). Edit it"
+        every = "the copy"
+        listing = "THE VARIATION"
+    else:
+        head = (f"Create a NEW {gen['aspect']} image: {n} variations of the same pixel-art {name} tile for a game, one inside each box of\n"
+                f"Image 2, read {order}, on a flat magenta background.")
+        copies = f"Image 2 shows {n} copies of that tile on magenta, one per box (a wide box holds the tile repeated). Edit each copy"
+        every = "every copy"
+        listing = f"THE {n} VARIATIONS"
+    keep = keep.replace("every copy", every)
+    text = f"""{head}
 
 ROLE OF EACH IMAGE:
 - Image 1 shows the approved {name} tile, repeated 2x2 so you can see that it tiles. Keep its exact pixel block size,
   colors, edge darkness and pattern.
-- Image 2 shows {n} copies of that tile on magenta, one per box (a wide box holds the tile repeated). Edit each copy
+- {copies}
   as listed below, drawn over the tile where it is.
 - KEEP {keep} EXACTLY as they are, pixel for pixel,
-  so every variation still tiles with the original tile. Change only the inside. Each box keeps its size and place,
+  so the variation still tiles with the original tile. Change only the inside. Each box keeps its size and place,
   on the same pixel grid.{cut}
 
-THE {n} VARIATIONS:
+{listing}:
 {chr(10).join(lines)}
 
 CAMERA: {CAMERA[sup['tipo']]}
