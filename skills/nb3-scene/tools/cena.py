@@ -850,12 +850,11 @@ def preview_tiling(t, path, n=3, ny=None):
 
 
 def do_sample(c, gen, sup, image, a):
-    rs, k = extract_boxes(c, gen, image, a)
-    r = rs[0]
     b = gen["boxes"][0]
-    tw, th = b["w"] // b["rx"] * k, b["h"] // b["ry"] * k
-    patch = r["px"]
     axes = axes_of(sup)
+    rs, k = extract_boxes(c, gen, image, a)
+    patch = rs[0]["px"]
+    tw, th = b["w"] // b["rx"] * k, b["h"] // b["ry"] * k
     ox, oy, ex, ey = best_crop(patch, tw, th, axes)
     t = patch[oy:oy + th, ox:ox + tw].copy()
     holes = float((t[..., 3] == 0).mean())
@@ -876,9 +875,9 @@ def do_sample(c, gen, sup, image, a):
           f" a junta segue o padrão em {100 - ex * 100:.0f}%" + (f" (lado a lado) e {100 - ey * 100:.0f}% (em cima e embaixo)" if "y" in axes else ""))
     bands = measure_bands(t, sup) if sup["tipo"] == "parede" else None
     if bands:
-        want = [b["h"] * k for b in sup["faixas"]]
+        want = [round(fx["h"] * t.shape[0] / sup["h"]) for fx in sup["faixas"]]
         print(f"faixas medidas no tile: {'/'.join(map(str, bands))} px (pedidas {'/'.join(map(str, want))})")
-        if any(abs(x - y) > 3 * k for x, y in zip(bands, want)):
+        if any(abs(x - y) > 3 * max(1, t.shape[0] / sup["h"]) for x, y in zip(bands, want)):
             print("FAIXAS: uma faixa saiu com mais de 3 px de diferença   <- olhe a prévia; se importar no jogo, gere de novo")
     if holes > 0.02:
         print(f"AVISO: {holes * 100:.0f}% do tile veio vazio e foi preenchido com a cor média")
@@ -888,6 +887,7 @@ def do_sample(c, gen, sup, image, a):
     print(f"tile: {c.tile_path(sup['id'])}")
     print(f"prévia (o tile repetido): {prev}")
     gen["extract"] = {"k": k, "crop": [ox, oy], "erro_junta": round(err, 3)}
+    gen.pop("carimbos", None)
     if bands:
         gen["extract"]["faixas"] = bands
     return t
@@ -1057,6 +1057,56 @@ def cmd_pick(a):
         raise SystemExit("--item é só para variações; numa amostra ou emenda, pick troca o tile inteiro")
     a.image = img
     cmd_extract(a, only=set(a.item) if a.item else None)
+
+
+# ---------------------------------------------------------------- carimbo
+def parse_xy(v, n):
+    try:
+        out = [int(x) for x in v.split(",")]
+    except ValueError:
+        out = []
+    if len(out) != n:
+        raise SystemExit(f"'{v}': use {n} números separados por vírgula")
+    return out
+
+
+def cmd_carimbo(a):
+    """Copia um retângulo do tile (um motivo que saiu limpo) para outros lugares do mesmo tile, onde o site desenhou o
+    motivo torto. O tile de antes fica em out/; um extract novo da amostra desfaz o carimbo."""
+    c = Conjunto(a.set)
+    sups = c.surfaces()
+    if a.sup not in sups:
+        raise SystemExit(f"superfície {a.sup} não está na ficha")
+    sup = sups[a.sup]
+    t = load_tile(c, sup, a.variacao)
+    if t is None or (sup.get("liso") and not a.variacao):
+        raise SystemExit(f"falta o tile de {a.sup}")
+    x, y, w, h = parse_xy(a.de, 4)
+    H, W = t.shape[:2]
+    if not (0 <= x and 0 <= y and x + w <= W and y + h <= H and w > 0 and h > 0):
+        raise SystemExit(f"--de {a.de} sai do tile ({W}x{H})")
+    stamp = t[y:y + h, x:x + w].copy()
+    before = t.copy()
+    fill = None
+    if a.limpar:
+        fill = PAL.from_hex([a.limpar])[0]
+    for v in a.em:
+        px, py = parse_xy(v, 2)
+        if not (0 <= px and 0 <= py and px + w <= W and py + h <= H):
+            raise SystemExit(f"--em {v} sai do tile ({W}x{H})")
+        if fill is not None:
+            m = a.margem
+            t[max(0, py - m):py + h + m, max(0, px - m):px + w + m, :3] = fill
+        t[py:py + h, px:px + w] = stamp
+    hist = c.p("out", f"{os.path.basename(c.tile_path(a.sup, a.variacao))[:-4]}_antes_carimbo.png")
+    os.makedirs(c.p("out"), exist_ok=True)
+    Image.fromarray(before).save(hist)
+    Image.fromarray(t).save(c.tile_path(a.sup, a.variacao))
+    prev = preview_tiling(t, c.p("out", f"{a.sup}_preview.png"), *((3,) if sup["tipo"] != "parede" else (4, 1)))
+    changed = int(diff_mask(t, before).sum())
+    print(f"carimbo de {w}x{h} em {len(a.em)} lugar(es), {changed} px mudados -> {c.tile_path(a.sup, a.variacao)}"
+          f" (antes: {hist}); prévia: {prev}")
+    print("um extract novo da amostra volta ao tile sem carimbo")
 
 
 # ---------------------------------------------------------------- paleta
@@ -1390,6 +1440,13 @@ def main():
     p.add_argument("--no-palette", action="store_true")
     p.add_argument("--escala", choices=["auto", "1", "2"], default="auto")
     snap_args(p)
+    p = add("carimbo", cmd_carimbo)
+    p.add_argument("--sup", required=True)
+    p.add_argument("--variacao", help="numa variação em vez do tile")
+    p.add_argument("--de", required=True, help="x,y,largura,altura do retângulo limpo, em pixels do tile")
+    p.add_argument("--em", required=True, action="append", help="x,y de cada lugar para onde copiar (repita)")
+    p.add_argument("--limpar", help="cor (#RRGGBB) para apagar antes o motivo torto em volta de cada lugar")
+    p.add_argument("--margem", type=int, default=1, help="px apagados em volta de cada lugar com --limpar (padrão 1)")
     p = add("palette", cmd_palette)
     p.add_argument("--image", help="tirar de outra imagem em vez dos tiles")
     p.add_argument("--colors", type=int, default=AUTO_COLORS)
