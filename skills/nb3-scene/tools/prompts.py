@@ -145,6 +145,8 @@ def variations(sheet, style, gen, sup, variants):
     ring = gen["ring"]
     keep = (f"the leftmost and rightmost {ring} blocks of every copy, and its bands (the same materials at the same heights)"
             if wall else f"the outer {ring} blocks all around every copy")
+    cut = ("\n  (an opening listed below may cut through the bands; everything around it stays as it is)"
+           if any(variants[b["id"]].get("furo") for b in gen["boxes"]) else "")
     rows = len({b["y"] for b in gen["boxes"]})
     order = "left to right" + (", top row first" if rows > 1 else "")
     lines = []
@@ -165,7 +167,7 @@ ROLE OF EACH IMAGE:
   as listed below, drawn over the tile where it is.
 - KEEP {keep} EXACTLY as they are, pixel for pixel,
   so every variation still tiles with the original tile. Change only the inside. Each box keeps its size and place,
-  on the same pixel grid.
+  on the same pixel grid.{cut}
 
 THE {n} VARIATIONS:
 {chr(10).join(lines)}
