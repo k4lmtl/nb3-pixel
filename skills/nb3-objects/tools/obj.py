@@ -766,6 +766,25 @@ def snap_items(g, gen, image, a, palette=None):
     return res, info, k
 
 
+def clean_for_extract(g, gen, image, k, a):
+    """A imagem limpa pelo snapper (snap.clean_image) no mesmo tamanho, com a célula do snapper no pixel da grade
+    que a extração vai ler (a da ficha, ou k vezes mais fina). Devolve o caminho dela em out/."""
+    import snap as SN
+    src = rgba(image)
+    W = src.shape[1]
+    own, _ = g.palette()
+    cents = PAL.from_hex(own) if own else None
+    img, info = SN.clean_image(src, k=getattr(a, "cores", 16), palette=cents, dark=SN.DARK[getattr(a, "escuros", "media")],
+                               outline=g.outline(), pixel=W / gen["grid"][0] / k)
+    os.makedirs(g.p("out"), exist_ok=True)
+    base = os.path.splitext(os.path.basename(image))[0]
+    path = g.p("out", f"{gen['id']}_limpa.png" if base == gen["id"] else f"{gen['id']}_limpa_{base}.png")
+    Image.fromarray(img).save(path)
+    print(f"snapper: imagem limpa no pixel da grade ({info['pixel']:.1f} px, {info['colors']} cores) -> {path};"
+          " --sem-snap usa a imagem como veio")
+    return path
+
+
 def snap_steps(gen, st, out, info, path, bx, by):
     """Uma imagem com os quatro passos em volta do primeiro item: cores, perfis de borda, cortes e o resultado."""
     from PIL import ImageDraw
@@ -860,12 +879,15 @@ def cmd_extract(a):
                 x["snap"] = True
             else:
                 x.pop("snap", None)
+            x["limpa"] = snapped is None and not getattr(a, "sem_snap", False)
             for iid, src in (x.pop("picked", None) or {}).items():
                 print(f"AVISO: {iid} tinha vindo de {src} e volta a ser desta imagem; para voltar: pick --item {iid} --from {src}")
     g.save_plan(plan)
     if snapped is not None:
         extract_snapped(g, gen, snapped, k)
         return
+    if not getattr(a, "sem_snap", False):
+        image = clean_for_extract(g, gen, image, k, a)
     gen = scale_gen(gen, k)
     _, _, rs, _ = read_gen(g, gen, image)
     pal, how = resolve_palette(g, image, a.no_palette)
@@ -1055,6 +1077,9 @@ def cmd_pick(a):
     else:
         k, _ = choose_scale(g, gen, image, "auto")
     print(f"de {os.path.basename(image)}, escala {k}" + (f" (itens {k}x maiores que a ficha)" if k != 1 else ""))
+    src_image = image
+    if not a.sem_snap:
+        image = clean_for_extract(g, gen, image, k, a)
     sg = scale_gen(gen, k)
     _, _, rs, _ = read_gen(g, sg, image)
     rs = {r["box"]["id"]: r for r in rs}
@@ -1081,10 +1106,10 @@ def cmd_pick(a):
         ch, cw = img.shape[:2]
         ficha = f" (ficha {b['w'] // k}x{b['h'] // k})" if k != 1 else ""
         print(f"{i}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}")
-        if os.path.abspath(image) == os.path.abspath(g.raw(gen["id"])):
+        if os.path.abspath(src_image) == os.path.abspath(g.raw(gen["id"])):
             picked.pop(i, None)
         else:
-            picked[i] = os.path.basename(image)
+            picked[i] = os.path.basename(src_image)
     if not picked:
         pgen.pop("picked")
     if not pgen.get("extracted"):
@@ -1181,14 +1206,14 @@ def cmd_status(a):
 
 def snap_args(p):
     p.add_argument("--snap", action="store_true",
-                   help="folhas de itens: limpa a imagem com o snapper (cores, perfis de borda, cortes, reamostragem, como o"
-                        " Pixel Snapper), sem o fundo, e recorta cada item dela; já é o padrão quando o site desenhou pixel fino")
-    p.add_argument("--cores", type=int, default=16, help="com --snap: quantas cores (padrão 16, como o Pixel Snapper)")
+                   help="folhas de itens: recorta cada item da folha limpa pelo snapper, no pixel que ele achou; já é o"
+                        " padrão quando o site desenhou pixel fino (nos outros casos o snapper limpa a imagem na grade da ficha)")
+    p.add_argument("--cores", type=int, default=16, help="quantas cores o snapper usa (padrão 16, como o Pixel Snapper)")
     p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="media",
-                   help="com --snap: prioridade para pixels escuros no voto de cada pixel (padrão media)")
+                   help="prioridade para pixels escuros no voto do snapper (padrão media)")
     p.add_argument("--passos", action="store_true", help="com --snap: grava out/<gen>_snap_passos.png com os quatro passos")
     p.add_argument("--sem-snap", action="store_true",
-                   help="não usa o snapper, nem quando o site desenhou pixel fino nem quando a folha saiu por ele")
+                   help="extração antiga: lê a imagem como veio, sem o snapper")
 
 
 def main():

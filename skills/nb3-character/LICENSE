@@ -10,3 +10,9 @@ cards/style/side_chibi_64.png (o personagem de perfil): gerado para este projeto
 Gemini e limpo na grade de pixels para esta skill.
 - tools/nb3/extract_nb3_strip.py, assemble_sheet.py e stabilize_strip.py: licença MIT,
   com o aviso completo em tools/nb3/LICENSE, que deve acompanhar as cópias.
+
+tools/snap.py é uma porta em Python do Sprite Fusion Pixel Snapper
+(https://github.com/Hugo-Dz/spritefusion-pixel-snapper, src/lib.rs), de Hugo Duprez: licença MIT,
+com o aviso completo em tools/LICENSE-pixel-snapper, que deve acompanhar as cópias. A retirada do fundo
+magenta, a franja roxa, a prioridade para pixels escuros e a imagem limpa no mesmo tamanho foram
+acrescentadas para estas skills.

@@ -82,7 +82,8 @@ def _doctor():
         bad = F.extractor_grid_mismatches()
         if bad:
             return False, "; ".join(bad), "as grades de formats.py e nb3/extract_nb3_strip.py têm de ser iguais"
-        return True, "tools/nb3", ""
+        import snap  # noqa: F401
+        return True, "tools/nb3, snap", ""
 
     doctor.run("nb3-character", [("pasta de cache gravável", cache), ("bonecos (cartas)", cards),
                                   ("imagens de acabamento", style_images), ("ferramentas de extração", extractor),
@@ -587,6 +588,30 @@ def _extract_info(stdout):
     return {}
 
 
+def snap_clean(c, image, measured, pitch=None):
+    """A imagem limpa pelo snapper (snap.clean_image) no mesmo tamanho, para a extração de sempre ler cores limpas.
+    measured: a extração vai medir o pixel do desenho (--auto-pitch, side_chibi_64), então o snapper acha o dele;
+    com pitch (o que ela mediu na imagem como veio), a célula do snapper é esse pixel; senão, o pixel do formato,
+    o mesmo que a extração lê. Devolve o caminho em out/limpa/."""
+    import snap as SN
+    src = rgba(image)
+    want = src.shape[1] / c.f["grid"][0]
+    pal = c.sheet.get("palette_hex")
+    cents = PAL.from_hex(pal) if pal else None
+    k = PAL.DEFAULT_COLORS.get(c.arch, 20)
+    if measured and pitch:
+        kw = {"pixel": float(pitch)}          # o pixel que a extração mediu no desenho
+    elif measured:
+        kw = {"max_pixel": want * 1.15}
+    else:
+        kw = {"pixel": want}
+    img, info = SN.clean_image(src, k=k, palette=cents, outline=c.outline(), **kw)
+    path = c.p("out", "limpa", os.path.basename(image))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    Image.fromarray(img).save(path)
+    return path, info
+
+
 def cmd_extract(a):
     c = Char(a.char)
     bad = F.extractor_grid_mismatches()
@@ -610,6 +635,17 @@ def cmd_extract(a):
     if res.returncode:
         sys.exit(res.stderr)
     info = _extract_info(res.stdout)
+    snap_on = not getattr(a, "sem_snap", False)
+    if snap_on:
+        measured = auto or c.arch == "side_chibi_64"
+        np_ = info.get("nativePitch")
+        limpa, sinfo = snap_clean(c, image, measured, (sum(np_) / 2) if (measured and np_) else None)
+        res = subprocess.run([x if x != image else limpa for x in cmd] + (["--auto-pitch"] if auto else []),
+                             capture_output=True, text=True)
+        if res.returncode:
+            sys.exit(res.stderr)
+        print(f"snapper: imagem limpa ({sinfo['pixel']:.1f} px, {sinfo['colors']} cores) -> {limpa};"
+              " --sem-snap extrai a imagem como veio")
     if info.get("nativePitch"):
         print(f"pixel do desenho medido: {info['nativePitch'][0]:.1f} x {info['nativePitch'][1]:.1f} px na imagem"
               f" (o formato pede {F.px_per_block(c.arch):.1f})")
@@ -619,7 +655,11 @@ def cmd_extract(a):
               + ("   <- MIXEL: detalhe mais fino que o pixel do formato" if mixel else ""))
     if mixel and lay == "1x4" and not auto and c.arch != "side_chibi_64":
         alt = out[:-4] + "_autopitch.png"
-        r2 = subprocess.run(cmd[:-1] + [alt, "--auto-pitch"], capture_output=True, text=True)
+        alt_cmd = cmd[:-1] + [alt, "--auto-pitch"]
+        if snap_on:
+            limpa2, _ = snap_clean(c, image, True)
+            alt_cmd = [x if x != image else limpa2 for x in alt_cmd]
+        r2 = subprocess.run(alt_cmd, capture_output=True, text=True)
         i2 = _extract_info(r2.stdout) if not r2.returncode else {}
         if i2.get("nativePitch"):
             print(f"  no pixel medido do desenho ({i2['nativePitch'][0]:.1f} px), como o --auto-pitch do original: {alt}")
@@ -862,10 +902,12 @@ def main():
     p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai a tira")
     p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta da ficha")
     p.add_argument("--auto-pitch", action="store_true", help="com --extract: extrai no pixel medido do desenho (tiras 16:9)")
+    p.add_argument("--sem-snap", action="store_true", help="com --extract: extração antiga, da imagem como veio, sem o snapper")
     p = add("extract", cmd_extract, cycle="req", step="req")
     p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png")
     p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta da ficha")
     p.add_argument("--auto-pitch", action="store_true", help="extrai no pixel medido do desenho, como o original (tiras 16:9)")
+    p.add_argument("--sem-snap", action="store_true", help="extração antiga, da imagem como veio, sem o snapper")
     p = add("palette", cmd_palette)
     p.add_argument("--image", help="padrão: raw/ref1.png"); p.add_argument("--colors", type=int, help="padrão: 16 a 24 pelo formato")
     p.add_argument("--own", action="store_true", help="não junta com a paleta do projeto")

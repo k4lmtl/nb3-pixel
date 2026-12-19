@@ -12,7 +12,8 @@ Porta em Python (numpy, sem scipy) de src/lib.rs de https://github.com/Hugo-Dz/s
 
 O que vem antes, e que o site não faz: o fundo magenta sai antes de tudo (vira transparente, e a franja rosa
 da borda também), para o fundo não entrar nas cores nem nos cortes, e o contorno arroxeado pela mistura com o
-magenta volta à cor escura do vizinho. O que pode vir depois, opcional:
+magenta volta à cor escura do vizinho. clean_image devolve a imagem limpa no mesmo tamanho e no mesmo lugar,
+para a extração de sempre (a grade da ficha, os quadros) ler cores limpas sem mudar o tamanho de nada. O que pode vir depois, opcional:
 prioridade para pixels escuros no voto (dark), que segura contorno e linhas finas escuras.
 """
 
@@ -333,7 +334,7 @@ def resample(q, idx, cols, rows, dark=0.0):
 
 
 # ---------------------------------------------------------------- tudo junto
-def snap(rgba, k=K_COLORS, pixel=None, palette=None, dark=0.0, background=True, steps=None, outline=None):
+def snap(rgba, k=K_COLORS, pixel=None, palette=None, dark=0.0, background=True, steps=None, outline=None, max_pixel=None):
     """rgba: HxWx4 uint8. Devolve (imagem limpa, info). steps: dict onde guardar as imagens de cada passo."""
     img = remove_background(rgba, outline) if background else rgba.copy()
     if palette is not None and len(palette):
@@ -344,6 +345,9 @@ def snap(rgba, k=K_COLORS, pixel=None, palette=None, dark=0.0, background=True, 
     px, py = profiles(q)
     h, w = q.shape[:2]
     sx, sy = resolve_steps(estimate_step(px), estimate_step(py), w, h, pixel)
+    if max_pixel and not pixel and sx > max_pixel:
+        # um passo maior que o pixel pedido juntaria pixels do desenho: fica no pedido
+        sx = sy = float(max_pixel)
     cx, cy = walk(px, sx, w), walk(py, sy, h)
     cols, rows = stabilize_both(px, py, cx, cy, w, h)
     out = resample(q, idx, cols, rows, dark)
@@ -356,3 +360,20 @@ def snap(rgba, k=K_COLORS, pixel=None, palette=None, dark=0.0, background=True, 
 def cell_of(cuts, v):
     """Em que célula do snapper cai a coordenada v da imagem original."""
     return int(np.searchsorted(cuts, v, side="right") - 1)
+
+
+MAGENTA = np.array([255, 0, 255, 255], np.uint8)
+
+
+def clean_image(rgba, k=K_COLORS, palette=None, dark=DARK["media"], outline=None, max_pixel=None, pixel=None):
+    """A imagem limpa pelo snapper no mesmo tamanho e no mesmo lugar: cada célula pintada com a cor que ganhou nela,
+    e o fundo de volta a magenta puro. Assim a extração de sempre (a grade da ficha, os quadros, as metades) lê
+    cores limpas sem mudar o tamanho de nada. Devolve (imagem, info)."""
+    out, info = snap(rgba, k=k, palette=palette, dark=dark, outline=outline, max_pixel=max_pixel, pixel=pixel)
+    H, W = rgba.shape[:2]
+    xi = np.clip(np.searchsorted(info["cols"], np.arange(W), side="right") - 1, 0, out.shape[1] - 1)
+    yi = np.clip(np.searchsorted(info["rows"], np.arange(H), side="right") - 1, 0, out.shape[0] - 1)
+    img = out[yi][:, xi].copy()
+    img[img[..., 3] == 0] = MAGENTA
+    img[..., 3] = 255
+    return img, info

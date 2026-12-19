@@ -13,4 +13,5 @@ com o aviso completo em tools/LICENSE-nb3, que deve acompanhar as cópias.
 tools/snap.py é uma porta em Python do Sprite Fusion Pixel Snapper
 (https://github.com/Hugo-Dz/spritefusion-pixel-snapper, src/lib.rs), de Hugo Duprez: licença MIT,
 com o aviso completo em tools/LICENSE-pixel-snapper, que deve acompanhar as cópias. A retirada do fundo
-magenta, a franja roxa e a prioridade para pixels escuros foram acrescentadas para esta skill.
+magenta, a franja roxa, a prioridade para pixels escuros e a imagem limpa no mesmo tamanho foram
+acrescentadas para estas skills.
