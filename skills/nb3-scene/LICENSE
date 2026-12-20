@@ -1,10 +1,11 @@
 nb3-scene
 
-SKILL.md, PROMPTS.md, tools/cena.py, tools/prompts.py, tools/layout.py, tools/estilo.py, tools/palette.py e
+SKILL.md, PROMPTS.md, FUNDO.md, tools/cena.py, tools/fundo.py, tools/prompts.py, tools/layout.py, tools/estilo.py, tools/palette.py e
 tools/doctor.py: escritos para esta skill, para a nb3-humanoid e para a nb3-objects.
 
 As ideias de deixar a luz e o clima para o motor do jogo (textura com luz chapada), de continuar o que já foi
-desenhado para não ter junta (a emenda) e de conferir a escala com um personagem no cenário vêm da skill
+desenhado para não ter junta (a emenda) e de conferir a escala com um personagem no cenário, e a grade de 256x144 blocos para pintar uma cena
+inteira numa imagem só, vêm da skill
 nb3-pixel-scene-craft (https://github.com/cayden970207/nb3-pixel-scene-craft); nenhum código, prompt ou imagem
 dela foi copiado.
 

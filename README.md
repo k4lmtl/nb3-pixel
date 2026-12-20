@@ -10,7 +10,7 @@ Todas as skills leem o mesmo arquivo de estilo do projeto, então personagens, o
 | :- | :- |
 | [`nb3-humanoid`](skills/nb3-humanoid/) | Personagem animado (andar, correr, parado, pular) numa folha de sprites: top-down de 4 direções, isométrico de 8 ou de lado (plataforma), em 32, 48 ou 64 px. Parte de um sprite que o jogo já tem, de um desenho ou foto, ou só de uma descrição. |
 | [`nb3-objects`](skills/nb3-objects/) | Objetos e itens (baú, barril, tocha, poção, ícones de inventário), até 12 numa imagem só, e animações curtas de um objeto (baú abrindo, tocha acesa, moeda girando), de 2 a 6 quadros. |
-| [`nb3-scene`](skills/nb3-scene/) | Cenário como texturas que repetem sem junta: chão, parede em faixas (papel, lambri, rodapé), teto ou topo das paredes, variações (mancha, desgaste) e peças da parede (porta, janela), mais um cômodo de prova com o personagem e o atlas para o jogo. Para tilemap top-down 2D, paredes e chão de jogo 3D e fundos de jogo de lado. |
+| [`nb3-scene`](skills/nb3-scene/) | Cenário como texturas que repetem sem junta: chão, parede em faixas (papel, lambri, rodapé), teto ou topo das paredes, variações (mancha, desgaste) e peças da parede (porta, janela), mais um cômodo de prova com o personagem e o atlas para o jogo, para tilemap top-down 2D e paredes e chão de jogo 3D. Também a cena inteira de um fundo de jogo de lado, pintada de uma vez e separada em camadas de parallax, com prévia animada e cena do Godot (`fundo.py`). |
 
 Próximas, ainda não feitas: cenário isométrico e outras que o jogo pedir. Cada uma entra como uma pasta nova em `skills/`.
 
@@ -66,7 +66,7 @@ nb3-pixel/
 ├── skills/
 │   ├── nb3-humanoid/          SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
 │   ├── nb3-objects/       SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
-│   └── nb3-scene/         SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
+│   └── nb3-scene/         SKILL.md, PROMPTS.md, FUNDO.md, cards/, tools/, LICENSE
 ├── scripts/
 │   └── build_zips.py      um zip por skill, para o claude.ai
 └── README.md

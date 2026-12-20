@@ -1,6 +1,6 @@
 ---
 name: nb3-scene
-description: Cenário em pixel art para o jogo (chão, parede com papel, lambri e rodapé, teto ou topo das paredes, porta e janela na parede, variações com mancha e desgaste) gerado no site grátis do Gemini (Nano Banana) como texturas que repetem sem junta, no tamanho do tile do jogo e com a paleta e o estilo (pixel_estilo.json) que a nb3-humanoid e a nb3-objects também usam. Serve para tilemap top-down 2D, para paredes e chão de um jogo 3D e para fundos de jogo de lado. Use ao pedir chão, parede, piso, teto, tileset ou cenário em pixel art com o Nano Banana sem pagar.
+description: Cenário em pixel art para o jogo gerado no site grátis do Gemini (Nano Banana), com a paleta e o estilo (pixel_estilo.json) que a nb3-humanoid e a nb3-objects também usam. Faz texturas que repetem sem junta no tamanho do tile (chão, parede com papel, lambri e rodapé, teto ou topo das paredes, porta e janela na parede, variações com mancha e desgaste), para tilemap top-down 2D e para paredes e chão de um jogo 3D. Também pinta a cena inteira de um fundo de jogo de lado de uma vez (uma caverna, uma floresta) e a separa em camadas de parallax, com prévia animada e cena Parallax2D do Godot. Use ao pedir chão, parede, piso, teto, tileset, cenário, fundo de fase ou parallax em pixel art com o Nano Banana sem pagar.
 ---
 
 # Cenário no site grátis do Nano Banana
@@ -20,7 +20,8 @@ Ferramentas: `python <pasta desta skill>/tools/cena.py <comando>` (a pasta onde 
 - **Bordas para tilemap 2D:** 16 tiles do teto com borda nos lados que dão para fora (`bordas`).
 - **Cômodo de prova:** chão, parede com as peças, topo das paredes e um personagem da nb3-humanoid juntos, para ver a escala e a repetição (`montar`). Com a câmera inclinada de um jogo 3D, o chão e a parede encolhem como na tela do jogo.
 - **Atlas:** todos os tiles numa imagem com um JSON dos retângulos, para o TileSet do Godot (`exportar`).
-- **Não faz:** cenário isométrico (`iso8`), a cena pintada inteira de uma vez (como a nb3-pixel-scene-craft faz com uma maquete 3D), nem móveis e objetos, que são da nb3-objects (tapete, mesa, abajur).
+- **Cena inteira e parallax:** um fundo de jogo de lado pintado de uma vez, do tamanho de uma tela, e separado em camadas que andam cada uma na sua velocidade (`fundo.py`, em [FUNDO.md](FUNDO.md)).
+- **Não faz:** cenário isométrico (`iso8`), cena top-down pintada inteira (como a nb3-pixel-scene-craft faz com uma maquete 3D), nem móveis e objetos, que são da nb3-objects (tapete, mesa, abajur).
 
 ## Limites do site, que decidem o método
 
@@ -72,3 +73,7 @@ Imagens que o usuário manda no chat chegam num caminho temporário: copie para 
 9. **Entregar.** `cena.py exportar` grava o atlas e o JSON em `export/`; as texturas soltas ficam em `tiles/`. Num tilemap 2D com teto, `cena.py bordas --sup <teto>` faz os 16 tiles de borda. Diga onde estão os arquivos e, num jogo 3D, que as texturas vão com filtro Nearest. `cena.py status` resume o que falta. Pronto quando toda geração do plano está extraída.
 
 Superfícies novas num conjunto já começado: acrescente na ficha e rode o `plan` de novo; o que já foi gerado fica como está.
+
+## Cena inteira e parallax
+
+Quando o pedido é um fundo de fase de jogo de lado (uma caverna, uma floresta, uma rua) e não uma textura que repete, use `fundo.py` e siga [FUNDO.md](FUNDO.md). A entrega de cada geração e o `doctor` são os mesmos daqui. Os passos, em resumo: ficha (`fundo.py new`, com a cena, a faixa do chão e as camadas), a cena inteira numa geração (já serve como fundo parado), uma geração por camada a partir da cena aprovada, emenda nas que mostram junta ao repetir, a prévia animada do parallax (`fundo.py parallax`) e o exportar com as camadas, um JSON e uma cena do Godot com `Parallax2D`. Pergunte ao usuário só o que muda o resultado e ninguém mais sabe: o lugar, quantas camadas (4 é o padrão) e o tamanho da tela do jogo.

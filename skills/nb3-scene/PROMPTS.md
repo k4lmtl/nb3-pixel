@@ -77,3 +77,53 @@ Quantas variações: 3 ou 4 por superfície quebram a repetição sem custar mui
 | A borda da variação mudou | o check diz quanto a borda guardou | O site redesenhou tudo | O extract devolve a borda do tile; olhe se a emenda entre a borda e o miolo ficou boa na prévia |
 | A mesma imagem de antes | `CÓPIA` | Mesma conversa | Conversa nova |
 | Cores escuras demais num jogo com luz | (aparece no `montar` e no jogo) | O site seguiu o clima noturno da paleta | Confira `luz: motor` na ficha; acrescente em `palette` "mid-value albedo" e gere de novo |
+
+## Ficha do fundo
+
+A cena inteira e as camadas de parallax ([FUNDO.md](FUNDO.md)) têm uma ficha própria, com `"tipo": "fundo"`, criada por `fundo.py new`. Os prompts saem de `tools/fundo.py`. Os textos ficam em inglês.
+
+| Campo | O que diz | Exemplo |
+|---|---|---|
+| `tela` | largura e altura da tela em pixels do jogo; 16:9 ou 4:3 | `[256, 144]` |
+| `cena` | a cena inteira numa frase: o lugar, o clima, o que tem nela | `a dark blue-grey cave interior with stalactites, rock columns and a flat stone floor` |
+| `atmosfera` | a cor para onde as camadas de longe puxam (opcional) | `cold blue-grey cave haze` |
+| `chao` | a faixa de baixo onde o personagem anda: `altura` em pixels (0 sem faixa), `what`, e `pe`, a altura dos pés contada de cima (opcional; padrão, o meio da faixa) | `{"altura": 36, "what": "flat grey stone floor with a few pebbles"}` |
+| `escala_boneco` | a altura do personagem em pixels do jogo; desenha o vulto na carta, para o site acertar o tamanho das coisas (0 sem vulto) | `48` |
+| `repete` | `true` se o fundo repete de lado (o padrão em todas as camadas); cada camada pode dizer outro | `true` |
+| `luz` | `estilo` (a luz do estilo, ou luz suave de cima) ou `motor` (albedo chapado, para um jogo 2D com luzes) | `estilo` |
+| `palette`, `look`, `style` | como na ficha das superfícies | |
+| `camadas` | as camadas, cada uma com `id`, `what` e `fator`; vazia, o fundo é só a cena parada | veja abaixo |
+| `palette_hex` | a paleta que o extract da cena grava; as camadas usam a mesma | `["#1B1C2A", ...]` |
+
+### Cada camada
+
+| Campo | O que diz | Exemplo |
+|---|---|---|
+| `id` | nome do arquivo: letras minúsculas, números e `-` (não `cena`) | `meio` |
+| `what` | o que fica nesta camada, e só nela; as outras camadas vão no prompt como o que sai | `tall rock columns and hanging stalactites in the middle distance` |
+| `fator` | a velocidade em relação à câmera: 0 parada, menos de 1 atrás, 1 a do jogo, mais de 1 na frente do personagem | `0.45` |
+| `jogo` | `true` na camada onde o personagem anda (padrão: a de fator 1) | `true` |
+| `repete` | `false` se esta camada não repete de lado | `true` |
+
+A camada de fator menor é a mais longe: ela enche a tela, sem transparência. Escreva os `what` sem sobreposição: uma pedra que está em duas camadas sai duas vezes.
+
+### O que cada parte do prompt do fundo faz
+
+- **Image 2 (a carta da cena):** a tela inteira é a cena, sem margem magenta; o xadrez marca um pixel do jogo, a faixa mais escura é o chão e o vulto dá o tamanho do personagem. O prompt manda pintar por cima de tudo.
+- **DEPTH:** os planos da cena, do mais longe para o mais perto, com o que vai em cada camada. Pede menos contraste nos planos de longe e um salto de valor entre eles, para cada camada ser legível sozinha depois.
+- **THE GROUND:** o meio do chão fica limpo, porque é onde o jogo acontece.
+- **loops from left to right:** o que sai pela direita volta pela esquerda. O site raramente acerta sozinho; a emenda conserta.
+- **Split out ONE depth layer** (camadas): a cena aprovada entra como Imagem 1, e o site devolve só um plano, no mesmo lugar e na mesma grade; o que sai vira magenta, e o que estava escondido atrás das coisas da frente é completado. A camada mais longe vem inteira, sem magenta.
+- **STRICT GRID & STYLE LOCK:** a grade da tela, sem detalhe mais fino que um pixel do jogo, sem degradê fino, sem magenta na arte e sem personagens, texto ou interface.
+
+### Quando der errado no fundo
+
+| O que aparece | Como o `check` mostra | O que fazer |
+|---|---|---|
+| A cena vista de cima, em perspectiva ou com o horizonte torto | (aparece na prévia) | Gere de novo numa conversa nova; ponha "side view" na `cena` se o lugar puxar para outra vista |
+| Um personagem, uma placa ou texto na cena | (aparece na prévia) | Gere de novo; tire da `cena` palavras que chamam gente (village, market) ou troque por "empty" |
+| O vulto cinza da carta ficou na cena | `CAIXA CINZA` | Gere de novo; se repetir, ponha `escala_boneco` 0 |
+| A camada veio com a cena inteira | `CENA INTEIRA` | Gere de novo; deixe o `what` da camada mais concreto (as colunas de pedra, não "o meio") |
+| A camada mais longe veio com buraco magenta | `FUNDO` | Gere de novo |
+| A junta aparece quando a camada repete | `EMENDA` | `fundo.py emenda --camada <camada>` |
+| A camada não bate com a cena (outro lugar, outro tamanho) | (aparece no `parallax_parado.png`) | Gere de novo; no parallax as camadas andam separadas, então diferença pequena de posição não aparece |
