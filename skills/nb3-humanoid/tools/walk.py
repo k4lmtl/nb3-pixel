@@ -1,4 +1,4 @@
-"""Ferramentas da skill nb3-character.
+"""Ferramentas da skill nb3-humanoid.
 
 Cada subcomando repete uma operação que, feita à mão, dava resultados diferentes a cada vez.
 O personagem mora numa pasta (pixel_chars/<nome>/) com ficha.json, refs/, raw/, strips/ e out/;
@@ -85,7 +85,7 @@ def _doctor():
         import snap  # noqa: F401
         return True, "tools/nb3, snap", ""
 
-    doctor.run("nb3-character", [("pasta de cache gravável", cache), ("bonecos (cartas)", cards),
+    doctor.run("nb3-humanoid", [("pasta de cache gravável", cache), ("bonecos (cartas)", cards),
                                   ("imagens de acabamento", style_images), ("ferramentas de extração", extractor),
                                   ("estilo do projeto", doctor.style_check)])
 

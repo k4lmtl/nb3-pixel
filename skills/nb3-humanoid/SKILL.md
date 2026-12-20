@@ -1,6 +1,6 @@
 ---
-name: nb3-character
-description: Personagem em pixel art com animações de andar, correr, ficar parado e pular, gerado no site grátis do Gemini (Nano Banana) e montado numa folha para o jogo: top-down de 4 direções, isométrico de 8 ou de lado (plataforma), em 32, 48 ou 64 px. Parte de um sprite existente, de um desenho ou foto, ou só de uma descrição. Use ao criar ou animar um personagem com o Nano Banana sem pagar, ou ao continuar um começado com ele.
+name: nb3-humanoid
+description: Personagem humanoide em pixel art com animações de andar, correr, ficar parado e pular, gerado no site grátis do Gemini (Nano Banana) e montado numa folha para o jogo: top-down de 4 direções, isométrico de 8 ou de lado (plataforma), em 32, 48 ou 64 px. Parte de um sprite existente, de um desenho ou foto, ou só de uma descrição. Use ao criar ou animar um personagem com o Nano Banana sem pagar, ou ao continuar um começado com ele.
 ---
 
 # Personagem animado no site grátis do Nano Banana

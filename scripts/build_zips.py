@@ -6,7 +6,7 @@ Uso:
     python scripts/build_zips.py nb3-objects     # só uma
     python scripts/build_zips.py --out ~/zips    # outra pasta de saída
 
-Cada zip tem a pasta da skill na raiz (nb3-character/SKILL.md, nb3-character/tools/...),
+Cada zip tem a pasta da skill na raiz (nb3-humanoid/SKILL.md, nb3-humanoid/tools/...),
 sem __pycache__, .pyc nem .DS_Store. Antes de montar, confere:
 - que cada SKILL.md tem name igual ao nome da pasta e uma description;
 - que nenhuma skill passa de 200 arquivos, o máximo que o claude.ai aceita num zip;

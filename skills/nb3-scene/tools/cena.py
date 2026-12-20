@@ -1510,7 +1510,7 @@ def main():
     p.add_argument("--largura", type=int, default=7, help="tiles de largura (padrão 7)")
     p.add_argument("--fundo", type=int, default=4, help="tiles de chão de profundidade (padrão 4)")
     p.add_argument("--topo", type=int, help="espessura do topo das paredes em px (padrão tile/5)")
-    p.add_argument("--boneco", help="um sprite ou uma folha da nb3-character (usa o primeiro quadro pelo .meta.json)")
+    p.add_argument("--boneco", help="um sprite ou uma folha da nb3-humanoid (usa o primeiro quadro pelo .meta.json)")
     p.add_argument("--meta", help="o .meta.json da folha, se não estiver ao lado")
     p.add_argument("--sem-variacoes", action="store_true")
     p.add_argument("--peso-variacao", type=float, default=0.3, help="chance de cada tile sair como variação (padrão 0.3)")

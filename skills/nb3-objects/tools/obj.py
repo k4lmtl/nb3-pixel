@@ -3,7 +3,7 @@
 Um grupo de objetos mora numa pasta (pixel_objetos/<grupo>/) com ficha.json, plan.json, cards/, raw/, items/,
 anims/ e out/. Os objetos parados saem vários por imagem, cada um numa caixa cinza do tamanho dele; as animações
 curtas (baú abrindo, tocha) saem com um quadro por caixa. O estilo do projeto (pixel_estilo.json), quando existe,
-dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-character.
+dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-humanoid.
 
     python obj.py doctor                                    (confere o ambiente; primeiro passo numa sessão nova)
     python obj.py style     --from pixel_objetos/x          (mostra o estilo do projeto; --new cria)

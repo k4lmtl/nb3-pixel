@@ -1,7 +1,7 @@
 nb3-scene
 
 SKILL.md, PROMPTS.md, tools/cena.py, tools/prompts.py, tools/layout.py, tools/estilo.py, tools/palette.py e
-tools/doctor.py: escritos para esta skill, para a nb3-character e para a nb3-objects.
+tools/doctor.py: escritos para esta skill, para a nb3-humanoid e para a nb3-objects.
 
 As ideias de deixar a luz e o clima para o motor do jogo (textura com luz chapada), de continuar o que já foi
 desenhado para não ter junta (a emenda) e de conferir a escala com um personagem no cenário vêm da skill

@@ -1,6 +1,6 @@
 ---
 name: nb3-objects
-description: Objetos e itens em pixel art para o jogo (baú, barril, tocha, poção, ícones de inventário) gerados no site grátis do Gemini (Nano Banana), vários numa imagem só, e animações curtas de um objeto (baú abrindo, tocha acesa, moeda girando). Extrai cada item no tamanho certo e com a paleta do projeto, e herda a luz, o contorno e as cores do arquivo de estilo (pixel_estilo.json) que os personagens da nb3-character também usam. Use ao pedir objetos, itens, ícones ou props em pixel art com o Nano Banana sem pagar.
+description: Objetos e itens em pixel art para o jogo (baú, barril, tocha, poção, ícones de inventário) gerados no site grátis do Gemini (Nano Banana), vários numa imagem só, e animações curtas de um objeto (baú abrindo, tocha acesa, moeda girando). Extrai cada item no tamanho certo e com a paleta do projeto, e herda a luz, o contorno e as cores do arquivo de estilo (pixel_estilo.json) que os personagens da nb3-humanoid também usam. Use ao pedir objetos, itens, ícones ou props em pixel art com o Nano Banana sem pagar.
 ---
 
 # Objetos e itens no site grátis do Nano Banana
@@ -29,7 +29,7 @@ Cada item tem `w` e `h` em pixels do jogo, de 4 a 96. O tamanho vem do jogo: um 
 
 ## O estilo do projeto
 
-`pixel_estilo.json`, na pasta do jogo ou numa pasta acima, guarda o que todo personagem e objeto do projeto tem em comum: formato e vista dos personagens, tile, paleta em palavras, luz (`top-left`, `top-right`, `top`, `front`), contorno (`dark`, `black`, `selective`), tons de sombra (2 a 5), a paleta travada (`palette_hex`) e a imagem âncora (`anchor`, o visual aprovado). A nb3-character lê o mesmo arquivo, com o mesmo código (`tools/estilo.py`).
+`pixel_estilo.json`, na pasta do jogo ou numa pasta acima, guarda o que todo personagem e objeto do projeto tem em comum: formato e vista dos personagens, tile, paleta em palavras, luz (`top-left`, `top-right`, `top`, `front`), contorno (`dark`, `black`, `selective`), tons de sombra (2 a 5), a paleta travada (`palette_hex`) e a imagem âncora (`anchor`, o visual aprovado). A nb3-humanoid lê o mesmo arquivo, com o mesmo código (`tools/estilo.py`).
 
 - `obj.py style` mostra o estilo achado a partir da pasta atual.
 - `obj.py style --new <pasta> --arch <formato> --view <vista>` cria um. Edite os textos à mão depois.
@@ -54,7 +54,7 @@ Imagens que o usuário manda no chat chegam num caminho temporário: copie para 
 
 0. **Conferir o ambiente**, uma vez em cada sessão nova: `obj.py doctor`. Ele olha o Python, o `pillow` e o `numpy`, as imagens de acabamento, as ferramentas e o estilo do projeto. Pronto quando sai `DOCTOR OK`; cada `FALTA` diz como resolver (em geral, `pip install pillow numpy`).
 1. **Ler o projeto.** Vista dos personagens, tamanho do tile, altura do personagem em px, tom do jogo, e se já há um `pixel_estilo.json` (`obj.py style --from <pasta do jogo>`). Pronto quando você sabe a vista, os tamanhos e o estilo.
-2. **Estilo** (uma vez por projeto). Sem arquivo de estilo, ofereça criar com `obj.py style --new <pasta do jogo>`, preenchido com o que o jogo e os personagens já têm (paleta, luz, contorno). Com um personagem da nb3-character já aprovado, `--palette-from` no `ref1` dele e `--anchor` no mesmo `ref1`. Pronto quando `obj.py style` mostra o estilo sem problema, ou o usuário prefere seguir sem.
+2. **Estilo** (uma vez por projeto). Sem arquivo de estilo, ofereça criar com `obj.py style --new <pasta do jogo>`, preenchido com o que o jogo e os personagens já têm (paleta, luz, contorno). Com um personagem da nb3-humanoid já aprovado, `--palette-from` no `ref1` dele e `--anchor` no mesmo `ref1`. Pronto quando `obj.py style` mostra o estilo sem problema, ou o usuário prefere seguir sem.
 3. **Ficha.** `obj.py new --set pixel_objetos/<grupo> --kind objeto|icone` cria a ficha (vista e formato vêm do estilo; `--view` e `--arch` mudam). Liste os itens com o usuário e preencha seguindo [PROMPTS.md](PROMPTS.md): `id`, `what` e o tamanho de cada um, e as animações. `obj.py templates` lista os modelos de animação. Pronto quando a ficha não tem campo vazio e o usuário confirmou a lista e os tamanhos.
 4. **Plano.** `obj.py plan --set <pasta>` divide os itens em folhas, uma geração por animação, e desenha as cartas em `cards/`. Mostre a carta da primeira folha. Pronto quando o plano passa sem erro (um item que não cabe diz o tamanho máximo).
 5. **Cada geração**, na ordem do `plan` (as folhas de itens antes das animações, para a animação partir do item aprovado). Entregue com `obj.py prompt --gen <geração>` e, na volta:

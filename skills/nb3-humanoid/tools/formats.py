@@ -120,8 +120,8 @@ def steps(arch, view, cycle):
 def _cache_root():
     env = os.environ.get("NB3_CACHE")
     places = [env] if env else []
-    places += [os.path.join(os.path.expanduser("~"), ".cache", "nb3-character"),
-               os.path.join(tempfile.gettempdir(), "nb3-character")]
+    places += [os.path.join(os.path.expanduser("~"), ".cache", "nb3-humanoid"),
+               os.path.join(tempfile.gettempdir(), "nb3-humanoid")]
     for place in places:
         try:
             os.makedirs(place, exist_ok=True)

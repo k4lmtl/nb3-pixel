@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Junta as cartas soltas da nb3-character em atlas, uma imagem por formato, vista e ciclo.
+"""Junta as cartas soltas da nb3-humanoid em atlas, uma imagem por formato, vista e ciclo.
 
 O claude.ai aceita no máximo 200 arquivos por skill e recusa zip dentro do zip, por isso as
 cartas (216 PNGs) vão juntas em poucas imagens, empilhadas uma embaixo da outra, com
@@ -7,7 +7,7 @@ cards/atlas.json dizendo o nome e o retângulo de cada uma. tools/formats.py rec
 pedida e guarda no cache na primeira vez.
 
 Uso (só para quem mexe nas cartas):
-    python scripts/pack_cards.py <pasta com <formato>/<vista>/*.png> [--skill skills/nb3-character]
+    python scripts/pack_cards.py <pasta com <formato>/<vista>/*.png> [--skill skills/nb3-humanoid]
 
 Confere no fim que cada recorte sai idêntico, pixel a pixel, à carta solta.
 """
@@ -33,7 +33,7 @@ def cycle_of(name):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src", type=Path)
-    ap.add_argument("--skill", type=Path, default=REPO / "skills" / "nb3-character")
+    ap.add_argument("--skill", type=Path, default=REPO / "skills" / "nb3-humanoid")
     a = ap.parse_args()
     cards = a.skill / "cards"
     index = {}

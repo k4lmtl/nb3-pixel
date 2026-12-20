@@ -1,7 +1,7 @@
 nb3-objects
 
 SKILL.md, PROMPTS.md, tools/obj.py, tools/prompts.py, tools/layout.py, tools/estilo.py e
-tools/palette.py: escritos para esta skill e para a nb3-character.
+tools/palette.py: escritos para esta skill e para a nb3-humanoid.
 
 cards/style/*.png (as imagens de acabamento: objetos, ícones e o personagem de lado): geradas para este
 projeto no site do Gemini e limpas na grade de pixels para esta skill.
