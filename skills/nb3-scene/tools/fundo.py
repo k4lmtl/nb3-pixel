@@ -13,7 +13,8 @@ camadas andando cada uma na sua velocidade, e o exportar grava as camadas, um JS
     python fundo.py plan      --set pixel_cenario/caverna [--redo cena]
     python fundo.py prompt    --set pixel_cenario/caverna --gen cena
     python fundo.py check     --set pixel_cenario/caverna --gen cena --extract
-    python fundo.py emenda    --set pixel_cenario/caverna --camada meio
+    python fundo.py costura   --set pixel_cenario/caverna --camada meio      (tira a junta sem gerar de novo)
+    python fundo.py emenda    --set pixel_cenario/caverna --camada meio      (o site redesenha a faixa da junta)
     python fundo.py pick      --set pixel_cenario/caverna --gen meio --from 2
     python fundo.py parallax  --set pixel_cenario/caverna [--boneco folha.png]
     python fundo.py exportar  --set pixel_cenario/caverna [--res res://arte/fundos/caverna]
@@ -65,6 +66,7 @@ MAX_LAYERS = 6
 PX_MIN, PX_MAX = 5.0, 10.5   # pixels da imagem do site por pixel do desenho que a tela pode ter
 FINE_NOTE, FINE_BAD = 20, 50
 SEAM_JUMP = 2.5         # a junta lado a lado salta mais que isso vezes o salto médio entre colunas: aparece
+CUT_OK = 30             # custo médio por linha do corte da costura (soma da diferença RGB) até o qual ela fica boa
 TONE_SCENE = ((200, 204, 210), (187, 191, 197))
 TONE_FLOOR = ((168, 172, 180), (156, 160, 168))
 TONE_FIGURE = (118, 122, 130)
@@ -428,8 +430,7 @@ def prompt_scene(c):
                   " Keep its middle open and clean: it is the play area, no big objects on it."]
     loop = []
     if c.sheet.get("repete", True):
-        loop = ["- The scene loops from left to right: what leaves the right edge comes back on the left, so shapes near the",
-                "  left and right edges are cut by the edge and continue on the other side, at the same heights."]
+        loop = EDGE_LINES
     text = f"""Create a NEW {c.aspect} image: ONE complete pixel-art background scene for a side-view 2D game, filling the WHOLE
 image edge to edge.
 
@@ -451,6 +452,13 @@ no isometric angle, no tilted horizon, no fish-eye.
     return re.sub(r"\n{3,}", "\n\n", text)
 
 
+EDGE_LINES = [
+    "- The scene loops from left to right: what leaves the right edge comes back on the left. Keep both edges quiet:",
+    "  what crosses them (the ground line, the ceiling, a row of rocks) is at the same height and in the same colors",
+    "  on both sides, and the big one-off shapes (a tall rock, an opening, a column) stand away from the edges.",
+    "- NO vignette: the left and right edges are exactly as light as the middle, never darker or faded."]
+
+
 def prompt_layer(c, k, layers):
     gw, gh = c.grid
     near = [x for x in layers if x["fator"] > k["fator"]]
@@ -469,8 +477,8 @@ def prompt_layer(c, k, layers):
         body += "\n- It is the foreground: keep it sparse, at the bottom and the sides; the middle of the image stays magenta."
     loop = ""
     if k["repete"]:
-        loop = ("\n- The layer loops from left to right: shapes cut by the right edge continue at the left edge, at the same"
-                " heights.")
+        loop = ("\n- The layer loops from left to right: what is cut by the right edge continues at the left edge, at the"
+                " same height and in the same colors. NO vignette: the edges are exactly as light as the middle.")
     text = f"""Edit Image 1: it is a {gw}x{gh}-block pixel-art background for a side-view 2D game. Split out ONE depth layer of it
 for parallax scrolling, as a NEW {c.aspect} image with the same framing.
 
@@ -724,12 +732,76 @@ def preview_loop(img, path):
     return CN.save_scaled(canvas, path, max(2, 1280 // two.shape[1]))
 
 
-def report_loop(img, lid, repeats):
+def report_loop(img, lid, repeats, quiet=False):
     j = wrap_jump(img)
+    if quiet:
+        return j
     print(f"junta lado a lado: salta {j:.1f}x o salto médio entre colunas" + ("" if repeats else " (a camada não repete)"))
     if repeats and j > SEAM_JUMP:
-        print(f"EMENDA: a junta deve aparecer quando a camada repetir   <- olhe a prévia; para tirar: fundo.py emenda --camada {lid}")
+        print(f"EMENDA: a junta deve aparecer quando a camada repetir   <- olhe a prévia; para tirar: fundo.py emenda --camada {lid}"
+              + ("" if lid == "cena" else f" (gera de novo só a faixa da junta; ou fundo.py costura --camada {lid}, sem gerar)"))
     return j
+
+
+def costura(img, omin=8, omax=None, step=2):
+    """Faz a camada repetir sem junta sem gerar de novo: a ponta direita (as últimas o colunas) passa por cima da
+    ponta esquerda, e um corte de custo mínimo de cima a baixo (como na colagem de texturas) escolhe, linha a linha,
+    onde termina uma e começa a outra, por onde as duas mais se parecem (ou estão as duas vazias). A camada fica o
+    colunas mais estreita e repete a cada largura - o. Devolve (camada, custo médio por linha, o)."""
+    h, w = img.shape[:2]
+    a = img.astype(int)
+    omax = omax or max(omin, w // 5)
+    best = None
+    for o in range(omin, omax + 1, step):
+        A, B = a[:, w - o:], a[:, :o]
+        d = np.abs(A[..., :3] - B[..., :3]).sum(-1).astype(float)
+        oa, ob = A[..., 3] > 0, B[..., 3] > 0
+        d[oa != ob] = 400.0
+        d[~oa & ~ob] = 0.0
+        d[:, 0] = d[:, -1] = np.inf
+        cost = d.copy()
+        back = np.zeros((h, o), int)
+        for y in range(1, h):
+            prev = cost[y - 1]
+            st = np.stack([np.r_[np.inf, prev[:-1]], prev, np.r_[prev[1:], np.inf]])
+            k = st.argmin(0)
+            cost[y] += st[k, np.arange(o)]
+            back[y] = k - 1
+        x = int(cost[-1].argmin())
+        mean = float(cost[-1, x]) / h
+        if best is None or mean < best[0] - 0.5:
+            path = [x]
+            for y in range(h - 1, 0, -1):
+                x += back[y, x]
+                path.append(x)
+            best = (mean, o, path[::-1])
+    mean, o, path = best
+    t = img[:, :w - o].copy()
+    for y, cx in enumerate(path):
+        t[y, :cx] = img[y, w - o:w - o + cx]
+    return t, mean, o
+
+
+def loop_layer(c, k, img, a):
+    """Se a junta lado a lado aparece, tenta a costura automática. Devolve a camada (talvez mais estreita)."""
+    j = report_loop(img, k["id"], k["repete"], quiet=True)
+    if not k["repete"] or j <= SEAM_JUMP:
+        return img
+    if getattr(a, "sem_costura", False):
+        report_loop(img, k["id"], True)
+        return img
+    t, cost, o = costura(img)
+    if cost > CUT_OK:
+        print(f"costura automática: o melhor corte ainda difere muito ({cost:.0f} por linha); a camada ficou inteira")
+        report_loop(img, k["id"], True)
+        return img
+    whole = c.p("out", f"{k['id']}_inteira.png")
+    Image.fromarray(img).save(whole)
+    print(f"costura automática: a ponta direita passa por cima da esquerda num corte de {o} px (custo {cost:.0f} por linha);"
+          f" a camada fica com {t.shape[1]} px e repete a cada {t.shape[1]} px (a inteira ficou em {whole})")
+    print("junta lado a lado: a ponta de cada cópia continua na coluna vizinha de antes, e o corte passa por onde as duas"
+          " pontas se parecem; olhe a prévia")
+    return t
 
 
 def do_scene(c, g, image, a):
@@ -761,11 +833,15 @@ def do_layer(c, g, k, image, a):
     if k["longe"]:
         img[..., 3] = 255
     os.makedirs(c.p("camadas"), exist_ok=True)
-    Image.fromarray(img).save(c.layer_path(k["id"]))
     cover = float((img[..., 3] > 0).mean()) * 100
     print(f"snapper: {limpa}")
-    print(f"camada {k['id']}: {img.shape[1]}x{img.shape[0]}, cobre {cover:.0f}% -> {c.layer_path(k['id'])}")
-    report_loop(img, k["id"], k["repete"])
+    print(f"camada {k['id']}: {img.shape[1]}x{img.shape[0]}, cobre {cover:.0f}%")
+    if k["repete"]:
+        img = loop_layer(c, k, img, a)
+    else:
+        report_loop(img, k["id"], False)
+    Image.fromarray(img).save(c.layer_path(k["id"]))
+    print(f"camada: {c.layer_path(k['id'])}")
     print(f"prévia (duas vezes lado a lado, a junta no meio): {preview_loop(img, c.p('out', k['id'] + '_repete.png'))}")
     g["extract"] = {"cobre": round(cover, 1)}
     done = [x for x in c.layers() if os.path.exists(c.layer_path(x["id"]))]
@@ -779,7 +855,7 @@ def seam_band(w, band):
 
 
 def do_seam(c, g, k, image, a):
-    old = CN.rgba(c.layer_path(k["id"]))
+    old = CN.rgba(c.p(g["base"]) if g.get("base") else c.layer_path(k["id"]))
     rolled = np.roll(old, old.shape[1] // 2, 1)
     px, _ = clean(c, image, k["longe"], a)
     band = seam_band(old.shape[1], g["band"])
@@ -834,6 +910,13 @@ def cmd_emenda(a):
     if not os.path.exists(path):
         raise SystemExit(f"falta a camada {a.camada}: extraia antes")
     t = CN.rgba(path)
+    base = path
+    if t.shape[1] != c.w:
+        whole = c.p("out", f"{a.camada}_inteira.png")
+        if not os.path.exists(whole):
+            raise SystemExit(f"a camada {a.camada} tem {t.shape[1]} px e a tela {c.w}; extraia de novo antes da emenda")
+        base, t = whole, CN.rgba(whole)
+        print(f"a emenda parte da camada inteira, de {c.w} px, sem a costura automática")
     plan = c.load_plan()
     used = {g["id"] for g in plan["gens"]}
     gid = next(f"{a.camada}_e{n}" for n in range(1, 1000) if f"{a.camada}_e{n}" not in used)
@@ -844,10 +927,32 @@ def cmd_emenda(a):
     scale = max(4, round(L.SITE[c.aspect][0] / t.shape[1]))
     os.makedirs(c.p("cards"), exist_ok=True)
     Image.fromarray(rgb).resize((t.shape[1] * scale, t.shape[0] * scale), Image.NEAREST).save(c.card(gid))
-    plan["gens"].append({"id": gid, "type": "emenda", "camada": a.camada, "aspect": c.aspect, "grid": c.grid, "band": band})
+    plan["gens"].append({"id": gid, "type": "emenda", "camada": a.camada, "aspect": c.aspect, "grid": c.grid, "band": band,
+                         "base": os.path.relpath(base, c.dir)})
     c.save_plan(plan)
     print(f"emenda preparada: {gid} (a junta de {a.camada} vai para o meio; o site redesenha {band} px de cada lado dela)")
     print(f"entregue com: fundo.py prompt --gen {gid}; na volta: fundo.py check --gen {gid} --extract")
+
+
+def cmd_costura(a):
+    c = Fundo(a.set)
+    lmap = {k["id"]: k for k in c.layers()}
+    if a.camada not in lmap:
+        raise SystemExit("a costura é para as camadas que repetem: " + ", ".join(lmap)
+                         + " (a cena parada fica com a largura da tela; para ela, fundo.py emenda --camada cena)")
+    path = c.layer_path(a.camada)
+    if not os.path.exists(path):
+        raise SystemExit(f"falta a camada {a.camada}: extraia antes")
+    img = CN.rgba(path)
+    k = dict(lmap[a.camada], repete=True)
+    t = loop_layer(c, k, img, a) if not a.forcar else None
+    if a.forcar:
+        t, cost, o = costura(img)
+        Image.fromarray(img).save(c.p("out", f"{a.camada}_inteira.png"))
+        print(f"costura: corte de {o} px (custo {cost:.0f} por linha); a camada fica com {t.shape[1]} px")
+    Image.fromarray(t).save(path)
+    print(f"camada: {path}")
+    print(f"prévia: {preview_loop(t, c.p('out', a.camada + '_repete.png'))}")
 
 
 def cmd_pick(a):
@@ -920,8 +1025,11 @@ def cmd_parallax(a):
         sub = strip[:, x0:x0 + c.w]
         yy, xx = np.mgrid[0:c.h, 0:c.w]
         sub[((yy // 4 + xx // 4) % 2 == 0)] = (52, 52, 62, 255)
-        m = k["img"][..., 3] > 0
-        sub[m] = k["img"][m]
+        im = k["img"]
+        if im.shape[1] < c.w:      # camada costurada, mais estreita que a tela: repete até encher
+            im = np.tile(im, (1, -(-c.w // im.shape[1]), 1))[:, :c.w]
+        m = im[..., 3] > 0
+        sub[m] = im[m]
     p2 = CN.save_scaled(strip, c.p("out", "camadas.png"), max(1, min(a.zoom, 1600 // strip.shape[1])))
     fast = max(k["fator"] for k in layers) or 1
     total = a.distancia or 2 * c.w / max(1.0, fast) * max(1.0, fast)
@@ -956,7 +1064,7 @@ def tscn(c, layers, files, res):
             out.append("z_index = 10")
         out.append(f"scroll_scale = Vector2({f_:g}, {f_:g})")
         if k["repete"]:
-            out.append(f"repeat_size = Vector2({c.w}, 0)")
+            out.append(f"repeat_size = Vector2({k['img'].shape[1]}, 0)")
             out.append("repeat_times = 3")
         out += ["", f'[node name="Sprite2D" type="Sprite2D" parent="{k["id"]}"]',
                 f'texture = ExtResource("{i}_{k["id"]}")', "centered = false", ""]
@@ -980,7 +1088,8 @@ def cmd_exportar(a):
             f = f"{name}_{i}_{k['id']}.png"
             shutil.copy(c.layer_path(k["id"]), c.p("export", f))
             files.append(f)
-            info["camadas"].append({"id": k["id"], "arquivo": f, "fator": k["fator"], "repete": k["repete"],
+            info["camadas"].append({"id": k["id"], "arquivo": f, "largura": int(k["img"].shape[1]),
+                                    "fator": k["fator"], "repete": k["repete"],
                                     "opaca": k["longe"], "jogo": k["jogo"], "na_frente": k["fator"] > 1})
             print(f"camada {i}: {f} (fator {k['fator']})")
         tp = c.p("export", f"{name}_parallax.tscn")
@@ -1040,12 +1149,17 @@ def main():
         p = add(name, fn, gen=True)
         p.add_argument("--image", help="padrão: raw/<gen>.png")
         snap_args(p)
+        p.add_argument("--sem-costura", action="store_true", help="não faz a costura automática da junta lado a lado")
         if name == "check":
             p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai")
     p = add("emenda", cmd_emenda)
     p.add_argument("--camada", required=True)
+    p = add("costura", cmd_costura)
+    p.add_argument("--camada", required=True)
+    p.add_argument("--forcar", action="store_true", help="costura mesmo que a junta pareça boa")
     p = add("pick", cmd_pick, gen=True)
     p.add_argument("--from", dest="from_", help="a tentativa: número, atual, arquivo em raw/ ou caminho; sem --from, lista")
+    p.add_argument("--sem-costura", action="store_true")
     snap_args(p)
     p = add("parallax", cmd_parallax)
     p.add_argument("--boneco", help="um sprite ou uma folha da nb3-humanoid, em pé na linha do chão")

@@ -112,7 +112,7 @@ A camada de fator menor é a mais longe: ela enche a tela, sem transparência. E
 - **Image 2 (a carta da cena):** a tela inteira é a cena, sem margem magenta; o xadrez marca um pixel do jogo, a faixa mais escura é o chão e o vulto dá o tamanho do personagem. O prompt manda pintar por cima de tudo.
 - **DEPTH:** os planos da cena, do mais longe para o mais perto, com o que vai em cada camada. Pede menos contraste nos planos de longe e um salto de valor entre eles, para cada camada ser legível sozinha depois.
 - **THE GROUND:** o meio do chão fica limpo, porque é onde o jogo acontece.
-- **loops from left to right:** o que sai pela direita volta pela esquerda. O site raramente acerta sozinho; a emenda conserta.
+- **loops from left to right, quiet edges, NO vignette:** o que cruza a borda fica na mesma altura e na mesma cor dos dois lados, as formas grandes ficam longe das bordas e as bordas não escurecem. Isso deixa as pontas parecidas, que é o que a costura automática precisa para achar um corte bom; o site raramente acerta a repetição sozinho.
 - **Split out ONE depth layer** (camadas): a cena aprovada entra como Imagem 1, e o site devolve só um plano, no mesmo lugar e na mesma grade; o que sai vira magenta, e o que estava escondido atrás das coisas da frente é completado. A camada mais longe vem inteira, sem magenta.
 - **STRICT GRID & STYLE LOCK:** a grade da tela, sem detalhe mais fino que um pixel do jogo, sem degradê fino, sem magenta na arte e sem personagens, texto ou interface.
 
@@ -125,5 +125,5 @@ A camada de fator menor é a mais longe: ela enche a tela, sem transparência. E
 | O vulto cinza da carta ficou na cena | `CAIXA CINZA` | Gere de novo; se repetir, ponha `escala_boneco` 0 |
 | A camada veio com a cena inteira | `CENA INTEIRA` | Gere de novo; deixe o `what` da camada mais concreto (as colunas de pedra, não "o meio") |
 | A camada mais longe veio com buraco magenta | `FUNDO` | Gere de novo |
-| A junta aparece quando a camada repete | `EMENDA` | `fundo.py emenda --camada <camada>` |
+| A junta aparece quando a camada repete | a costura automática no extract; `EMENDA` se ela não achar um corte bom | Olhe `out/<camada>_repete.png`; se a costura não resolveu, `fundo.py emenda --camada <camada>` |
 | A camada não bate com a cena (outro lugar, outro tamanho) | (aparece no `parallax_parado.png`) | Gere de novo; no parallax as camadas andam separadas, então diferença pequena de posição não aparece |
