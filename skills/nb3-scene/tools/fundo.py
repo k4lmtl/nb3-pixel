@@ -454,7 +454,7 @@ no isometric angle, no tilted horizon, no fish-eye.
 def prompt_layer(c, k, layers):
     gw, gh = c.grid
     near = [x for x in layers if x["fator"] > k["fator"]]
-    others = "; ".join(x["what"].strip().rstrip(".") for x in layers if x is not k)
+    others = "; ".join(x["what"].strip().rstrip(".") for x in layers if x["id"] != k["id"])
     if k["longe"]:
         body = f"""- Keep ONLY the farthest plane: {k['what'].strip().rstrip('.')}.
 - Remove everything nearer ({others}) and paint the far plane where it was, continuing its shapes and colors
