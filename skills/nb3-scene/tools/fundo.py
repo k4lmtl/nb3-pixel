@@ -612,7 +612,21 @@ def cmd_check(a):
         print("GRADE: parte do detalhe é mais fina que o pixel da tela; o extract leva ao pixel e esse detalhe some")
         notes.append("detalhe fino")
     mag = magenta_share(arr) * 100
-    grey = L.card_greys(np.asarray(im.resize((gw, gh), Image.NEAREST))).mean() * 100
+    grey = 0.0
+    if g["type"] == "cena":
+        # só a geração da cena recebe a carta; um piso cinza-claro bate com os tons dela, então conta só o xadrez
+        # (dois tons da carta lado a lado) e o vulto
+        small = np.asarray(im.resize((gw, gh), Image.NEAREST))
+        grey = min(100.0, CN.checker_left(small, False) * 100)
+        bh = int(c.sheet.get("escala_boneco") or 0)
+        if bh:
+            _, _, pe = c.floor()
+            bw = max(3, round(bh * 0.4))
+            x0 = gw // 2 - bw // 2
+            fig = small[max(0, pe - bh):pe, x0:x0 + bw].astype(int)
+            if fig.size and (np.abs(fig - np.array(TONE_FIGURE)).max(-1) <= 10).mean() > 0.5:
+                print("VULTO: o vulto cinza da carta ficou na cena   <- gere de novo; se repetir, escala_boneco 0")
+                problems.append("vulto da carta")
     if opaque:
         print(f"magenta: {mag:.1f}% da imagem")
         if mag > 1.0:
@@ -1036,8 +1050,8 @@ def main():
     p = add("parallax", cmd_parallax)
     p.add_argument("--boneco", help="um sprite ou uma folha da nb3-humanoid, em pé na linha do chão")
     p.add_argument("--meta")
-    p.add_argument("--zoom", type=int, default=3)
-    p.add_argument("--passo", type=float, default=3.0, help="px do jogo que a câmera anda por quadro (padrão 3)")
+    p.add_argument("--zoom", type=int, default=2, help="ampliação das prévias (padrão 2; o GIF cresce rápido)")
+    p.add_argument("--passo", type=float, default=4.0, help="px do jogo que a câmera anda por quadro (padrão 4)")
     p.add_argument("--distancia", type=float, help="quanto a câmera anda no total (padrão: duas telas)")
     p.add_argument("--ms", type=int, default=50, help="ms por quadro (padrão 50)")
     p = add("exportar", cmd_exportar)
