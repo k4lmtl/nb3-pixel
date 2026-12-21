@@ -23,7 +23,7 @@ Os campos ficam em inglês, que é como o modelo de imagem responde melhor. Escr
 
 ### O rosto pelo formato
 
-O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de acabamento têm olhos de anime com brilho (no `side_chibi_64`, um personagem de perfil de touca e óculos); os prompts usam delas só o tamanho do pixel, o contorno e o sombreado, e o rosto vem da ficha.
+O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de acabamento têm olhos de anime com brilho (no `studio_64`, a menina de cabelo preto nas 4 poses; no `side_chibi_64`, um personagem de perfil de touca e óculos); os prompts usam delas só o tamanho do pixel, o contorno e o sombreado, e o rosto vem da ficha.
 
 - `chibi_32` e `cozy_48`: olhos `1x2` escuros, sem branco nem sobrancelha nem boca; no máximo `1px` de bochecha.
 - `studio_64`: olhos de `1x2` a `2x3`; brilho branco de `1px` só se o tom pedir. Sem boca e sem sobrancelha grossa, que viram careta nesse tamanho.
@@ -38,9 +38,11 @@ O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de aca
 
 Cada parte entrou por uma falha que aconteceu no site:
 
-- **Conversa nova e `ref1` como Imagem 1:** com a metade anterior como Imagem 1, o site devolveu a mesma imagem duas vezes.
+- **Folha de poses primeiro:** o personagem pedido de costas ou de perfil a partir de uma imagem de frente, cada vez numa conversa, mudava detalhes de um lado para outro. Desenhado 4 vezes numa imagem só (diagonal, frente, costas, lado), ele sai igual em todos os lados. A folha usa a grade e o pixel das gerações dos ciclos (as 4 poses lado a lado: 16:9 no `studio_64`, como uma metade; 4:3, como uma fileira de quadros, nos de 8 quadros), e o *SIZE & GRID LOCK* diz a altura em blocos e proíbe aumentar o personagem para encher o espaço.
+- **Acabamento no pixel das cartas:** a folha de acabamento de 4 poses foi desenhada pelo site sobre a carta de poses do `studio_64` e guardada como ele desenhou, só recortada (um quadrado de 512 por pose). O site desenha com o pixel da Imagem 1; quando ela tinha outro tamanho de pixel, ele desenhava com o dela, em geral mais fino.
+- **Conversa nova e a pose do lado como Imagem 1:** com a metade anterior como Imagem 1, o site devolveu a mesma imagem duas vezes. A Imagem 1 é o recorte da pose daquele lado (uma figura parada, já virada e no pixel certo), não a folha inteira: uma imagem de 4 figuras no mesmo arranjo dos bonecos é o caso em que o site devolve a anterior.
 - **ROLE OF EACH IMAGE:** diz que a Imagem 1 é só aparência e a Imagem 2 é só pose; sem isso, o site desenha o personagem parado como no `ref1`.
-- **Virar o personagem** (de lado, de costas, na diagonal): o `ref1` está de frente, e sem a ordem explícita o rosto aparece nas costas.
+- **Virar o personagem** (só com o `ref1`, que está de frente, e no NE, que parte da pose de costas): sem a ordem explícita o rosto aparece nas costas. Com a pose do lado, o prompt só diz para manter a direção.
 - **THE POSES:** a pose de cada quadro em palavras (qual pé vai à frente, quanto, e o balanço da cabeça), lida das cores dos bonecos: prata = braço e perna direitos, ardósia = esquerdos. Só com a figura, o site repetiu as poses da metade anterior.
 - **Estilo do projeto:** com `pixel_estilo.json`, a luz, o contorno e a sombra saem dele em todos os prompts, e a âncora entra no `ref1` no lugar da imagem de acabamento; assim personagens e objetos do mesmo jogo combinam.
 - **STRICT GRID:** o tamanho da grade e do corpo em pixels do desenho; sem isso, o personagem encolhe ou ganha detalhe mais fino que a grade.

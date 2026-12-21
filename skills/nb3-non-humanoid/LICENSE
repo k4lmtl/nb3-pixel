@@ -1,0 +1,34 @@
+nb3-non-humanoid
+
+SKILL.md, PROMPTS.md, tools/cria.py, tools/rig.py, tools/bonecos.py,
+tools/prompts.py, tools/layout.py, tools/bonecos3d.py (os corpos e as animações), tools/estilo.py, tools/palette.py e tools/doctor.py: escritos para esta skill
+e para as skills nb3-humanoid, nb3-objects e nb3-scene.
+
+cards/style/*.png (as imagens de acabamento: personagens de exemplo em cada tamanho e de perfil): as mesmas da
+nb3-humanoid, com as licenças descritas lá (a de studio_64 é uma personagem original do autor destas skills).
+
+tools/grade.py adapta funções de tools/nb3/extract_nb3_strip.py da skill nb3-pixel-character-craft
+(achar a grade virtual, amostrar os blocos, tirar o fundo magenta): licença MIT,
+com o aviso completo em tools/LICENSE-nb3, que deve acompanhar as cópias.
+
+tools/snap.py é uma porta em Python do Sprite Fusion Pixel Snapper
+(https://github.com/Hugo-Dz/spritefusion-pixel-snapper, src/lib.rs), de Hugo Duprez: licença MIT,
+com o aviso completo em tools/LICENSE-pixel-snapper, que deve acompanhar as cópias. A retirada do fundo
+magenta, a franja roxa, a prioridade para pixels escuros e a imagem limpa no mesmo tamanho foram
+acrescentadas para estas skills.
+
+tools/quad3d.py adapta tools/build_quad_mannequins.py da nb3-pixel-character-craft
+(https://github.com/cayden970207/nb3-pixel-character-craft): o desenho dos quadrúpedes em elipsoides, o esqueleto de
+4 patas, os tipos cat_chibi, dog_shiba, teacup_piggy e fox_spirit e os ciclos parado, andar e correr. Licença MIT,
+com o aviso completo em tools/LICENSE-nb3, que deve acompanhar as cópias. Atacar, levar dano e morrer, as direções
+da nb3, os olhos por boneco e o desenho em outra escala foram acrescentados para estas skills.
+tools/bonecos3d.py (voadores, aranha, fantasmas e slime) usa esse mesmo motor de tools/quad3d.py; os corpos e as
+animações foram escritos para estas skills (mesma licença MIT do motor).
+
+cards/bonecos/*.png e *.json (os bonecos cinza de cada corpo e tipo) e cards/bonecos/poses/*.png (a folha de 4 poses
+de cada um): desenhados por tools/quad3d.py e tools/bonecos3d.py, nas quatro cores dos bonecos da nb3-humanoid.
+cards/bonecos/estilo_humanoide.png: os bonecos de gente da nb3-humanoid nas 4 poses, desenhados pelo código dela
+(mesmos termos dela), usados só pelo fluxo antigo de tools/bonecos.py.
+
+cards/style/criaturas/*.png: as folhas de 4 poses de criaturas originais geradas no site do Gemini pelo autor destas
+skills (21/12/2026), sobre os bonecos acima, guardadas sem mexer nos pixels.

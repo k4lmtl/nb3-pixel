@@ -10,7 +10,9 @@ montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
     python walk.py style   --from pixel_chars/x                 (mostra o estilo do projeto; --new cria)
     python walk.py new     --char pixel_chars/x --arch studio_64 --view topdown4   (com estilo, os dois são opcionais)
     python walk.py refs    --char pixel_chars/x --sheet art/x.png --frames 3 [--rows 2] --names S,N,E[,...]
-    python walk.py prompt  --char pixel_chars/x --ref1 A --source refs/current_S.png
+    python walk.py prompt  --char pixel_chars/x --poses A --source refs/current_S.png   (folha de 4 poses)
+    python walk.py check   --char pixel_chars/x --poses                                 (confere e recorta as poses)
+    python walk.py prompt  --char pixel_chars/x --ref1 A --source refs/current_S.png   (side2, ou personagem antigo)
     python walk.py check   --char pixel_chars/x --ref1
     python walk.py palette --char pixel_chars/x [--colors 20]
     python walk.py prompt  --char pixel_chars/x --cycle walk --step S_h0
@@ -53,7 +55,7 @@ def _doctor():
             except SystemExit as e:
                 return False, str(e), ""
             keys = [k for k in index if k.startswith(arch + "/")]
-            for view in f["views"]:
+            for view in {F.card_view(v, d) for v in f["views"] for d in F.VIEWS[v]["dirs"]}:
                 if not any(k.startswith(f"{arch}/{view}/") for k in keys):
                     return False, f"{arch} sem cartas de {view} no atlas.json", "baixe a skill de novo"
             for k in keys:
@@ -68,10 +70,16 @@ def _doctor():
     def style_images():
         import formats as F
         from PIL import Image
+        n = 0
         for arch in F.FORMATS:
-            with Image.open(F.style_image(arch)) as im:
-                im.verify()
-        return True, f"{len(F.FORMATS)} em cards/style", ""
+            for path in (F.style_image(arch), F.style_poses_image(arch)):
+                if path and os.path.exists(path):
+                    with Image.open(path) as im:
+                        im.verify()
+                    n += 1
+                elif path == F.style_image(arch):
+                    return False, f"falta {path}", "baixe a skill de novo"
+        return True, f"{n} em cards/style", ""
 
     def extractor():
         import formats as F
@@ -109,7 +117,9 @@ OUTLINE = (26, 24, 32, 255)          # cor que substitui a franja roxa na borda,
 HEAD_ROWS = 10                       # linhas do alto que dão a largura da cabeça no join e no mirror
 HEAD_HALF = "h0"                     # de que metade vem a cabeça no join
 HEAD_FRAME = 3                       # de que quadro dessa metade; 0 = cada quadro com o quadro igual da metade
-SHEET_ROWS = {"topdown4": ["S", "E", "N", "W"], "iso8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"], "side2": ["R", "L"]}
+SHEET_ROWS = {"topdown4": ["S", "E", "N", "W"], "iso8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"],
+              "topdown8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"], "side2": ["R", "L"]}
+SHEET_PERSPECTIVE = {"topdown8": "iso8"}   # a montagem de 8 linhas é a mesma do iso8
 GIF_MS = {"side2": {"walk": 180, "run": 120, "idle": 200, "jump": 150}}
 
 
@@ -158,6 +168,19 @@ class Char:
 
     def out(self, cycle):
         return self.p("out", f"{self.prefix(cycle)}.png")
+
+    def pose_ref(self, d):
+        """A Imagem 1 de uma direção dos ciclos: o recorte da pose dela na folha de poses aprovada, se houver;
+        senão o ref1. Devolve (caminho, pose ou None)."""
+        pose = F.POSE_FOR.get(d)
+        if pose and self.view != "side2":
+            path = self.p("refs", f"pose_{pose}.png")
+            if os.path.exists(path):
+                return path, pose
+        return self.p("raw", "ref1.png"), None
+
+    def has_poses(self):
+        return all(os.path.exists(self.p("refs", f"pose_{d}.png")) for d in F.POSE_ORDER)
 
     def step(self, cycle, step):
         for s, d, h in F.steps(self.arch, self.view, cycle):
@@ -421,8 +444,40 @@ def show_generation(images, aspect, text, save_as):
     print(text)
 
 
+def poses_style_image(c, only_front=False):
+    """A Imagem de acabamento da folha de poses: a âncora do estilo; senão a folha de acabamento de 4 poses do formato
+    (como o site desenhou, no mesmo pixel das cartas); senão a de sempre. only_front: a imagem de sempre, que é a pose
+    de frente da folha (quando o site copia a folha inteira)."""
+    anchor = ES.anchor_path(c.style) if c.style else None
+    if anchor:
+        return anchor, "style"
+    sheet = F.style_poses_image(c.arch)
+    if sheet and os.path.exists(sheet) and not only_front:
+        return sheet, "poses"
+    return F.style_image(c.arch), "style"
+
+
 def cmd_prompt(a):
     c = Char(a.char)
+    if a.poses:
+        if a.ref1:
+            raise SystemExit("use --poses ou --ref1, não os dois")
+        st_path, st_kind = poses_style_image(c, getattr(a, "acabamento", "folha") == "frente")
+        imgs, aspect, text = P.poses(c.sheet, c.arch, c.view, a.poses, c.style, st_kind)
+        paths = []
+        for kind, what in imgs:
+            if kind == "source":
+                if not a.source:
+                    raise SystemExit("--source <imagem do usuário> é obrigatório em A e B")
+                paths.append((os.path.abspath(a.source), what))
+            elif kind == "poses":
+                paths.append((F.poses_card(c.arch, c.view), what))
+            else:
+                paths.append((st_path, what))
+        if c.style:
+            print("ESTILO DO PROJETO:", c.style["_path"])
+        show_generation(paths, aspect, text, c.p("raw", "poses.png"))
+        return
     if a.ref1:
         imgs, aspect, text = P.ref1(c.sheet, c.arch, c.view, a.ref1, c.style)
         paths = []
@@ -441,19 +496,20 @@ def cmd_prompt(a):
         show_generation(paths, aspect, text, c.p("raw", "ref1.png"))
         return
     if not (a.cycle and a.step):
-        raise SystemExit("use --ref1 A|B|C, ou --cycle e --step")
+        raise SystemExit("use --poses A|B|C (ou --ref1 A|B|C), ou --cycle e --step")
     d, h = c.step(a.cycle, a.step)
-    imgs, aspect, text, card = P.generation(c.sheet, c.arch, c.view, a.cycle, d, h, c.style)
+    img1, pose = c.pose_ref(d)
+    imgs, aspect, text, card = P.generation(c.sheet, c.arch, c.view, a.cycle, d, h, c.style, pose)
     if c.style:
         print("ESTILO DO PROJETO:", c.style["_path"])
-    show_generation([(c.p("raw", "ref1.png"), imgs[0][1]), (card, imgs[1][1])], aspect, text, c.raw(a.cycle, a.step))
+    show_generation([(img1, imgs[0][1]), (card, imgs[1][1])], aspect, text, c.raw(a.cycle, a.step))
 
 
 def cmd_palette(a):
     c = Char(a.char)
-    src = a.image or c.p("raw", "ref1.png")
+    src = a.image or (c.p("raw", "poses.png") if os.path.exists(c.p("raw", "poses.png")) else c.p("raw", "ref1.png"))
     if not os.path.exists(src):
-        raise SystemExit(f"sem ref1: {src}")
+        raise SystemExit(f"sem folha de poses nem ref1: {src}")
     n = a.colors or PAL.DEFAULT_COLORS.get(c.arch, 20)
     project = (c.style or {}).get("palette_hex") or []
     if a.only_style:
@@ -490,7 +546,11 @@ def cmd_palette(a):
 def cmd_status(a):
     c = Char(a.char)
     print("estilo do projeto:", c.style["_path"] if c.style else "nenhum")
-    print("ref1:", "ok" if os.path.exists(c.p("raw", "ref1.png")) else "falta")
+    if c.view != "side2":
+        print("folha de poses:", "ok (poses recortadas em refs/)" if c.has_poses() else
+              ("imagem em raw/, falta conferir (check --poses)" if os.path.exists(c.p("raw", "poses.png")) else "falta"))
+    if c.view == "side2" or os.path.exists(c.p("raw", "ref1.png")):
+        print("ref1:", "ok" if os.path.exists(c.p("raw", "ref1.png")) else "falta")
     print("paleta:", f"{len(c.sheet['palette_hex'])} cores" if c.sheet.get("palette_hex") else "falta (walk.py palette)")
     for s, d, h in F.steps(c.arch, c.view, a.cycle):
         r = "imagem ok" if os.path.exists(c.raw(a.cycle, s)) else "imagem falta"
@@ -598,12 +658,141 @@ def cmd_check_ref1(c, image):
         print("REF1 OK" + (f", mas olhe a imagem ({', '.join(notes)})" if notes else "") + "; o rosto e as cores da ficha ficam para o olho")
 
 
+POSE_TOL = 0.15      # altura da figura até 15% fora da do formato ainda passa; acima disso, o site mudou o tamanho
+
+
+def figure_in(a, box):
+    """A figura (não magenta) dentro de uma caixa, sem os pontinhos soltos: (máscara da caixa, bbox) ou (None, None)."""
+    x0, y0, x1, y1 = box
+    m = ~PAL.is_magenta(a[y0:y1, x0:x1])
+    rows, cols = m.sum(1), m.sum(0)
+    ys = np.where(rows >= 2)[0]
+    xs = np.where(cols >= 2)[0]
+    if not len(ys) or m.sum() < 50:
+        return None, None
+    return m, (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
+
+
+def cmd_check_poses(c, image, crop=True):
+    """Confere a folha de poses e, se passar, recorta cada pose em refs/pose_<D>.png (a caixa inteira da pose, como o
+    site desenhou, no pixel da grade) e grava a prévia no pixel do desenho em out/."""
+    import snap as SN
+    im = Image.open(image).convert("RGB")
+    a = np.asarray(im).astype(int)
+    H, W = a.shape[:2]
+    aspect, rows, cols = F.poses_layout(c.arch)
+    gw, gh = c.f["grid"]
+    block = W / gw
+    lo, hi = c.f["height"]
+    want = 3 / 4 if aspect == "4:3" else 9 / 16
+    problems, notes = [], []
+    print(f"tamanho {W}x{H} (a folha sai em {aspect}, grade {gw}x{gh}, ~{block:.1f} px por pixel do desenho)")
+    if abs(H / W - want) > 0.03:
+        print(f"TAMANHO: a imagem não é {aspect}   <- o formato escolhido no site foi outro")
+        print("POSES: GERAR DE NOVO (formato errado)")
+        return False
+    if abs(W - F.SITE_WIDTH[aspect]) > 40:
+        notes.append(f"largura {W}, o site entrega {F.SITE_WIDTH[aspect]}")
+    border = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)])
+    pure = (np.abs(border - [255, 0, 255]).max(1) <= 40).mean() * 100
+    print(f"fundo: {pure:.0f}% da borda é magenta puro")
+    if pure < 95:
+        print("FUNDO: a borda não é magenta liso   <- a extração precisa de #FF00FF chapado")
+        problems.append("fundo")
+    grey = np.zeros(a.shape[:2], bool)
+    for col in F.MANNEQUIN_GREYS:
+        grey |= np.abs(a - np.array(col)).max(2) <= 8
+    heights, periods = [], []
+    boxes = F.pose_boxes(c.arch, W, H)
+    for d, box in zip(F.POSE_ORDER, boxes):
+        name = F.POSE_NAME[d]
+        m, bb = figure_in(a, box)
+        if m is None:
+            print(f"{name}: VAZIO   <- não há personagem na caixa {F.POSE_ORDER.index(d) + 1}")
+            problems.append(f"{name} vazio")
+            continue
+        x0, y0, x1, y1 = bb
+        bw, bh = box[2] - box[0], box[3] - box[1]
+        hb = (y1 - y0 + 1) / block
+        heights.append(hb)
+        line = f"{name}: {hb:.0f} pixels do desenho de altura"
+        if y0 <= 2 or y1 >= bh - 3:
+            line += "   <- CORTADO: encosta na borda de cima ou de baixo"
+            problems.append(f"{name} cortado")
+        elif x0 <= 1 or x1 >= bw - 2:
+            line += "   <- JUNTAS: encosta na caixa da pose vizinha"
+            problems.append(f"{name} encosta na vizinha")
+        mid = 0.5 * (lo + hi)
+        if abs(hb / mid - 1) > POSE_TOL and not lo - 3 <= hb <= hi + 3:
+            line += f"   <- ALTURA: o formato pede {lo} a {hi}; o site desenhou {'maior' if hb > mid else 'menor'}"
+            problems.append(f"{name} {'grande' if hb > mid else 'pequeno'}")
+        g = (grey[box[1]:box[3], box[0]:box[2]] & m).sum() / max(1, int(m.sum()))
+        if g > 0.25:
+            line += f"   <- BONECO CINZA: {g * 100:.0f}% da figura tem o cinza do boneco"
+            problems.append(f"{name} boneco cinza")
+        sub = a[box[1] + y0:box[1] + y1 + 1, box[0]:box[2]]
+        per = native_period(sub, block * 0.5, block * 2.0)
+        periods.append(per)
+        line += f", pixel ~{per:.1f} px"
+        print(line)
+    if heights and max(heights) - min(heights) > 0.1 * max(heights):
+        notes.append(f"alturas diferentes entre as poses ({min(heights):.0f} a {max(heights):.0f})")
+    if periods:
+        med = float(np.median(periods))
+        print(f"pixel do desenho: ~{med:.1f} px na imagem (a grade pede {block:.1f})")
+        if med < block * 0.8:
+            print("GRADE: pixel mais fino que o da grade   <- o site desenhou detalhe menor que um bloco; as poses passam esse "
+                  "pixel fino para os ciclos")
+            problems.append("pixel fino")
+        elif med > block * 1.25:
+            notes.append("pixel mais grosso que o da grade")
+    flat = np.ones(a.shape[:2], bool)
+    for dy, dx in ((2, 0), (-2, 0), (0, 2), (0, -2)):
+        flat &= np.abs(a - np.roll(np.roll(a, dy, 0), dx, 1)).max(2) <= 12
+    fig = ~PAL.is_magenta(a)
+    pinkish = PAL.is_magenta(a) & (np.abs(a - [255, 0, 255]).max(2) > 60) & flat
+    inner = np.zeros_like(fig)
+    inner[6:-6, 6:-6] = True
+    pink = (pinkish & inner).sum() / max(1, int(fig.sum())) * 100
+    if pink > 0.5 and "fundo" not in problems:
+        print(f"ROSA: {pink:.1f}% tem rosa ou lilás parecido com o fundo   <- a extração apaga essas cores; troque na ficha")
+        problems.append("rosa na roupa")
+    if problems:
+        print("POSES: GERAR DE NOVO (" + ", ".join(problems) + ")")
+        return False
+    print("POSES OK" + (f", mas olhe a imagem ({'; '.join(notes)})" if notes else "")
+          + "; a mesma pessoa nas 4 poses, a diagonal virada para baixo e para a direita, o lado olhando para a "
+          "direita e as costas sem rosto ficam para o olho")
+    if not crop:
+        return True
+    os.makedirs(c.p("refs"), exist_ok=True)
+    for d, box in zip(F.POSE_ORDER, boxes):
+        path = c.p("refs", f"pose_{d}.png")
+        im.crop(box).save(path)
+        print(f"pose {F.POSE_NAME[d]} ({d}): {path}")
+    pal = c.sheet.get("palette_hex")
+    low, info = SN.snap(np.asarray(im.convert("RGBA")), k=PAL.DEFAULT_COLORS.get(c.arch, 20),
+                        palette=PAL.from_hex(pal) if pal else None, pixel=block, outline=c.outline())
+    os.makedirs(c.p("out"), exist_ok=True)
+    nat = c.p("out", "poses_nativo.png")
+    Image.fromarray(low).save(nat)
+    k = 4
+    bg = Image.new("RGBA", (low.shape[1] * k, low.shape[0] * k), (40, 38, 46, 255))
+    bg.alpha_composite(Image.fromarray(low).resize(bg.size, Image.NEAREST))
+    prev = c.p("out", "poses_preview.png")
+    bg.convert("RGB").save(prev)
+    print(f"no pixel do desenho: {nat} ({low.shape[1]}x{low.shape[0]}); prévia: {prev}")
+    return True
+
+
 def cmd_check(a):
     c = Char(a.char)
+    if a.poses:
+        return cmd_check_poses(c, a.image or c.p("raw", "poses.png"))
     if a.ref1:
         return cmd_check_ref1(c, a.image or c.p("raw", "ref1.png"))
     if not (a.cycle and a.step):
-        raise SystemExit("use --ref1, ou --cycle e --step")
+        raise SystemExit("use --poses (ou --ref1), ou --cycle e --step")
     d, h = c.step(a.cycle, a.step)
     image = a.image or c.raw(a.cycle, a.step)
     im = Image.open(image)
@@ -698,8 +887,9 @@ def cmd_check(a):
 
 def cmd_check_cmd(a):
     """check; com --extract, extrai na mesma hora se a conferência passar."""
-    if a.extract and (a.ref1 or not (a.cycle and a.step)):
-        raise SystemExit("--extract é para uma geração: use com --cycle e --step (o ref1 não se extrai)")
+    if a.extract and (a.ref1 or a.poses or not (a.cycle and a.step)):
+        raise SystemExit("--extract é para uma geração: use com --cycle e --step (o check --poses já recorta as poses; "
+                         "o ref1 não se extrai)")
     ok = cmd_check(a)
     if a.extract:
         if ok:
@@ -825,10 +1015,10 @@ def cmd_extract(a):
     print(f"franja roxa trocada pelo contorno: {fringe} px")
     if snapped:
         print(f"PALETA: {snapped['before']} cores viraram {snapped['after']} da paleta de {len(pal)}"
-              + (f"   <- {snapped['far_pct']}% dos pixels têm cor que o ref1 não tem: veja se a roupa mudou"
+              + (f"   <- {snapped['far_pct']}% dos pixels têm cor que a folha de poses (ou o ref1) não tem: veja se a roupa mudou"
                  if snapped["far_pct"] > PAL.FAR_WARN_PCT else ""))
     elif not pal:
-        print("PALETA: a ficha não tem palette_hex; rode walk.py palette depois de aprovar o ref1")
+        print("PALETA: a ficha não tem palette_hex; rode walk.py palette depois de aprovar a folha de poses (ou o ref1)")
     print(out)
     print("ALTURAS OK" if not bad else f"ALTURAS: {bad} quadro(s) fora de {lo}-{hi} px")
 
@@ -910,7 +1100,7 @@ def cmd_sheet(a):
         if missing:
             raise SystemExit("falta juntar: " + ", ".join(missing))
     out = c.out(a.cycle)
-    cmd = [sys.executable, os.path.join(NB3_TOOLS, "assemble_sheet.py"), "--perspective", c.view,
+    cmd = [sys.executable, os.path.join(NB3_TOOLS, "assemble_sheet.py"), "--perspective", SHEET_PERSPECTIVE.get(c.view, c.view),
            "--archetype", c.arch, "--input-dir", c.p("strips"), "--prefix", c.prefix(a.cycle), "--output", out, "--emit-meta"]
     if a.lock_head:
         cmd.append("--lock-head")
@@ -1046,11 +1236,16 @@ def main():
     p.add_argument("--sheet", required=True); p.add_argument("--frames", type=int, required=True, help="desenhos por linha")
     p.add_argument("--rows", type=int, default=1, help="linhas da folha"); p.add_argument("--names", required=True, help="nomes linha por linha; - pula")
     p = add("prompt", cmd_prompt, cycle="opt", step="opt")
-    p.add_argument("--ref1", choices=["A", "B", "C"]); p.add_argument("--source", help="a imagem do usuário, em A e B")
+    p.add_argument("--poses", choices=["A", "B", "C"], help="a folha de 4 poses (diagonal, frente, costas, lado)")
+    p.add_argument("--acabamento", choices=["folha", "frente"], default="folha",
+                   help="com --poses: a folha de acabamento inteira (padrão) ou só a pose de frente dela")
+    p.add_argument("--ref1", choices=["A", "B", "C"], help="o ref1 de um personagem só (side2 e personagens antigos)")
+    p.add_argument("--source", help="a imagem do usuário, em A e B")
     add("status", cmd_status, cycle="req")
     p = add("check", cmd_check_cmd, cycle="opt", step="opt")
+    p.add_argument("--poses", action="store_true", help="confere a folha de poses e, se passar, recorta as poses")
     p.add_argument("--ref1", action="store_true", help="confere o ref1 em vez de uma geração")
-    p.add_argument("--image", help="padrão: raw/ref1.png ou raw/<nome>_<ciclo>_<passo>.png"); p.add_argument("--against")
+    p.add_argument("--image", help="padrão: raw/poses.png, raw/ref1.png ou raw/<nome>_<ciclo>_<passo>.png"); p.add_argument("--against")
     p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai a tira")
     p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta da ficha")
     p.add_argument("--auto-pitch", action="store_true", help="com --extract: extrai no pixel medido do desenho (tiras 16:9)")
@@ -1061,7 +1256,8 @@ def main():
     p.add_argument("--auto-pitch", action="store_true", help="extrai no pixel medido do desenho, como o original (tiras 16:9)")
     p.add_argument("--sem-snap", action="store_true", help="extração antiga, da imagem como veio, sem o snapper")
     p = add("palette", cmd_palette)
-    p.add_argument("--image", help="padrão: raw/ref1.png"); p.add_argument("--colors", type=int, help="padrão: 16 a 24 pelo formato")
+    p.add_argument("--image", help="padrão: raw/poses.png, senão raw/ref1.png")
+    p.add_argument("--colors", type=int, help="padrão: 16 a 24 pelo formato")
     p.add_argument("--own", action="store_true", help="não junta com a paleta do projeto")
     p.add_argument("--only-style", action="store_true", help="usa só a paleta do projeto")
     p = add("join", cmd_join, cycle="req")

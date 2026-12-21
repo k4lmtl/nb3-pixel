@@ -24,6 +24,8 @@ ATLAS_INDEX = os.path.join(CARDS, "atlas.json")
 
 SILVER = (216, 220, 227)
 SLATE = (94, 98, 107)
+HEAD_GREY = (156, 160, 166)
+MANNEQUIN_GREYS = (SILVER, SLATE, HEAD_GREY)   # o contorno quase preto fica de fora: o personagem também tem
 
 SITE_WIDTH = {"4:3": 1152, "16:9": 1344}   # o que o site grátis entrega
 
@@ -31,15 +33,15 @@ SITE_WIDTH = {"4:3": 1152, "16:9": 1344}   # o que o site grátis entrega
 # "1x4" = uma imagem 16:9 de 4 quadros (side2).
 FORMATS = {
     "chibi_32": {
-        "cell": 32, "views": ("topdown4", "iso8"), "layout": "2x4", "grid": (104, 78), "height": (22, 26),
+        "cell": 32, "views": ("topdown4", "topdown8", "iso8"), "layout": "2x4", "grid": (104, 78), "height": (22, 26),
         "leg": 0.30, "body": "~1.8-head chibi (~23-26 virtual pixel blocks tall, head ~11 blocks wide)",
     },
     "cozy_48": {
-        "cell": 48, "views": ("topdown4", "iso8"), "layout": "2x4", "grid": (140, 105), "height": (33, 39),
+        "cell": 48, "views": ("topdown4", "topdown8", "iso8"), "layout": "2x4", "grid": (140, 105), "height": (33, 39),
         "leg": 0.32, "body": "~2.2-head cozy RPG (~34-37 virtual pixel blocks tall, head ~13 blocks wide)",
     },
     "studio_64": {
-        "cell": 64, "views": ("topdown4", "iso8"), "layout": "halves", "grid": (160, 90), "height": (54, 59),
+        "cell": 64, "views": ("topdown4", "topdown8", "iso8"), "layout": "halves", "grid": (160, 90), "height": (54, 59),
         "leg": 0.35, "body": "~2.7-head studio RPG (~54-59 virtual pixel blocks tall, head ~17-19 blocks wide)",
     },
     "side_chibi_64": {
@@ -52,6 +54,10 @@ FORMATS = {
 VIEWS = {
     "topdown4": {"dirs": ("S", "E", "N"), "mirrored": {"W": "E"}, "camera": "3/4 top-down camera",
                  "cycles": ("walk", "run", "idle")},
+    # topdown8: o top-down de 4 com as diagonais. S, E e N usam os bonecos do topdown4; SE e NE, os do iso8, que
+    # andam na diagonal (a câmera continua a 3/4 de cima, como no topdown4).
+    "topdown8": {"dirs": ("S", "SE", "E", "NE", "N"), "mirrored": {"SW": "SE", "W": "E", "NW": "NE"},
+                 "camera": "3/4 top-down camera", "cycles": ("walk", "run", "idle")},
     "iso8": {"dirs": ("S", "SE", "E", "NE", "N"), "mirrored": {"SW": "SE", "W": "E", "NW": "NE"},
              "camera": "2:1 isometric camera", "cycles": ("walk", "run", "idle")},
     "side2": {"dirs": ("R",), "mirrored": {"L": "R"}, "camera": "flat 2D side-scroller camera (no top-down tilt)",
@@ -198,14 +204,97 @@ def card_file(arch, view, name):
     return path
 
 
+def card_view(view, d):
+    """De que vista vêm os bonecos de uma direção: o topdown8 usa os do topdown4 e, nas diagonais, os do iso8."""
+    if view == "topdown8":
+        return "iso8" if d in ("SE", "NE") else "topdown4"
+    return view
+
+
 def card(arch, view, cycle, d, half):
     lay = fmt(arch)["layout"]
     suffix = half if lay == "halves" else ("2x4" if lay == "2x4" else "1x4")
-    return card_file(arch, view, f"ref2_{cycle}_{d}_{suffix}.png")
+    return card_file(arch, card_view(view, d), f"ref2_{cycle}_{d}_{suffix}.png")
+
+
+# ---------------------------------------------------------------- folha de poses
+# A primeira geração desenha o personagem quatro vezes, parado, numa imagem do mesmo tamanho e da mesma grade das
+# gerações dos ciclos: 1 diagonal (frente 3/4, virado para baixo e para a direita), 2 frente, 3 costas, 4 lado
+# (perfil para a direita; o lado esquerdo sai espelhado). Assim o site desenha o personagem uma vez só para todos os
+# lados, com o mesmo pixel que vai usar nos quadros, e cada ciclo recebe como Imagem 1 o recorte da pose do seu lado.
+POSE_ORDER = ("SE", "S", "N", "E")
+POSE_NAME = {"SE": "diagonal", "S": "frente", "N": "costas", "E": "lado"}
+POSE_WORD = {"SE": "3/4 FRONT view facing DOWN-RIGHT (South-East)", "S": "FRONT view facing the camera (South)",
+             "N": "BACK view facing away from the camera (North)", "E": "SIDE profile facing RIGHT (East)"}
+# a pose que vai como Imagem 1 em cada direção dos ciclos
+POSE_FOR = {"S": "S", "SE": "SE", "E": "E", "R": "E", "N": "N", "NE": "N"}
+
+
+def poses_layout(arch):
+    """(formato do site, fileiras, colunas): as 4 poses lado a lado numa fileira. Nas metades, como os 4 quadros de uma
+    metade; na imagem de 8 quadros, como uma fileira de quadros, no meio da altura, na mesma grade."""
+    lay = fmt(arch)["layout"]
+    if lay == "halves":
+        return "16:9", 1, 4
+    if lay == "2x4":
+        return "4:3", 1, 4
+    raise SystemExit("a folha de poses é para as vistas de cima (topdown4, topdown8, iso8); no side2 continua o ref1 de perfil")
+
+
+def poses_card(arch, view):
+    """A carta da folha de poses: o primeiro quadro do parado de cada direção (o diagonal do iso8 no top-down),
+    no lugar que ele tem na carta, na mesma grade das cartas dos ciclos. Fica no cache, ao lado das outras cartas."""
+    if view == "side2":
+        poses_layout("side_chibi_64")
+    aspect_, rows, cols = poses_layout(arch)
+    out = os.path.join(card_dir(arch), "poses", f"ref_poses_{view}.png")
+    if os.path.exists(out):
+        return out
+    lay = fmt(arch)["layout"]
+    half = "h0" if lay == "halves" else None
+    srcs = []
+    for d in POSE_ORDER:
+        v = view if view == "iso8" else card_view("topdown8", d)
+        srcs.append(np.asarray(Image.open(card(arch, v, "idle", d, half)).convert("RGB")))
+    H, W = srcs[0].shape[:2]
+    canvas = np.zeros_like(srcs[0])
+    canvas[:] = (255, 0, 255)
+    src_rows = 2 if lay == "2x4" else 1
+    sw, sh = W // 4, H // src_rows
+    for k, a in enumerate(srcs):
+        slot = a[:sh, :sw]                      # o quadro 1
+        r, c = divmod(k, cols)
+        cw, ch = W // cols, H // rows
+        x0 = c * cw + (cw - sw) // 2
+        y0 = r * ch + (ch - sh) // 2
+        canvas[y0:y0 + sh, x0:x0 + sw] = slot
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tmp = out + f".{os.getpid()}.png"
+    Image.fromarray(canvas).save(tmp)
+    os.replace(tmp, out)
+    return out
+
+
+def pose_boxes(arch, W, H):
+    """As caixas de cada pose numa imagem W x H da folha, na ordem de POSE_ORDER: (x0, y0, x1, y1)."""
+    _, rows, cols = poses_layout(arch)
+    out = []
+    for k in range(4):
+        r, c = divmod(k, cols)
+        out.append((c * W // cols, r * H // rows, (c + 1) * W // cols, (r + 1) * H // rows))
+    return out
 
 
 def style_image(arch):
     return os.path.join(CARDS, "style", f"{arch}.png")
+
+
+def style_poses_image(arch):
+    """A folha de acabamento de 4 poses do formato (outro personagem nas 4 poses, recortado da imagem do site sem
+    mexer nos pixels: um quadrado por pose, lado a lado), se o formato tiver uma. Só as vistas de cima usam."""
+    if fmt(arch)["layout"] not in ("halves", "2x4"):
+        return None
+    return os.path.join(CARDS, "style", f"{arch}_poses.png")
 
 
 def card_slots(path, n_rows):

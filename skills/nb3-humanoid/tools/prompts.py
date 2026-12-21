@@ -128,7 +128,112 @@ STRICT RULES:
     return images, "1:1", text
 
 
-def _role_and_look(sheet, view, d, cycle, n, style=None):
+def check_poses_sheet(sheet, style=None):
+    """A folha de poses mostra frente, lado e costas: a ficha precisa de tudo."""
+    need = list(REQUIRED) + ["face_side", "outfit_side", "outfit_back"]
+    if ES.has_palette_text(style):
+        need.remove("palette")
+    missing = [k for k in need if not str(sheet.get(k, "")).strip()]
+    if missing:
+        raise SystemExit("a ficha não tem: " + ", ".join(missing))
+
+
+def poses(sheet, arch, view, start, style=None, style_kind="style"):
+    """A folha de poses: o personagem parado 4 vezes (diagonal, frente, costas, lado), numa imagem do tamanho e da
+    grade das gerações dos ciclos. start: A = sprite do jogo, B = desenho ou foto do usuário, C = só a descrição.
+    style_kind: "poses" quando a imagem de acabamento já é uma folha de 4 poses no pixel da grade."""
+    check_poses_sheet(sheet, style)
+    f = F.fmt(arch)
+    aspect, rows, cols = F.poses_layout(arch)
+    gw, gh = f["grid"]
+    lo, hi = f["height"]
+    outline = ES.outline_text(style, "1px closed dark colored outline")
+    shading = ES.shading_text(style)
+    anchor = bool(style and style.get("anchor"))
+    if rows == 1:
+        where = "4 poses side by side in one row, read left to right"
+        slots = ["Slot 1 (left)", "Slot 2", "Slot 3", "Slot 4 (right)"]
+    else:
+        where = "4 poses in a 2x2 grid, read left to right, top row first"
+        slots = ["Slot 1 (top left)", "Slot 2 (top right)", "Slot 3 (bottom left)", "Slot 4 (bottom right)"]
+    images = []
+    if start in ("A", "B"):
+        images.append(("source", "o desenho do usuário"))
+    k_src = 1 if images else None
+    if anchor:
+        images.append(("style", "a imagem âncora do projeto (o visual: pixel, contorno, sombra, luz e cores)"))
+    elif style_kind == "poses":
+        images.append(("style", "a folha de acabamento: outro personagem nas mesmas 4 poses, no mesmo pixel "
+                                "(só o pixel, o contorno e o sombreado)"))
+    else:
+        images.append(("style", "a imagem de acabamento (só o tamanho do pixel, o contorno e o sombreado)"))
+    k_style = len(images)
+    images.append(("poses", "os 4 bonecos cinza parados (diagonal, frente, costas, lado)"))
+    k_card = len(images)
+    if start in ("A", "B"):
+        what = "simple pixel-art character" if start == "A" else "character drawn or photographed"
+        head = f"Redraw the {what} in Image {k_src} as a pixel-art game character, keeping its identity and palette."
+    else:
+        head = "Create a brand-new original pixel-art game character."
+    craft = f"its virtual pixel block size, {outline}, {shading}"
+    if anchor:
+        style_line = (f"- Image {k_style} is ONLY the reference for the project's look: {craft}; its light direction and color mood.\n"
+                      f"  Do NOT copy its character, clothes, clothing colors, accessories or face.")
+    elif style_kind == "poses":
+        style_line = (f"- Image {k_style} is ONLY the reference for pixel craftsmanship: a DIFFERENT character drawn in the same\n"
+                      f"  4 poses, at the virtual pixel block size to use. Match its block size EXACTLY, its {outline}\n"
+                      f"  and its {shading}. Do NOT copy its character, clothes, colors, accessories, hair or face.")
+    else:
+        style_line = (f"- Image {k_style} is ONLY the reference for pixel craftsmanship: {craft}.\n"
+                      f"  Do NOT copy its character, clothes, colors, accessories or face.")
+    src_line = (f"- Image {k_src} is the character to draw: keep its identity, hair, outfit and palette.\n" if k_src else "")
+    pose_lines = "\n".join(f"- {slots[i]}: {F.POSE_WORD[d]}." for i, d in enumerate(F.POSE_ORDER))
+    text = f"""{head} Draw the SAME character 4 times on ONE {aspect} image: {where}, one on each
+greyscale mannequin of Image {k_card}, standing still, copying each mannequin's position, size and facing exactly.
+It is a turnaround sheet of one character, not four characters: identity, hair, outfit, colors and face are
+100% identical in all 4 poses; only the facing changes.
+
+ROLE OF EACH IMAGE:
+{src_line}{style_line}
+- Image {k_card} gives the ONLY layout, size and facing: 4 standing mannequins on a {gw}x{gh} virtual pixel grid.
+  Draw over each mannequin, in its place; do NOT draw its grey colors.
+
+THE 4 POSES:
+{pose_lines}
+
+CHARACTER:
+{_character(sheet)}
+- Front (Slot 2) face: {sheet['face_front'].strip().rstrip('.')}.
+- Diagonal (Slot 1) face: seen in 3/4, both eyes visible, shifted toward the right side of the face.
+- Side (Slot 4): profile facing RIGHT, ONE eye; {sheet['face_side'].strip().rstrip('.')}. Outfit from the side: {sheet['outfit_side']}.
+- Back (Slot 3): ZERO eyes, ZERO face, ZERO nose; back of the hair and back of the outfit: {sheet['outfit_back'].strip().rstrip('.')}.
+- Arms relaxed at the sides, feet planted, a neutral standing pose in all 4 slots.
+
+SIZE & GRID LOCK:
+- The whole image is ONE {gw}x{gh} virtual pixel grid, the same grid as Image {k_card}. Each character is exactly
+  as tall as its mannequin: ~{(lo + hi) // 2} virtual pixels from the top of the hair to the soles ({f['body']}).
+  Do NOT enlarge the characters to fill the empty space, and do NOT shrink them.
+- Coarse chunky virtual pixel blocks: each virtual pixel is a crisp solid square block, ZERO sub-pixel fine lines,
+  no detail smaller than one block.
+- {_look(sheet, style)}
+- {outline}; {shading}.
+{TAIL}
+- Clean magenta gap between the 4 characters; nothing else in the image."""
+    return images, aspect, text
+
+
+def _turned(d, pose):
+    """O que dizer da Imagem 1 quando ela é o recorte da folha de poses: já virada, ou a um passo da direção."""
+    if pose == "SE" and d == "SE" or pose == "S" and d == "S" or pose == "N" and d == "N" or pose == "E" and d in ("E", "R"):
+        return (f"Image 1 shows the character standing still, already in this direction ({F.POSE_WORD[pose]}),\n"
+                "  drawn at the exact virtual pixel size to use. Keep that facing.")
+    if pose == "N" and d == "NE":
+        return ("Image 1 shows the character standing still, seen from the BACK. Turn it a little to a 3/4 BACK view\n"
+                "  facing UP-RIGHT (North-East), going away from the camera. Keep its virtual pixel size.")
+    raise SystemExit(f"a pose {pose} não serve para a direção {d}")
+
+
+def _role_and_look(sheet, view, d, cycle, n, style=None, pose=None):
     fam = F.DIRS[d][0]
     moving = F.CYCLE_WORD[cycle]
     side_outline = ES.outline_text(style, "1px PURE BLACK (#000000) outer outline around hair, body, hands and shoes")
@@ -180,6 +285,8 @@ def _role_and_look(sheet, view, d, cycle, n, style=None):
     pose_word = "pose" if cycle != "idle" else "breathing pose"
     keep_pose = ("Draw every frame in its mannequin's pose, not in the pose of Image 1." if cycle == "idle"
                  else "Do NOT draw the standing pose of Image 1.")
+    if pose:
+        turn = _turned(d, pose)
     role = f"""ROLE OF EACH IMAGE:
 - {turn}
   Use Image 1 ONLY for the look: face, hair, outfit, colors, pixel style and height.
@@ -202,8 +309,9 @@ def _legend(view, d):
             "forward goes AWAY from the camera, so its shoe is HIGHER on the image")
 
 
-def generation(sheet, arch, view, cycle, d, half, style=None):
-    """Prompt de uma geração de quadros: imagens, formato e texto."""
+def generation(sheet, arch, view, cycle, d, half, style=None, pose=None):
+    """Prompt de uma geração de quadros: imagens, formato e texto. pose: a pose da folha de poses que vai como
+    Imagem 1 (None = o ref1)."""
     check_sheet(sheet, view, d, style)
     f = F.fmt(arch)
     card = F.card(arch, view, cycle, d, half)
@@ -218,7 +326,7 @@ def generation(sheet, arch, view, cycle, d, half, style=None):
     head = (f"Create a NEW {F.aspect(arch)} image: {strip}, the character {F.CYCLE_WORD[cycle]}. Draw the pixel-art character\n"
             f"from Image 1 {n} times, once on each greyscale mannequin of Image 2, copying each mannequin's\n"
             "pose, position and size exactly.")
-    role, look = _role_and_look(sheet, view, d, cycle, n, style)
+    role, look = _role_and_look(sheet, view, d, cycle, n, style, pose)
     poses = F.describe_poses(arch, view, cycle, d, card, first)
     gw, gh = f["grid"]
     if style and style.get("outline"):
@@ -252,5 +360,7 @@ STRICT GRID & STYLE LOCK:
 - {_look(sheet, style)}
 - 100% flat solid #FF00FF magenta background, crisp square pixel blocks, ZERO blur, ZERO anti-aliasing,
   ZERO ground shadow, ZERO text or labels, clean magenta gap between all {n} frames."""
-    return [("ref1", "o ref1 aprovado (só a aparência)"), ("card", f"os bonecos cinza ({d}, {half or 'quadros 1-' + str(n)})")], \
+    img1 = (f"a pose de {F.POSE_NAME[pose]} da folha de poses aprovada (só a aparência)" if pose
+             else "o ref1 aprovado (só a aparência)")
+    return [("ref1", img1), ("card", f"os bonecos cinza ({d}, {half or 'quadros 1-' + str(n)})")], \
         F.aspect(arch), text, card

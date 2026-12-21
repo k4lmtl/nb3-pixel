@@ -43,6 +43,11 @@ def _doctor():
         for w in want:
             with Image.open(os.path.join(folder, f"{w}.png")) as im:
                 im.verify()
+        extra = os.path.join(folder, "objetos_exemplo.png")   # a folha de acabamento no pixel do desenho (opcional)
+        if os.path.exists(extra):
+            with Image.open(extra) as im:
+                im.verify()
+            return True, f"{len(want) + 1} em cards/style (com objetos_exemplo.png)", ""
         return True, f"{len(want)} em cards/style", ""
 
     def tools():
@@ -173,10 +178,15 @@ class Group:
             return bool(an["loop"])
         return P.ANIMS.get(an.get("template") or "", {}).get("loop", True)
 
-    def look_image(self):
+    def look_image(self, gen=None):
         a = ES.anchor_path(self.style) if self.style else None
         if a:
             return a, "a imagem âncora do projeto (só o visual: pixel, contorno, sombra, luz e cores)"
+        sheet = os.path.join(STYLE_CARDS, "objetos_exemplo.png")
+        if gen is not None and self.kind != "icone" and self.view != "side2" and os.path.exists(sheet):
+            # objetos de exemplo desenhados no pixel das cartas, como o site desenhou: o pixel fica travado
+            return sheet, ("a folha de acabamento no mesmo pixel das cartas, com objetos de exemplo (só o tamanho do pixel,"
+                           " o contorno e o sombreado; os objetos dela não vão para a folha)")
         if self.kind == "icone":
             return (os.path.join(STYLE_CARDS, "icones.png"),
                     "a imagem de acabamento, com ícones de exemplo (só o tamanho do pixel, o contorno e o sombreado; os ícones dela não vão para a folha)")
@@ -400,15 +410,15 @@ def cmd_prompt(a):
         print("ESTILO DO PROJETO:", g.style["_path"])
     if gen["type"] == "itens":
         items = g.items()
-        text = P.item_sheet(g.sheet, g.style, gen, items)
-        img1 = g.look_image()
+        img1 = g.look_image(gen)
+        text = P.item_sheet(g.sheet, g.style, gen, items, native="mesmo pixel" in img1[1])
         img2 = (g.card(gen["id"]), f"as caixas cinza ({len(gen['boxes'])} objetos, o tamanho e o lugar de cada um)")
     else:
         an = g.anims()[gen["anim"]]
         ref = item_ref(g, an["item"]) if an.get("item") else None
-        img1 = (ref, f"o item {an['item']} aprovado (a aparência)") if ref else g.look_image()
+        img1 = (ref, f"o item {an['item']} aprovado (a aparência)") if ref else g.look_image(gen)
         img2 = (g.card(gen["id"]), f"as caixas cinza ({len(gen['boxes'])} quadros)")
-        text = P.anim_sheet(g.sheet, g.style, gen, an, an["what"], bool(ref))
+        text = P.anim_sheet(g.sheet, g.style, gen, an, an["what"], bool(ref), native="mesmo pixel" in img1[1])
         t = P.ANIMS.get(an.get("template") or "")
         if t and an.get("template") == "bau" and an.get("item"):
             base = g.items()[an["item"]]

@@ -36,7 +36,7 @@ Cada item tem `w` e `h` em pixels do jogo, de 4 a 96. O tamanho vem do jogo: um 
 - `obj.py style --palette-from <imagem>` tira dela a paleta do projeto (32 cores por padrão, `--colors`) e salva a amostra ao lado.
 - `obj.py style --anchor <imagem>` marca o visual aprovado (um `ref1` ou uma folha de objetos aprovada); dali em diante ela é a Imagem 1 no lugar da imagem de acabamento.
 
-Sem âncora, a Imagem 1 é a imagem de acabamento: a de ícones num grupo de ícones (`kind: icone`), e nos outros a do formato da ficha (`arch`), que mostra o nível de detalhe e o contorno daquele tamanho. No `side_chibi_64` ela é o personagem de perfil, que dá o contorno preto e o pixel grande da vista de lado. O prompt manda não copiar nada do que ela mostra.
+Sem âncora, a Imagem 1 é a imagem de acabamento: a de ícones num grupo de ícones (`kind: icone`); nos objetos de cima, a folha de objetos de exemplo (`cards/style/objetos_exemplo.png`), desenhada pelo site sobre uma carta de objetos e guardada como ele desenhou, só recortada, para o site ver o pixel das cartas antes de desenhar e não desenhar mais fino; sem ela, a do formato da ficha (`arch`), que mostra o nível de detalhe e o contorno daquele tamanho. No `side_chibi_64` ela é o personagem de perfil, que dá o contorno preto e o pixel grande da vista de lado. O prompt manda não copiar nada do que ela mostra.
 
 Na ficha, `"style": "<caminho>"` aponta para outro arquivo e `"style": "none"` desliga. Sem estilo, tudo funciona com os padrões (luz de cima à esquerda, contorno escuro, 3 tons).
 

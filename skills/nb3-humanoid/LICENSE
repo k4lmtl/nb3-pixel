@@ -5,8 +5,10 @@ SKILL.md, PROMPTS.md, tools/walk.py, tools/formats.py e tools/prompts.py: escrit
 cards/ e tools/nb3/ vêm da skill nb3-pixel-character-craft:
 - cards/<formato>/<vista>/ (bonecos) e cards/style/chibi_32.png e cozy_48.png
   (os starters jp_urban): CC0 1.0, domínio público.
-- cards/style/studio_64.png: o starter jp_urban de 64 (CC0 1.0), corrigido para este projeto no site
-  do Gemini (o olho que o cabelo cortava) e posto de volta na grade de 64 pelo snapper (tools/snap.py).
+
+cards/style/studio_64_poses.png (a folha de acabamento de 4 poses, no pixel do desenho) e
+cards/style/studio_64.png (a pose de frente dela): personagem original do autor destas skills, gerada para
+este projeto no site do Gemini a partir dos bonecos de 4 poses e acertada à mão na grade de 160x90.
 
 cards/style/side_chibi_64.png (o personagem de perfil): gerado para este projeto no site do
 Gemini e limpo na grade de pixels para esta skill.

@@ -90,7 +90,13 @@ def shape_word(w, h):
     return "square"
 
 
-def _image1(kind):
+def _image1(kind, gen=None):
+    if kind == "native":
+        px = L.px_per_block(gen["aspect"], gen["grid"])
+        return (f"- Image 1 shows example objects drawn at the pixel block size to use (each block about {px:.0f}x{px:.0f}\n"
+                f"  image pixels). Match its block size exactly: the same chunky blocks, never\n"
+                "  smaller ones. Use it also for the outline, the shading and the light direction. Do NOT copy any of its\n"
+                "  objects: draw only the objects listed below.")
     if kind == "item":
         return ("- Image 1 shows the object, already approved. Draw that SAME object in every frame: same shape, size,\n"
                 "  colors, outline and pixel size. Only what the frames below describe changes.")
@@ -128,7 +134,7 @@ def _grid_lock(sheet, style, gen, n, things):
     return "\n".join(lines)
 
 
-def item_sheet(sheet, style, gen, items):
+def item_sheet(sheet, style, gen, items, native=False):
     """Prompt de uma folha de objetos parados: vários numa imagem, um em cada caixa."""
     n = len(gen["boxes"])
     icon = sheet.get("kind") == "icone"
@@ -153,7 +159,7 @@ def item_sheet(sheet, style, gen, items):
     text = f"""{head}
 
 ROLE OF EACH IMAGE:
-{_image1('look')}
+{_image1('native' if native else 'look', gen)}
 - Image 2 gives the ONLY layout: {n} grey boxes on magenta, in {len(rows)} row{'s' if len(rows) > 1 else ''}.
   {rule}
 
@@ -175,7 +181,7 @@ def anim_frames(anim):
     return frames, moves
 
 
-def anim_sheet(sheet, style, gen, anim, what, has_item_image):
+def anim_sheet(sheet, style, gen, anim, what, has_item_image, native=False):
     """Prompt de uma animação curta: os quadros do mesmo objeto, um em cada caixa."""
     frames, moves = anim_frames(anim)
     n = len(frames)
@@ -189,7 +195,7 @@ def anim_sheet(sheet, style, gen, anim, what, has_item_image):
 inside each grey box of Image 2, {order}.
 
 ROLE OF EACH IMAGE:
-{_image1('item' if has_item_image else 'look')}
+{_image1('item' if has_item_image else ('native' if native else 'look'), gen)}
 - Image 2 gives the ONLY layout: {n} grey boxes of the same size ({b['w']}x{b['h']} pixel blocks each) on magenta.
   In every frame the object is exactly {b['w']}x{b['h']} coarse chunky virtual pixel blocks.
   {rule}
