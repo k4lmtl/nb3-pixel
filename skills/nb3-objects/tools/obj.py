@@ -784,7 +784,7 @@ def clean_for_extract(g, gen, image, k, a):
     W = src.shape[1]
     own, _ = g.palette()
     cents = PAL.from_hex(own) if own else None
-    img, info = SN.clean_image(src, k=getattr(a, "cores", 16), palette=cents, dark=SN.DARK[getattr(a, "escuros", "media")],
+    img, info = SN.clean_image(src, k=getattr(a, "cores", 16), palette=cents, dark=SN.DARK[getattr(a, "escuros", "nenhuma")],
                                outline=g.outline(), pixel=W / gen["grid"][0] / k)
     os.makedirs(g.p("out"), exist_ok=True)
     base = os.path.splitext(os.path.basename(image))[0]
@@ -1219,8 +1219,9 @@ def snap_args(p):
                    help="folhas de itens: recorta cada item da folha limpa pelo snapper, no pixel que ele achou; já é o"
                         " padrão quando o site desenhou pixel fino (nos outros casos o snapper limpa a imagem na grade da ficha)")
     p.add_argument("--cores", type=int, default=16, help="quantas cores o snapper usa (padrão 16, como o Pixel Snapper)")
-    p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="media",
-                   help="prioridade para pixels escuros no voto do snapper (padrão media)")
+    p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="nenhuma",
+                   help="prioridade para pixels escuros no voto do snapper (padrão nenhuma: o contorno fica como o site"
+                        " desenhou, escolha do usuário em 21/12; media ou forte engrossam o contorno)")
     p.add_argument("--passos", action="store_true", help="com --snap: grava out/<gen>_snap_passos.png com os quatro passos")
     p.add_argument("--sem-snap", action="store_true",
                    help="extração antiga: lê a imagem como veio, sem o snapper")

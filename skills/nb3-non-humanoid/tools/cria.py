@@ -923,7 +923,7 @@ def clean_for_extract(c, gen, image, a, k=1.0):
     src = rgba(image)
     own, _ = c.palette()
     cents = PAL.from_hex(own) if own else None
-    img, info = SN.clean_image(src, k=auto_colors(c), palette=cents, dark=SN.DARK["media"], outline=c.outline(),
+    img, info = SN.clean_image(src, k=auto_colors(c), palette=cents, dark=SN.DARK["nenhuma"], outline=c.outline(),
                                pixel=src.shape[1] / gen["grid"][0] * k)
     os.makedirs(c.p("out"), exist_ok=True)
     path = c.p("out", f"{gen['id']}_limpa.png")

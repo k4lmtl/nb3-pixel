@@ -92,11 +92,11 @@ def shape_word(w, h):
 
 def _image1(kind, gen=None):
     if kind == "native":
-        px = L.px_per_block(gen["aspect"], gen["grid"])
-        return (f"- Image 1 shows example objects drawn at the pixel block size to use (each block about {px:.0f}x{px:.0f}\n"
-                f"  image pixels). Match its block size exactly: the same chunky blocks, never\n"
-                "  smaller ones. Use it also for the outline, the shading and the light direction. Do NOT copy any of its\n"
-                "  objects: draw only the objects listed below.")
+        # a folha de exemplo é a imagem do site como veio (como a folha de poses da nb3-humanoid): o pixel dela é o que
+        # o site desenha nesta carta, e o extract tira cada item nesse pixel, sem perder o detalhe
+        return ("- Image 1 shows example objects in the project's finished pixel-art look, drawn on a sheet like this one.\n"
+                "  Match its pixel size exactly (the same pixels, never smaller ones), its outline, its shading and its\n"
+                "  light direction. Do NOT copy any of its objects: draw only the objects listed below.")
     if kind == "item":
         return ("- Image 1 shows the object, already approved. Draw that SAME object in every frame: same shape, size,\n"
                 "  colors, outline and pixel size. Only what the frames below describe changes.")

@@ -931,7 +931,8 @@ def snap_clean(c, image, measured, pitch=None):
         kw = {"max_pixel": want * 1.15}
     else:
         kw = {"pixel": want}
-    img, info = SN.clean_image(src, k=k, palette=cents, outline=c.outline(), **kw)
+    # sem prioridade para os escuros: o contorno fica como o site desenhou (escolha do usuário em 21/12)
+    img, info = SN.clean_image(src, k=k, palette=cents, dark=SN.DARK["nenhuma"], outline=c.outline(), **kw)
     path = c.p("out", "limpa", os.path.basename(image))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     Image.fromarray(img).save(path)

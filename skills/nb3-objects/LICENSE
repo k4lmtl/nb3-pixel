@@ -4,7 +4,8 @@ SKILL.md, PROMPTS.md, tools/obj.py, tools/prompts.py, tools/layout.py, tools/est
 tools/palette.py: escritos para esta skill e para a nb3-humanoid.
 
 cards/style/*.png (as imagens de acabamento: objetos, ícones e o personagem de lado): geradas para este
-projeto no site do Gemini e limpas na grade de pixels para esta skill.
+projeto no site do Gemini e limpas na grade de pixels para esta skill. cards/style/objetos_exemplo.png: objetos
+originais gerados no site do Gemini pelo autor destas skills (21/12/2026), guardados como o site desenhou.
 
 tools/grade.py adapta funções de tools/nb3/extract_nb3_strip.py da skill nb3-pixel-character-craft
 (achar a grade virtual, amostrar os blocos, tirar o fundo magenta): licença MIT,
