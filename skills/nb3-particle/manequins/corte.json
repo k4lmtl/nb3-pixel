@@ -1,0 +1,48 @@
+{
+ "nome": "corte",
+ "titulo": "Corte de lâmina",
+ "repete": false,
+ "cheio": 2,
+ "quadros_4": [
+  0,
+  2,
+  3,
+  5
+ ],
+ "movimento": "a lâmina varre num golpe e a cauda dela alcança a ponta",
+ "pintura": {
+  "en": "one single sword slash of light",
+  "cores": {
+   "principal": "azul",
+   "segunda": "violeta"
+  },
+  "cor_en": "White edge, pale cyan and bright blue in the blade, deep blue and violet in the trail",
+  "duracao": 480,
+  "partes": {
+   "rastro": "a fading trail on the inside of the curve, broken into thin streaks",
+   "lâmina": "a crescent of light, thick in the middle and razor thin at both ends, made of long curved streaks",
+   "fio": "the white-hot cutting edge along the outside of the curve",
+   "faíscas": "sparks flying off the lower tip"
+  },
+  "energia": {
+   "cores": {
+    "principal": "eletrico",
+    "segunda": "violeta"
+   }
+  }
+ },
+ "partes": [
+  {"nome": "rastro", "nome_en": "fading trail", "tom": 1, "formas": [
+    {"forma": "arco", "c": [-12, 2], "r": 36, "esp": {"0": 6, "1": 20, "2": 26, "3": 23, "4": 17, "5": 12, "7": 4}, "a0": {"0.0": -116, "1.17": -118, "2.34": -118, "3.51": -112, "4.68": -70, "5.85": -14, "7.02": 40}, "a1": {"0.0": -80, "1.17": -20, "2.34": 40, "3.51": 66, "4.68": 78, "5.85": 84, "7.02": 86}, "ponta": 0.7}
+  ]},
+  {"nome": "lâmina", "nome_en": "blade of light", "tom": 3, "formas": [
+    {"forma": "arco", "c": [-12, 2], "r": 39, "esp": {"0": 8, "1": 19, "2": 21, "3": 17, "4": 11, "6": 3}, "a0": {"0.0": -112, "1.17": -114, "2.34": -112, "3.51": -74, "4.68": -20, "5.85": 24}, "a1": {"0.0": -62, "1.17": 22, "2.34": 72, "3.51": 80, "4.68": 84, "5.85": 86}, "ponta": 0.7, "ate": 6}
+  ]},
+  {"nome": "fio", "nome_en": "white edge", "tom": 5, "formas": [
+    {"forma": "arco", "c": [-12, 2], "r": 44, "esp": {"0": 4, "1": 7, "2": 8, "3": 6, "4": 4, "5": 2}, "a0": {"0.0": -112, "1.17": -114, "2.34": -112, "3.51": -74, "4.68": -20, "5.85": 24}, "a1": {"0.0": -62, "1.17": 22, "2.34": 72, "3.51": 80, "4.68": 84, "5.85": 86}, "ponta": 0.8, "ate": 6}
+  ]},
+  {"nome": "faíscas", "nome_en": "sparks", "tom": 4, "formas": [
+    {"forma": "pedacos", "n": 10, "modo": "fora", "r": [4, 38], "tam": [2, 4], "c": [4, 42], "dir": 60, "abre": 150, "de": 2, "semente": 3}
+  ]}
+ ]
+}

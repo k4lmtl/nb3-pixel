@@ -1,0 +1,63 @@
+{
+ "nome": "gelo",
+ "titulo": "Gelo",
+ "repete": false,
+ "cheio": 4,
+ "quadros_4": [
+  0,
+  2,
+  4,
+  6
+ ],
+ "movimento": "os cristais brotam do chão um depois do outro, seguram e se quebram",
+ "pintura": {
+  "en": "a cluster of ice crystals bursting out of the ground",
+  "cores": {
+   "principal": "gelo",
+   "segunda": "violeta"
+  },
+  "cor_en": "White edges and highlights, pale aqua, bright icy blue and deep blue, with violet in the darkest facets",
+  "duracao": 800,
+  "partes": {
+   "névoa": "low cold mist hugging the ground around the crystals",
+   "cristais de trás": "two tall crystals behind, darker",
+   "cristal do meio": "the tallest crystal, with sharp facets, inner cracks and bright edges",
+   "cristais da frente": "shorter crystals leaning outward in front, with clear facets",
+   "lascas": "small chips of ice"
+  },
+  "energia": {
+   "partes": {
+    "cristal do meio": "the tallest crystal: a few big flat facets, each one a single hard-edged color, bright against dark",
+    "cristais da frente": "shorter crystals leaning outward in front, with the same big flat facets",
+    "névoa": "torn low strands of cold mist hugging the ground around the crystals"
+   }
+  }
+ },
+ "partes": [
+  {"nome": "névoa", "nome_en": "cold mist", "tom": 1, "formas": [
+    {"forma": "bola", "c": [0, 33], "r": {"0": [14, 5], "2": [42, 9], "4": [50, 10], "7": [56, 4]}, "lobos": 9}
+  ]},
+  {"nome": "cristais de trás", "nome_en": "back crystals", "tom": 2, "formas": [
+    {"forma": "gota", "c": [-12, 32], "r": 11, "comp": {"1": 4, "2": 36, "3": 55.120000000000005, "4": 52}, "dir": -108, "perfil": "cristal", "de": 1, "ate": 4.4},
+    {"forma": "gota", "c": [13, 32], "r": 11, "comp": {"1": 4, "2": 35, "3": 53.0, "4": 50}, "dir": -68, "perfil": "cristal", "de": 1, "ate": 4.4},
+    {"forma": "gota", "c": {"5": [-20, -6], "7": [-36, -12]}, "r": {"5": 6, "7": 2.0999999999999996}, "comp": {"5": 18, "7": 7.199999999999999}, "dir": {"5": -120, "7": -70}, "perfil": "cristal", "de": 4.5},
+    {"forma": "gota", "c": {"5": [22, -4], "7": [38, -8]}, "r": {"5": 6, "7": 2.0999999999999996}, "comp": {"5": 18, "7": 7.199999999999999}, "dir": {"5": -50, "7": 0}, "perfil": "cristal", "de": 4.5}
+  ]},
+  {"nome": "cristal do meio", "nome_en": "main crystal", "tom": 4, "formas": [
+    {"forma": "gota", "c": [0, 32], "r": 14, "comp": {"0": 4, "1": 52, "2": 78.44, "3": 74}, "dir": -89, "perfil": "cristal", "de": 0, "ate": 4.4},
+    {"forma": "gota", "c": {"5": [-3, -22], "7": [-12, -40]}, "r": {"5": 7, "7": 2.4499999999999997}, "comp": {"5": 21, "7": 8.4}, "dir": {"5": -100, "7": -50}, "perfil": "cristal", "de": 4.5},
+    {"forma": "gota", "c": {"5": [6, 2], "7": [16, -12]}, "r": {"5": 7, "7": 2.4499999999999997}, "comp": {"5": 21, "7": 8.4}, "dir": {"5": -70, "7": -20}, "perfil": "cristal", "de": 4.5}
+  ]},
+  {"nome": "cristais da frente", "nome_en": "front crystals", "tom": 3, "formas": [
+    {"forma": "gota", "c": [-24, 32], "r": 9, "comp": {"1": 4, "2": 25, "3": 38.160000000000004, "4": 36}, "dir": -135, "perfil": "cristal", "de": 1, "ate": 4.4},
+    {"forma": "gota", "c": [25, 32], "r": 9, "comp": {"1": 4, "2": 25, "3": 38.160000000000004, "4": 36}, "dir": -43, "perfil": "cristal", "de": 1, "ate": 4.4},
+    {"forma": "gota", "c": [8, 32], "r": 8, "comp": {"1": 4, "2": 20, "3": 29.68, "4": 28}, "dir": -74, "perfil": "cristal", "de": 1, "ate": 4.4},
+    {"forma": "gota", "c": {"5": [-32, 14], "7": [-50, 18]}, "r": {"5": 5, "7": 1.75}, "comp": {"5": 15, "7": 6.0}, "dir": {"5": -150, "7": -100}, "perfil": "cristal", "de": 4.5},
+    {"forma": "gota", "c": {"5": [33, 14], "7": [51, 18]}, "r": {"5": 5, "7": 1.75}, "comp": {"5": 15, "7": 6.0}, "dir": {"5": -30, "7": 20}, "perfil": "cristal", "de": 4.5}
+  ]},
+  {"nome": "lascas", "nome_en": "ice chips", "tom": 5, "formas": [
+    {"forma": "pedacos", "n": 12, "modo": "fora", "r": [14, 56], "tam": [2, 4], "c": [0, 10], "dir": -90, "abre": 220, "peso": 22, "de": 5, "semente": 6},
+    {"forma": "pedacos", "n": 6, "modo": "fora", "r": [10, 34], "tam": [2, 3], "c": [0, 28], "dir": -90, "abre": 160, "peso": 10, "de": 0, "ate": 4, "semente": 9}
+  ]}
+ ]
+}

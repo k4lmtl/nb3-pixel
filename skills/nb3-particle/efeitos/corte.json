@@ -1,0 +1,38 @@
+{
+ "nome": "corte",
+ "titulo": "Corte de lâmina",
+ "en": "a sword slash: a crescent of light that sweeps down from upper left to lower right, bright on its outer edge, then breaks into thin streaks",
+ "w": 56,
+ "h": 56,
+ "quadros": 8,
+ "duracao": 400,
+ "repete": false,
+ "cores": {
+  "principal": "gelo"
+ },
+ "brilho": {
+  "raio": 0.12,
+  "forca": 0.7
+ },
+ "regras": [
+  "a meia-lua varre num só sentido",
+  "a borda de fora é a mais clara",
+  "a lâmina some em fios, do começo para o fim do golpe"
+ ],
+ "regras_en": [
+  "The crescent sweeps in one direction only",
+  "Its outer edge is the brightest part",
+  "It breaks into thin streaks from the start of the swing to its end"
+ ],
+ "momentos_en": [
+  [0.13, "the swing begins at the upper left"],
+  [0.4, "the crescent at full length"],
+  [0.65, "the crescent thinning from its tail"],
+  [1, "only a few streaks left at the end of the swing"]
+ ],
+ "aceita": ["UMA COR SÓ"],
+ "camadas": [
+  {"tipo": "corte", "r": 0.93, "angulo": [-160, 60], "grosso": 0.5, "varre": 0.42, "cor": "principal", "semente": 4},
+  {"tipo": "particulas", "ini": 0.3, "fim": 1.0, "move": "radial", "forma": "faisca", "n": 9, "r": [0.75, 1.05], "angulo": [-60, 60], "tam": [2, 1], "tons": [5, 2], "cor": "principal", "semente": 9}
+ ]
+}

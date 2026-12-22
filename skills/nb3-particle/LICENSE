@@ -1,0 +1,19 @@
+nb3-particle
+
+SKILL.md, MANEQUIM.md, PINTURA.md, EFEITOS.md, tools/fx.py, tools/efeitos.py, tools/camadas.py, tools/cores.py,
+tools/analise.py, tools/chave.py, tools/prompts.py, tools/visual.py, tools/energia.py, tools/fios.py, tools/pintura.py, tools/anima.py, tools/gomos.py, tools/vaos.py,
+tools/manequim.py e tools/segue.py, e o que está em efeitos/, receitas/ e manequins/: escritos para esta skill. tools/estilo.py, tools/palette.py e
+tools/doctor.py: os mesmos das skills nb3-humanoid, nb3-non-humanoid, nb3-objects, nb3-scene e nb3-complement.
+
+O método (juntar referências, analisar quadro a quadro, pedir com regras) foi inspirado num vídeo público sobre efeitos em
+pixel art. Nenhuma imagem, efeito ou texto dele vem aqui: os manequins, as guias e os efeitos são desenhados por este
+código, e as pinturas de exemplos/ foram geradas no site do Gemini com os prompts desta skill e animadas por ela.
+
+tools/cores.py usa as matrizes do espaço de cor OKLab, de Björn Ottosson, publicadas em domínio público.
+
+tools/grade.py adapta funções de tools/extract_nb3_strip.py da nb3-pixel-character-craft
+(https://github.com/cayden970207/nb3-pixel-character-craft): licença MIT, com o aviso completo em tools/LICENSE-nb3.
+
+tools/snap.py é uma porta em Python do Sprite Fusion Pixel Snapper
+(https://github.com/Hugo-Dz/spritefusion-pixel-snapper, src/lib.rs), de Hugo Duprez: licença MIT, com o aviso completo em
+tools/LICENSE-pixel-snapper, que deve acompanhar as cópias.

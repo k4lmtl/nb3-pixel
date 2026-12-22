@@ -1,0 +1,51 @@
+{
+ "nome": "carregar",
+ "titulo": "Carregar energia",
+ "repete": true,
+ "cheio": 5,
+ "movimento": "riscos de luz são puxados de todos os lados e a esfera do meio incha",
+ "pintura": {
+  "en": "an energy ball charging up",
+  "cores": {
+   "principal": "azul",
+   "segunda": "rosa"
+  },
+  "cor_en": "White core, pale cyan and electric blue in the ball, violet, magenta and pink in the aura and the streaks",
+  "duracao": 800,
+  "partes": {
+   "riscos": "tapered streaks of light pointing at the ball, being pulled in from all sides",
+   "aura": "a restless aura of short flames all around the ball",
+   "esfera": "a round ball of energy with swirling currents on its surface",
+   "miolo": "its white-hot core",
+   "partículas": "small motes being pulled in"
+  },
+  "energia": {
+   "cores": {
+    "principal": "eletrico",
+    "segunda": "neon"
+   },
+   "partes": {
+    "aura": "a restless aura of short torn ribbons all around the ball",
+    "esfera": "a dark ball of energy with a few bright strands swirling across it"
+   }
+  }
+ },
+ "partes": [
+  {"nome": "riscos", "nome_en": "streaks pulled in", "tom": 2, "formas": [
+    {"forma": "gota", "c": [0, 0], "r": 4.2, "comp": {"0": 4.0, "1": 6.1, "2": 8.2, "3": 10.4, "4": 12.5, "5": 14.6, "6": 16.8, "7": 18.9, "8": 4.0}, "dir": 0, "perfil": "cauda", "volta": {"n": 6, "r": {"0": 45.0, "1": 43.7, "2": 41.4, "3": 38.3, "4": 34.7, "5": 30.7, "6": 26.2, "7": 21.3, "8": 45.0}, "ang": 0}},
+    {"forma": "gota", "c": [0, 0], "r": 4.2, "comp": {"0": 12.5, "1": 14.6, "2": 16.8, "3": 18.9, "4": 4.0, "5": 6.1, "6": 8.2, "7": 10.4, "8": 12.5}, "dir": 0, "perfil": "cauda", "volta": {"n": 6, "r": {"0": 34.7, "1": 30.7, "2": 26.2, "3": 21.3, "4": 45.0, "5": 43.7, "6": 41.4, "7": 38.3, "8": 34.7}, "ang": 30}}
+  ]},
+  {"nome": "aura", "nome_en": "aura", "tom": 3, "formas": [
+    {"forma": "bola", "c": [0, 0], "r": {"0": 19, "4": 24}, "lobos": 9, "onda": 0.2}
+  ]},
+  {"nome": "esfera", "nome_en": "energy ball", "tom": 4, "formas": [
+    {"forma": "bola", "c": [0, 0], "r": {"0": 12, "4": 15}}
+  ]},
+  {"nome": "miolo", "nome_en": "white core", "tom": 5, "formas": [
+    {"forma": "bola", "c": [0, 0], "r": {"0": 6, "4": 9}}
+  ]},
+  {"nome": "partículas", "nome_en": "motes pulled in", "tom": 5, "formas": [
+    {"forma": "pedacos", "n": 10, "modo": "dentro", "r": [20, 58], "tam": [2, 3.4], "semente": 2}
+  ]}
+ ]
+}

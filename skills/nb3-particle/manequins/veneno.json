@@ -1,0 +1,51 @@
+{
+ "nome": "veneno",
+ "titulo": "Veneno",
+ "repete": true,
+ "cheio": 4,
+ "movimento": "a poça fica no lugar, as bolhas incham e estouram e o vapor sobe torto",
+ "pintura": {
+  "en": "a bubbling pool of poison",
+  "cores": {
+   "principal": "veneno",
+   "segunda": "violeta"
+  },
+  "cor_en": "Sickly yellow-green highlights, acid green and dark green in the pool, dark violet in the fumes and the deep parts",
+  "duracao": 960,
+  "partes": {
+   "vapor": "twisting ribbons of toxic fumes rising from the pool",
+   "poça": "a thick, sticky pool with an irregular, dripping edge",
+   "fundo": "the deeper middle of the pool, with slow ripples",
+   "bolhas": "glossy bubbles of different sizes swelling from the pool, each with a bright highlight",
+   "respingos": "small drops popping out of the pool"
+  },
+  "energia": {
+   "partes": {
+    "poça": "a pool with an irregular, dripping edge, in a few flat tones, with curved strands of light and dark on its surface",
+    "bolhas": "bubbles of different sizes swelling from the pool, each one in 3 flat tones with one hard highlight"
+   }
+  }
+ },
+ "partes": [
+  {"nome": "vapor", "nome_en": "toxic fumes", "tom": 1, "formas": [
+    {"forma": "gota", "c": [-22, 26], "r": 7, "comp": 46, "dir": -90, "balanco": 0.16, "fase": {"0": 0.2, "8": 1.2}, "perfil": "cauda"},
+    {"forma": "gota", "c": [2, 26], "r": 7, "comp": 60, "dir": -90, "balanco": 0.16, "fase": {"0": 0.6, "8": 1.6}, "perfil": "cauda"},
+    {"forma": "gota", "c": [24, 26], "r": 7, "comp": 42, "dir": -90, "balanco": 0.16, "fase": {"0": 0, "8": 1}, "perfil": "cauda"}
+  ]},
+  {"nome": "poça", "nome_en": "bubbling pool", "tom": 2, "formas": [
+    {"forma": "bola", "c": [0, 31], "r": {"0": [45, 11], "4": [47, 12]}, "lobos": 10, "onda": 0.12}
+  ]},
+  {"nome": "fundo", "nome_en": "deep center", "tom": 3, "formas": [
+    {"forma": "bola", "c": [2, 31], "r": [30, 6.5], "lobos": 8, "onda": 0.12}
+  ]},
+  {"nome": "bolhas", "nome_en": "bubbles", "tom": 4, "formas": [
+    {"forma": "bola", "c": {"0": [-19, 28.0], "1": [-19, 26.5], "2": [-19, 24.9], "3": [-19, 23.4], "4": [-19, 21.8], "5": [-19, 20.3], "6": [-19, 18.7], "7": [-19, 18.1], "8": [-19, 28.0]}, "r": {"0": 3.6, "1": 5.0, "2": 6.3, "3": 7.6, "4": 8.7, "5": 9.9, "6": 11.0, "7": 0, "8": 3.6}},
+    {"forma": "bola", "c": {"0": [9, 17.9], "1": [9, 16.0], "2": [9, 15.3], "3": [9, 27.0], "4": [9, 25.2], "5": [9, 23.3], "6": [9, 21.5], "7": [9, 19.7], "8": [9, 17.9]}, "r": {"0": 11.7, "1": 13.0, "2": 0, "3": 4.3, "4": 5.9, "5": 7.5, "6": 8.9, "7": 10.3, "8": 11.7}},
+    {"forma": "bola", "c": {"0": [27, 26.2], "1": [27, 25.1], "2": [27, 23.9], "3": [27, 22.8], "4": [27, 21.8], "5": [27, 21.8], "6": [27, 28.4], "7": [27, 27.3], "8": [27, 26.2]}, "r": {"0": 5.0, "1": 5.9, "2": 6.8, "3": 7.6, "4": 0, "5": 0, "6": 3.2, "7": 4.1, "8": 5.0}},
+    {"forma": "bola", "c": {"0": [-4, 30.5], "1": [-4, 29.5], "2": [-4, 28.6], "3": [-4, 27.6], "4": [-4, 26.6], "5": [-4, 25.7], "6": [-4, 25.7], "7": [-4, 31.5], "8": [-4, 30.5]}, "r": {"0": 3.6, "1": 4.4, "2": 5.2, "3": 5.9, "4": 6.6, "5": 0, "6": 0, "7": 2.8, "8": 3.6}}
+  ]},
+  {"nome": "respingos", "nome_en": "drops", "tom": 5, "formas": [
+    {"forma": "pedacos", "n": 8, "modo": "sobe", "r": [32, 34], "tam": [2, 3], "c": [0, 18], "semente": 5}
+  ]}
+ ]
+}

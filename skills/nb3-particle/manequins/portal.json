@@ -1,0 +1,48 @@
+{
+ "nome": "portal",
+ "titulo": "Portal",
+ "repete": true,
+ "cheio": 0,
+ "movimento": "o aro fica no lugar e três braços largos entram girando para o centro escuro",
+ "pintura": {
+  "en": "a standing oval magic portal",
+  "cores": {
+   "principal": "veneno",
+   "segunda": "aqua"
+  },
+  "cor_en": "Pale yellow-green and bright green in the rim, aqua and deep teal in the arms, almost black in the center",
+  "duracao": 960,
+  "partes": {
+   "fundo": "the dark depth inside the portal",
+   "braços": "three wide spiral arms of flowing light, turning inward, each made of many thin strands",
+   "centro": "the dark hole the arms flow into",
+   "aro": "a living rim of energy, uneven, with small flames licking outward",
+   "partículas": "small motes around the portal"
+  },
+  "energia": {
+   "partes": {
+    "aro": "a living rim of energy: torn strands of uneven thickness running around the oval, some of them peeling outward",
+    "centro": "the dark hole the arms flow into, almost black, cut out crisp"
+   }
+  }
+ },
+ "partes": [
+  {"nome": "fundo", "nome_en": "dark inside", "tom": 1, "formas": [
+    {"forma": "bola", "c": [0, 0], "r": [25, 37]}
+  ]},
+  {"nome": "braços", "nome_en": "spiral arms", "tom": 3, "formas": [
+    {"forma": "arco", "c": [0, 0], "r": [22, 33], "esp": 16, "a0": {"0": 0, "8": 120}, "a1": {"0": 190, "8": 310}, "entra": 0.8, "ponta": 0.45},
+    {"forma": "arco", "c": [0, 0], "r": [22, 33], "esp": 16, "a0": {"0": 120, "8": 240}, "a1": {"0": 310, "8": 430}, "entra": 0.8, "ponta": 0.45},
+    {"forma": "arco", "c": [0, 0], "r": [22, 33], "esp": 16, "a0": {"0": 240, "8": 360}, "a1": {"0": 430, "8": 550}, "entra": 0.8, "ponta": 0.45}
+  ]},
+  {"nome": "centro", "nome_en": "dark center", "tom": 0, "formas": [
+    {"forma": "bola", "c": [0, 0], "r": [6, 9]}
+  ]},
+  {"nome": "aro", "nome_en": "rim", "tom": 4, "formas": [
+    {"forma": "arco", "c": [0, 0], "r": [26, 39], "esp": {"0": 8, "4": 10}}
+  ]},
+  {"nome": "partículas", "nome_en": "motes pulled in", "tom": 5, "formas": [
+    {"forma": "pedacos", "n": 12, "modo": "dentro", "r": [24, 58], "tam": [2, 4], "achatado": 1.1, "semente": 6}
+  ]}
+ ]
+}

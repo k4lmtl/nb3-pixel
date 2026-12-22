@@ -1,0 +1,56 @@
+{
+ "nome": "poeira",
+ "titulo": "Poeira de pouso",
+ "repete": false,
+ "cheio": 2,
+ "quadros_4": [
+  0,
+  2,
+  4,
+  6
+ ],
+ "movimento": "bate no chão e rola para os dois lados, sobe um pouco e se desfaz",
+ "pintura": {
+  "en": "a landing dust cloud seen from the side",
+  "cores": {
+   "principal": "poeira",
+   "segunda": "sombra"
+  },
+  "cor_en": "Cream and light sand highlights, warm tan and brown, with a dusky purple-brown in the shadows",
+  "duracao": 640,
+  "partes": {
+   "poeira de trás": "darker puffs behind, higher up",
+   "nuvem da esquerda": "billowing puffs rolling to the left, bright on top and dark below",
+   "nuvem da direita": "billowing puffs rolling to the right, bright on top and dark below",
+   "faixa do chão": "a thin streak of dust skimming the ground",
+   "grãos": "small pebbles and grains thrown up"
+  },
+  "energia": {
+   "partes": {
+    "poeira de trás": "darker puffs behind, higher up, with torn edges",
+    "nuvem da esquerda": "puffs rolling to the left, in 3 flat tones, their edges torn into curling strands",
+    "nuvem da direita": "puffs rolling to the right, in 3 flat tones, their edges torn into curling strands"
+   }
+  }
+ },
+ "partes": [
+  {"nome": "poeira de trás", "nome_en": "back dust", "tom": 1, "formas": [
+    {"forma": "bola", "c": {"0": [-4, 20], "1": [-13, 10], "2": [-20, 4], "3": [-25, 0], "5": [-32, -8], "7": [-36, -14]}, "r": {"0": 7, "1": 13, "2": 15, "3": 14, "5": 8, "7": 0}, "lobos": 7},
+    {"forma": "bola", "c": {"0": [4, 20], "1": [13, 10], "2": [20, 4], "3": [25, 0], "5": [32, -8], "7": [36, -14]}, "r": {"0": 7, "1": 13, "2": 15, "3": 14, "5": 8, "7": 0}, "lobos": 7}
+  ]},
+  {"nome": "nuvem da esquerda", "nome_en": "left puffs", "tom": 3, "formas": [
+    {"forma": "bola", "c": {"0": [-8, 22], "1": [-22, 16], "2": [-34, 13], "3": [-42, 11], "5": [-54, 7], "7": [-62, 2]}, "r": {"0": 9, "1": 15, "2": 18, "3": 18, "5": 12, "7": 4}, "lobos": 8},
+    {"forma": "bola", "c": {"0": [-14, 26], "1": [-36, 23], "2": [-52, 22], "3": [-60, 21], "5": [-71, 18], "7": [-78, 15]}, "r": {"0": 6, "1": 11, "2": 13, "3": 12, "5": 8, "7": 2}, "lobos": 7}
+  ]},
+  {"nome": "nuvem da direita", "nome_en": "right puffs", "tom": 3, "formas": [
+    {"forma": "bola", "c": {"0": [8, 22], "1": [22, 16], "2": [34, 13], "3": [42, 11], "5": [54, 7], "7": [62, 2]}, "r": {"0": 9, "1": 15, "2": 18, "3": 18, "5": 12, "7": 4}, "lobos": 8},
+    {"forma": "bola", "c": {"0": [14, 26], "1": [36, 23], "2": [52, 22], "3": [60, 21], "5": [71, 18], "7": [78, 15]}, "r": {"0": 6, "1": 11, "2": 13, "3": 12, "5": 8, "7": 2}, "lobos": 7}
+  ]},
+  {"nome": "faixa do chão", "nome_en": "ground streak", "tom": 4, "formas": [
+    {"forma": "bola", "c": [0, 31], "r": {"0": [20, 5], "1": [40, 6.5], "2": [54, 6], "3": [62, 4], "4": [66, 2], "5": [66, 0.6]}, "ate": 5}
+  ]},
+  {"nome": "grãos", "nome_en": "pebbles", "tom": 5, "formas": [
+    {"forma": "pedacos", "n": 12, "modo": "fora", "r": [16, 64], "tam": [2, 3.4], "c": [0, 26], "dir": -90, "abre": 170, "peso": 24, "semente": 7}
+  ]}
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "nome": "cometa",
+ "titulo": "Cometa",
+ "repete": true,
+ "cheio": 0,
+ "movimento": "a cabeça fica no lugar e a cauda ondula e corre para trás",
+ "pintura": {
+  "en": "a blazing comet flying to the right",
+  "cores": {
+   "principal": "brasa",
+   "segunda": "violeta"
+  },
+  "cor_en": "White-yellow heart, then gold and orange in the head and the inner tail, turning to coral, magenta and deep violet along the outer tail",
+  "duracao": 800,
+  "partes": {
+   "cauda de fora": "a long, wide tail streaming to the left, made of many curling flame ribbons of different lengths that split and fray at the end",
+   "cauda de dentro": "a hotter tail inside the outer one, brighter and shorter, its streaks all running away from the head",
+   "cabeça": "a round burning head at the front, with licks of fire bending backward over it and a cracked, glowing surface",
+   "miolo": "the hottest spot, near the front of the head",
+   "lascas": "burning chips and droplets of fire torn off the tail"
+  },
+  "energia": {
+   "en": "a dark comet made of raw energy, flying to the right",
+   "cores": {
+    "principal": "neon"
+   },
+   "partes": {
+    "cauda de fora": "long torn ribbons of energy streaming to the left, of very different lengths, spread like a frayed cloth; they split, curl and break into splinters at the far end, and a dark tone fills all the space between them",
+    "cauda de dentro": "a few brighter and thicker ribbons inside the outer tail, running straight back from the head, light strands right against dark ones",
+    "cabeça": "a ball of shadow, almost black and cut out crisp, with lit ribbons wrapped around its edge that peel off backward into the tail",
+    "miolo": "one jagged splash of the lightest color on the front side of the dark ball, broken into 3 or 4 splinters; the only place this light",
+    "lascas": "splinters and single square blocks torn off the tail, each one a single flat color"
+   }
+  }
+ },
+ "partes": [
+  {"nome": "cauda de fora", "nome_en": "outer tail", "tom": 1, "corpo": true, "formas": [
+    {"forma": "gota", "c": [34, 0], "r": 21, "comp": 92, "dir": 180, "perfil": "cauda", "balanco": 0.07, "fase": {"0": 0, "8": 1}}
+  ]},
+  {"nome": "cauda de dentro", "nome_en": "inner tail", "tom": 3, "corpo": true, "formas": [
+    {"forma": "gota", "c": [34, 0], "r": 15, "comp": 66, "dir": 180, "perfil": "cauda", "balanco": 0.07, "fase": {"0": 0.1, "8": 1.1}}
+  ]},
+  {"nome": "cabeça", "nome_en": "head", "tom": 4, "corpo": true, "formas": [
+    {"forma": "bola", "c": [36, 0], "r": {"0": 17, "4": 18.5}, "fios": {"tom": 1, "contraste": 0.8}}
+  ]},
+  {"nome": "miolo", "nome_en": "white-hot heart", "tom": 5, "corpo": true, "formas": [
+    {"forma": "bola", "c": [40, 0], "r": {"0": 8, "4": 10}, "fios": {"rasga": 0.8, "radial": true, "longo": 6}}
+  ]},
+  {"nome": "lascas", "nome_en": "loose sparks", "tom": 4, "formas": [
+    {"forma": "pedacos", "n": 11, "modo": "rastro", "r": [15, 92], "tam": [2, 4], "c": [30, 0], "dir": 180, "semente": 4}
+  ]}
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "nome": "coleta",
+ "titulo": "Coleta de item",
+ "repete": false,
+ "cheio": 3,
+ "quadros_4": [
+  0,
+  2,
+  3,
+  5
+ ],
+ "movimento": "a estrela abre, o anel sai dela e as estrelinhas sobem e se espalham",
+ "pintura": {
+  "en": "a joyful item pickup sparkle",
+  "cores": {
+   "principal": "ouro",
+   "segunda": "aqua"
+  },
+  "cor_en": "White center, pale yellow and gold in the star, mint and aqua in the ring and the small stars",
+  "duracao": 640,
+  "partes": {
+   "anel": "a soft ring of light around the star, made of short curved strokes",
+   "brilho": "a wide warm burst of light behind the star",
+   "estrela": "one big four-point star of pure light, with crisp facets",
+   "estrelinhas": "six small four-point stars around it"
+  },
+  "energia": {
+   "partes": {
+    "brilho": "a wide burst of torn rays behind the star",
+    "anel": "a broken ring of short curved strands around the star"
+   }
+  }
+ },
+ "partes": [
+  {"nome": "anel", "nome_en": "soft ring", "tom": 2, "formas": [
+    {"forma": "arco", "c": [0, 0], "r": {"2": 12, "3": 17, "4": 31, "5": 38, "6": 43}, "esp": {"2": 22, "3": 31, "4": 9, "5": 4, "6": 1.5}, "de": 2, "ate": 6}
+  ]},
+  {"nome": "brilho", "nome_en": "glow burst", "tom": 3, "formas": [
+    {"forma": "estrela", "c": [0, 0], "r0": {"0": 3, "2": 11, "3": 13, "4": 9, "5": 3, "6": 0}, "r1": {"0": 6, "2": 25, "3": 30, "4": 22, "5": 9, "6": 0}, "n": 8, "ang": 22, "ate": 6}
+  ]},
+  {"nome": "estrela", "nome_en": "four-point star", "tom": 5, "formas": [
+    {"forma": "estrela", "c": [0, 0], "r0": {"0": 2, "2": 7, "3": 8, "4": 6, "5": 3, "6": 0}, "r1": {"0": 8, "2": 36, "3": 44, "4": 32, "5": 14, "6": 0}, "n": 4, "fina": 2.2, "ate": 6}
+  ]},
+  {"nome": "estrelinhas", "nome_en": "little stars", "tom": 4, "formas": [
+    {"forma": "estrela", "c": {"1": [0, 0], "7": [0, -12]}, "r0": {"1": 1.5, "3": 3, "5": 2.4, "7": 1.4}, "r1": {"1": 4, "3": 10, "5": 9, "7": 5}, "n": 4, "fina": 2, "de": 1, "volta": {"n": 6, "r": {"1": 12, "3": 34, "5": 44, "7": 50}, "ang": -90}}
+  ]}
+ ]
+}
