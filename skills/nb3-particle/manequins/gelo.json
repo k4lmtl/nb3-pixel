@@ -12,11 +12,7 @@
  "movimento": "os cristais brotam do chão um depois do outro, seguram e se quebram",
  "pintura": {
   "en": "a cluster of ice crystals bursting out of the ground",
-  "cores": {
-   "principal": "gelo",
-   "segunda": "violeta"
-  },
-  "cor_en": "White edges and highlights, pale aqua, bright icy blue and deep blue, with violet in the darkest facets",
+  "cores": {"principal": "gelo"},
   "duracao": 800,
   "partes": {
    "névoa": "low cold mist hugging the ground around the crystals",
@@ -25,14 +21,9 @@
    "cristais da frente": "shorter crystals leaning outward in front, with clear facets",
    "lascas": "small chips of ice"
   },
-  "energia": {
-   "partes": {
-    "cristal do meio": "the tallest crystal: a few big flat facets, each one a single hard-edged color, bright against dark",
-    "cristais da frente": "shorter crystals leaning outward in front, with the same big flat facets",
-    "névoa": "torn low strands of cold mist hugging the ground around the crystals"
-   }
-  }
+  "energia": {"partes": {"cristal do meio": "the tallest crystal: a few big flat facets, each one a single hard-edged color, bright against dark", "cristais da frente": "shorter crystals leaning outward in front, with the same big flat facets", "névoa": "torn low strands of cold mist hugging the ground around the crystals"}, "en": "a cluster of sharp ice crystals thrusting upward"}
  },
+ "fios": {"en": "a cluster of sharp ice crystals thrusting upward", "materia": "cold light", "onde_cor": ["The edges that catch the light are near-white and pale aqua. The big facets are icy cyan and cold blue, and the sides in shadow are dark steel blue."]},
  "partes": [
   {"nome": "névoa", "nome_en": "cold mist", "tom": 1, "formas": [
     {"forma": "bola", "c": [0, 33], "r": {"0": [14, 5], "2": [42, 9], "4": [50, 10], "7": [56, 4]}, "lobos": 9}

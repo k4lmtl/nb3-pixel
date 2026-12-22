@@ -12,11 +12,7 @@
  "movimento": "a estrela abre, o anel sai dela e as estrelinhas sobem e se espalham",
  "pintura": {
   "en": "a joyful item pickup sparkle",
-  "cores": {
-   "principal": "ouro",
-   "segunda": "aqua"
-  },
-  "cor_en": "White center, pale yellow and gold in the star, mint and aqua in the ring and the small stars",
+  "cores": {"principal": "ouro"},
   "duracao": 640,
   "partes": {
    "anel": "a soft ring of light around the star, made of short curved strokes",
@@ -24,13 +20,9 @@
    "estrela": "one big four-point star of pure light, with crisp facets",
    "estrelinhas": "six small four-point stars around it"
   },
-  "energia": {
-   "partes": {
-    "brilho": "a wide burst of torn rays behind the star",
-    "anel": "a broken ring of short curved strands around the star"
-   }
-  }
+  "energia": {"partes": {"brilho": "a wide burst of torn rays behind the star", "anel": "a broken ring of short curved strands around the star"}, "en": "a joyful item pickup sparkle"}
  },
+ "fios": {"en": "a joyful item pickup sparkle", "materia": "light", "onde_cor": ["The big star is near-white and pale yellow. The ring and the small stars are gold, and amber fills the space between the rays."]},
  "partes": [
   {"nome": "anel", "nome_en": "soft ring", "tom": 2, "formas": [
     {"forma": "arco", "c": [0, 0], "r": {"2": 12, "3": 17, "4": 31, "5": 38, "6": 43}, "esp": {"2": 22, "3": 31, "4": 9, "5": 4, "6": 1.5}, "de": 2, "ate": 6}

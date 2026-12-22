@@ -11,12 +11,8 @@
  ],
  "movimento": "desce num quadro, bate no chão e se apaga de cima para baixo",
  "pintura": {
-  "en": "a lightning bolt striking the ground",
-  "cores": {
-   "principal": "azul",
-   "segunda": "violeta"
-  },
-  "cor_en": "White core, pale cyan and electric blue in the bolt, deep blue and violet in the branches and on the ground",
+  "en": "a lightning bolt striking straight down, splashing where it lands",
+  "cores": {"principal": "raio"},
   "duracao": 640,
   "partes": {
    "halo do chão": "a flat pool of light on the ground where the bolt hits",
@@ -27,17 +23,9 @@
    "batida": "a spiky splash of electricity where it hits the ground",
    "faíscas": "electric sparks bouncing up from the ground"
   },
-  "energia": {
-   "cores": {
-    "principal": "eletrico",
-    "segunda": "violeta"
-   },
-   "partes": {
-    "fumacinha": "small torn puffs of dark energy",
-    "raio": "one thick jagged bolt coming down, made of 2 or 3 strands that split and rejoin, with tiny forks snapping off its edges"
-   }
-  }
+  "energia": {"partes": {"fumacinha": "small torn puffs of dark energy", "raio": "one thick jagged bolt coming down, made of 2 or 3 strands that split and rejoin, with tiny forks snapping off its edges"}, "en": "a lightning bolt striking straight down, splashing where it lands"}
  },
+ "fios": {"en": "a lightning bolt striking straight down, splashing where it lands", "materia": "lightning", "onde_cor": ["The bolt is pure white inside, with yellow right around it. Blue is for its outer edges and the forks. The splash on the ground mixes blue strands with yellow ones."]},
  "partes": [
   {"nome": "halo do chão", "nome_en": "ground flash", "tom": 2, "formas": [
     {"forma": "bola", "c": [-3, 30], "r": {"1": [34, 9], "2": [38, 9], "3": [30, 6], "4": [20, 4], "5": [14, 3], "7": [7, 1.5]}, "de": 1}

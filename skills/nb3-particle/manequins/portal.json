@@ -6,11 +6,7 @@
  "movimento": "o aro fica no lugar e três braços largos entram girando para o centro escuro",
  "pintura": {
   "en": "a standing oval magic portal",
-  "cores": {
-   "principal": "veneno",
-   "segunda": "aqua"
-  },
-  "cor_en": "Pale yellow-green and bright green in the rim, aqua and deep teal in the arms, almost black in the center",
+  "cores": {"principal": "portal"},
   "duracao": 960,
   "partes": {
    "fundo": "the dark depth inside the portal",
@@ -19,13 +15,9 @@
    "aro": "a living rim of energy, uneven, with small flames licking outward",
    "partículas": "small motes around the portal"
   },
-  "energia": {
-   "partes": {
-    "aro": "a living rim of energy: torn strands of uneven thickness running around the oval, some of them peeling outward",
-    "centro": "the dark hole the arms flow into, almost black, cut out crisp"
-   }
-  }
+  "energia": {"partes": {"aro": "a living rim of energy: torn strands of uneven thickness running around the oval, some of them peeling outward", "centro": "the dark hole the arms flow into, almost black, cut out crisp"}, "en": "a standing oval magic portal"}
  },
+ "fios": {"en": "a standing oval magic portal", "materia": "magic light", "onde_cor": ["The rim burns in bright cyan and pale ice blue. The arms go from vivid violet to deep violet-blue as they turn inward, and the center is near-black indigo."]},
  "partes": [
   {"nome": "fundo", "nome_en": "dark inside", "tom": 1, "formas": [
     {"forma": "bola", "c": [0, 0], "r": [25, 37]}

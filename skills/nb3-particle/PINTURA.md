@@ -23,11 +23,26 @@ O site do Gemini desenha bem uma imagem e mal uma sequência: num teste real de 
 | Entre os fios | um tom escuro e colorido, nunca o fundo nem preto | tons médios da mesma cor |
 | Vai para o site | a guia rasgada, sozinha | o manequim liso |
 
-**A guia rasgada** (`tools/fios.py`) segura lugar, tamanho, pixel e borda; o texto cuida de cor, contraste e energia. Num teste real, só com texto o pixel veio com 21 px em vez de 12, e a descrição de cada forma saiu ao pé da letra, como desenho animado. Com a guia do buraco negro, o pixel veio com 7,0 px e a pintura cobriu 96% dela. O site copia a forma da guia: num projétil de fitas lisas e compridas, elas voltaram lisas e compridas. Por isso não descreva formas no pedido: mude a guia (`furos`, `longo`, `partida`). As frases de cor de cada efeito ficam em `fios.cor_en` do manequim; sem elas, ou com outras `--colors`, saem das rampas.
+**A cor é a do efeito.** Cada pronto tem a sua rampa, do escuro ao claro; uma rampa pode trocar de cor no meio, a sombra de uma e a luz de outra:
+
+| Efeito | Rampa | Cores |
+|---|---|---|
+| fogo, cometa, explosão | `brasa`, `cometa`, `explosao` | vinho, vermelho, laranja, amarelo, branco quente |
+| impacto, coleta | `impacto`, `ouro` | bronze, amarelo e branco; âmbar e dourado |
+| raio | `raio` | azul por fora, amarelo e branco por dentro |
+| gelo, corte | `gelo`, `aco` | azul-escuro a branco; azul-acinzentado e branco |
+| cura, veneno | `cura`, `toxico` | verde com realce dourado; verde-limão com sombra roxa |
+| poeira | `poeira` | marrom, areia e creme |
+| portal, carregar | `portal`, `eletrico` | violeta e ciano; azul elétrico |
+| projétil, buraco negro | `neon`; `neon` e `eletrico` | roxo e magenta; com azul do outro lado |
+
+`neon` serve a qualquer um, quando o usuário pede. O fundo do pedido é a cor de chave mais longe da rampa, e muda com ela. `BRILHO`, em `tools/cores.py`, diz a cor da luz em volta quando a média da rampa não serve (o raio brilha em azul, a explosão em laranja). **A cor vem pintada do site**: o prompt leva as seis cores em hex e diz onde cada uma fica, nos dois visuais. Para outras cores, `fx.py prompt --colors <rampa>`. O `fx.py recolor` é um extra para o que já foi pintado: a forma é a mesma, e voltar à rampa antiga devolve a pintura igual.
+
+**A guia rasgada** (`tools/fios.py`) segura lugar, tamanho, pixel e borda; o texto cuida de cor, contraste e energia. Num teste real, só com texto o pixel veio com 21 px em vez de 12, e a descrição de cada forma saiu ao pé da letra, como desenho animado. Com a guia do buraco negro, o pixel veio com 7,0 px e a pintura cobriu 96% dela. O site copia a forma da guia: num projétil de fitas lisas e compridas, elas voltaram lisas e compridas. Por isso não descreva formas no pedido: mude a guia (`furos`, `longo`, `partida`). As frases de cor saem da rampa; `fios.onde_cor` do manequim diz onde cada uma fica.
 
 No `energia`, o `check` leva a pintura às cores exatas das rampas, e nenhum quadro tem cor fora delas. No projétil, o `desfaz` do manequim parte a cauda em pedaços que voam para trás. Nos outros que repetem com partes de `corpo` (cometa, fogo), o `animate` ainda parte as pontas da cauda, solta lascas que voam para trás e somem, faz a luz descer pelos fios, o clarão pulsar e o risco aceso dentro do núcleo piscar. Por isso uma pintura com poucas lascas não precisa ser gerada de novo. Se vier com outras cores (o `check` avisa), só a onda e a luz funcionam.
 
-O `check` mede o contraste entre pixels vizinhos: um traço de energia fica acima de 0.07; uma pintura com volume, perto de 0.04. As rampas estão em `fx.py effects`; fogo é `brasa`, gelo é `gelo`, veneno é `veneno`. `segunda` pinta o que está mais longe do ponto mais claro. Se o jogo tem outra referência de estilo, meça com `analyze` e escreva o que ela ensina em `regras_en`: tamanho em pixels, número de tons, contraste e tipo de borda, nunca o desenho dela.
+O `check` mede o contraste entre pixels vizinhos: um traço de energia fica acima de 0.07; uma pintura com volume, perto de 0.04. As rampas estão em `fx.py effects`. `segunda` pinta o que está mais longe do ponto mais claro. Se o jogo tem outra referência de estilo, meça com `analyze` e escreva o que ela ensina em `regras_en`: tamanho em pixels, número de tons, contraste e tipo de borda, nunca o desenho dela.
 
 ## `efeito.json`
 

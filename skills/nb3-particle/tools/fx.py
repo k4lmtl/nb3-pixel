@@ -8,9 +8,10 @@ partes/ (a pintura limpa, o mapa e as partes) e out/ (a folha, o brilho, o .meta
     python fx.py effects                                                 (receitas de pintura, movimentos e efeitos por código)
     python fx.py analyze   --effect pixel_efeitos/x --ref ref.gif [--cols 8 --rows 1] [--crop x,y,w,h]
     python fx.py paint     --effect pixel_efeitos/x --from manequim|buraco_negro|explosao [--look energia|pintado] [--colors neon,eletrico]
-    python fx.py prompt    --effect pixel_efeitos/x                      (a guia e o prompt)
+    python fx.py prompt    --effect pixel_efeitos/x [--colors gelo]      (a guia e o prompt, com as cores pedidas ao site)
     python fx.py check     --effect pixel_efeitos/x [--size 64] [--fine] [--keep]   (confere, limpa e separa em partes)
     python fx.py parts     --effect pixel_efeitos/x                      (mostra as partes de novo, depois de mudar 'onde')
+    python fx.py recolor   --effect pixel_efeitos/x --colors explosao [--to pixel_efeitos/y]   (só o que já foi pintado: troca as cores por código)
     python fx.py animate   --effect pixel_efeitos/x [--frames 4|8|12|16]
     python fx.py status    --effect pixel_efeitos/x
 
@@ -149,7 +150,7 @@ def grava(e, quadros, halos, pasta, nome, n, centro, clarao, extra=None):
 def cmd_effects(a):
     print("RECEITAS DE PINTURA (fx.py paint --from <nome>):")
     for nome in receitas():
-        e = le_pintado(nome)
+        e = le_pintado(os.path.join(RECEITAS, nome + ".json"))
         print(f"  {nome:<14} {e['titulo']}: {'repete' if e['repete'] else 'pintura no pico, toca uma vez'}; partes: {', '.join(p['nome'] for p in e['partes'])}")
     print("MOVIMENTOS de uma parte que se repete ('move'):")
     for t, campos in N.MOVES.items():
@@ -159,7 +160,7 @@ def cmd_effects(a):
         print(f"  {t:<11} {campos or '-'}")
     print("EFEITOS POR CÓDIGO (fx.py new --from <nome>):")
     for nome in E.biblioteca():
-        e = E.ler(nome)
+        e = E.ler(os.path.join(E.SKILL, "efeitos", nome + ".json"))
         print(f"  {nome:<14} {e['titulo']}: {e['w']}x{e['h']}, {'repete' if e['repete'] else 'toca uma vez'}, "
               f"{e['duracao']} ms; camadas: {', '.join(c['tipo'] for c in e['camadas'])}")
     print("CAMADAS (EFEITOS.md diz o que cada campo faz):")
@@ -373,7 +374,7 @@ def receitas():
     return sorted(f[:-5] for f in os.listdir(RECEITAS) if f.endswith(".json")) if os.path.isdir(RECEITAS) else []
 
 
-def halo_de(im, raio, forca, viva_de=0.35):
+def halo_de(im, raio, forca, viva_de=0.35, luz=None):
     q = K.Quadro(im.shape[1], im.shape[0])
     q.rgb, q.a = im[..., :3], im[..., 3] > 0
     h, s, v = C.matiz(im[..., :3])
@@ -383,6 +384,8 @@ def halo_de(im, raio, forca, viva_de=0.35):
     viva = q.a & (s > viva_de) & (v > 0.4)
     media = cheia[viva].mean(0) if viva.any() else cheia[q.a].mean(0) if q.a.any() else np.zeros(3)
     q.halo = np.where((s > viva_de)[..., None], cheia, media)
+    if luz:
+        q.halo = 0.25 * q.halo + 0.75 * np.array(C.rgb(luz), float)
     return K.brilho(q, raio, forca, 28 if viva_de > 0.4 else None)
 
 
@@ -527,7 +530,7 @@ def efeito_do_manequim(d, m):
     else:
         e = {"nome": "", "titulo": m["titulo"], "tipo": "pintura", "en": pt.get("en", "ESCREVA: o efeito, em inglês"), "quadros": 8,
              "duracao": pt.get("duracao", 800), "repete": m["repete"], "cores": pt.get("cores", {"principal": "ouro"}),
-             "cor_en": pt.get("cor_en", "ESCREVA: as cores em inglês, do escuro ao claro, e onde cada uma fica"), "formato": "16:9",
+             "cor_en": pt.get("cor_en") or VI.cor_pintado(pt.get("cores", {"principal": "ouro"}), (m.get("fios") or {}).get("onde_cor") or ()), "formato": "16:9",
              "grade": list(M.GRADE), "ocupa": [], "brilho": {"raio": 0.14, "forca": 0.85}, "regras": [m["movimento"]], "partes": []}
         if pt.get("energia"):
             e["energia"] = pt["energia"]
@@ -579,7 +582,7 @@ def veste(e, visual, cores=None, grade=None):
         e["cores"] = dict(zip(("principal", "segunda"), nomes[:2]))
         [C.rampa(c) for c in nomes]
     if cores or visual == "energia" != antes:
-        e["cor_en"] = VI.cor_en(e["cores"], *([x["segunda"]] if x.get("segunda") else []))
+        e["cor_en"] = VI.cor_en(e["cores"], *([x["segunda"]] if x.get("segunda") else [])) if visual == "energia" else VI.cor_pintado(e["cores"])
 
 
 def cmd_paint(a):
@@ -622,6 +625,14 @@ def cmd_prompt(a):
     d = os.path.dirname(e["_path"])
     if d == os.path.abspath(RECEITAS):
         raise SystemExit("crie o efeito antes: fx.py paint --effect pixel_efeitos/<nome> --from " + e["nome"])
+    if a.colors:                                                     # outra cor: é o pedido ao site que muda, e o fundo com ele
+        nomes = [c.strip() for c in a.colors.split(",") if c.strip()]
+        if not 1 <= len(nomes) <= 2:
+            raise SystemExit("--colors leva uma ou duas rampas (fx.py effects lista)")
+        [C.rampa(c) for c in nomes]
+        e["cores"] = dict(zip(("principal", "segunda"), nomes))
+        e["cor_en"] = VI.cor_en(e["cores"]) if e.get("visual") == "energia" else VI.cor_pintado(e["cores"])
+        grava_pintado(e, os.path.join(d, "efeito.json"))
     ch, dist = chave_da(e)
     st = ES.find_and_load(d)
     txt = ""
@@ -673,10 +684,11 @@ def cmd_check(a):
         print("CHECK: GERAR DE NOVO (FUNDO)")
         return
     ch, _ = chave_da(e)
-    if np.abs(k - np.array(CH.CHAVES[ch])).max() > 60:
+    velho = chave_da({**e, "cores": e["cores_da_pintura"]})[0] if e.get("cores_da_pintura") else ch
+    if min(np.abs(k - np.array(CH.CHAVES[c])).max() for c in (ch, velho)) > 60:
         nota.append(f"o fundo não é o {ch} pedido; usei a cor que veio")
-        if np.ptp(k) < 110:
-            nota.append("fundo sem cor viva: veja se ele não ficou preso nos vãos nem comeu o desenho")
+    if min(np.abs(k - np.array(CH.CHAVES[c])).max() for c in (ch, velho)) > 60 and np.ptp(k) < 110:
+        nota.append("fundo sem cor viva: veja se ele não ficou preso nos vãos nem comeu o desenho")
     pede = W / e["grade"][0]
     per, claro = Z.pixel_de(img, pede)
     z = max(1, round(pede / per)) if claro else 1
@@ -706,7 +718,8 @@ def cmd_check(a):
         print(f"VÁRIOS: {nd} desenhos lado a lado; o pedido é uma pintura só")
         erro.append("VÁRIOS")
     man = manequim_de(d)
-    orbita = bool(man) and (man.get("fios") or {}).get("tipo") == "orbita" and e.get("visual") == "energia"
+    tipo = (man.get("fios") or {}).get("tipo") if man and e.get("visual") == "energia" else None
+    proprio, orbita = bool(tipo), tipo == "orbita"                   # guias com campo próprio: a animação delas não separa partes
     oy, ox = np.nonzero(q[..., 3].any(1))[0][0], np.nonzero(q[..., 3].any(0))[0][0]
     H0, W0 = q.shape[:2]
     q = Z.recorta(q, 1)
@@ -717,6 +730,11 @@ def cmd_check(a):
     q = Z.cores_de(q, a.colors or (28 if orbita else VI.CORES[e.get("visual", "pintado")]))
     if e.get("visual") == "energia" and not orbita:
         q, bate = EG.leva(q, e["cores"])
+        if bate < 0.9 and e.get("cores_da_pintura"):                     # a pintura veio nas cores antigas, e o efeito foi recolorido depois
+            q, bate = EG.leva(q, e["cores_da_pintura"])
+            if bate >= 0.9:
+                q = C.recolore(q, e["cores_da_pintura"], e["cores"])
+                print("recolorida: " + nomes_de(e["cores_da_pintura"]) + " para " + nomes_de(e["cores"]))
         print(f"cores pedidas: {100 * bate:.0f}% do desenho" + ("; levei tudo às cores exatas das rampas" if bate >= 0.9 else ""))
         if bate < 0.9:
             nota.append("veio com outras cores; a luz corre por mistura, sem os degraus e as lascas do visual energia")
@@ -740,20 +758,20 @@ def cmd_check(a):
     folga = max(3, round((0.24 if e.get("visual") == "energia" else 0.09) * max(w, h))) if e["repete"] else max(3, round(0.46 * max(w, h)))
     seg = man if any((x.get("onde") or {}).get("manequim") for x in e["partes"]) else None
     enc = F.registra(q, man, e["grade"], exato) if exato and e.get("visual") == "energia" else None
-    if orbita and not enc:
+    if proprio and not enc:
         nota.append("a pintura saiu do lugar da guia; leio as partes pela forma, e o movimento é o mais simples")
-        orbita = False
+        proprio = orbita = False
     if seg:
         folga = max(folga, SG.folga(seg, enc or SG.encaixa(q, seg)))
     q = np.pad(q, ((folga, folga), (folga, folga), (0, 0)))
     if enc:
         enc = (enc[0], enc[1] + folga, enc[2] + folga)
         print(f"a pintura ficou no lugar da guia: {100 * F.cobre(q, man, e['grade'], enc):.0f}% de sobreposição")
-    if orbita:
+    if proprio:
         Image.fromarray(q).save(os.path.join(p, "limpa.png"))
         e["encaixe"] = [round(float(x), 4) for x in enc]
         grava_pintado(e, os.path.join(d, "efeito.json"))
-        print("CHECK OK" + (f", mas olhe ({'; '.join(nota)})" if nota else "") + "; as partes vêm da órbita da guia, não há o que separar: rode fx.py animate")
+        print("CHECK OK" + (f", mas olhe ({'; '.join(nota)})" if nota else "") + "; o movimento vem da própria guia, não há partes a separar: rode fx.py animate")
         return
     e.pop("encaixe", None)
     nuc = Z.acha_nucleo(q) if any(x.get("papel") == "nucleo" for x in e["partes"]) else None
@@ -786,6 +804,38 @@ def cmd_check(a):
         for x in aviso:
             print("PARTES, OLHE:", x)
     mostra_partes(d, e)
+
+
+def nomes_de(cores):
+    return " e ".join(v if isinstance(v, str) else "cores à mão" for v in cores.values())
+
+
+def cmd_recolor(a):
+    """Troca as cores de uma pintura conferida, sem gerar de novo: cada tom vai para o mesmo degrau da rampa nova."""
+    e = le_pintado(a.effect)
+    d = os.path.dirname(e["_path"])
+    carrega_limpa(d)
+    nomes = [c.strip() for c in a.colors.split(",") if c.strip()]
+    if not 1 <= len(nomes) <= 2:
+        raise SystemExit("--colors leva uma ou duas rampas (fx.py effects lista)")
+    [C.rampa(c) for c in nomes]
+    if a.to:
+        novo = pasta_de(a.to)
+        if os.path.exists(novo):
+            raise SystemExit(f"já existe: {novo}")
+        shutil.copytree(d, novo, ignore=shutil.ignore_patterns("out", "out_*"))
+        d, e["nome"] = novo, os.path.basename(novo)
+    velhas = e["cores"]
+    e["cores"] = dict(zip(("principal", "segunda"), nomes))
+    if len(e["cores"]) > len(velhas):
+        print("OLHE: a pintura tem uma família de cor só; a segunda rampa não entra")
+    q = C.recolore(carrega_limpa(d), velhas, e["cores"])
+    Image.fromarray(q).save(os.path.join(d, "partes", "limpa.png"))
+    e.setdefault("cores_da_pintura", velhas)
+    e["cor_en"] = VI.cor_en(e["cores"]) if e.get("visual") == "energia" else VI.cor_pintado(e["cores"])
+    grava_pintado(e, os.path.join(d, "efeito.json"))
+    print(f"{d}: {nomes_de(velhas)} para {nomes_de(e['cores'])}; o brilho acompanha")
+    print("RECOLOR OK; rode fx.py animate")
 
 
 def carrega_limpa(d):
@@ -823,7 +873,7 @@ def cmd_animate(a):
     n = a.frames or e["quadros"]
     q = carrega_limpa(d)
     man = manequim_de(d)
-    orbita = bool(man) and (man.get("fios") or {}).get("tipo") == "orbita" and e.get("visual") == "energia" and e.get("encaixe")
+    orbita = (man.get("fios") or {}).get("tipo") if man and e.get("visual") == "energia" and e.get("encaixe") else None
     if not orbita and not all(x.get("onde") for x in e["partes"]):
         sem = [x["nome"] for x in e["partes"] if not x.get("onde")]
         print("OLHE: sem 'onde', não entram na animação: " + ", ".join(sem))
@@ -843,7 +893,7 @@ def cmd_animate(a):
         pw = np.maximum(L, 1) ** 2
         cx, cy = float((xs * pw).sum() / pw.sum()) + 0.5, float((ys * pw).sum() / pw.sum()) + 0.5
     if orbita:
-        qs, cl = F.anima_orbita(q, man["fios"], e["encaixe"], n), None
+        qs, cl = F.anima_estouro(q, e["cores"], e["encaixe"], n) if orbita == "estouro" else (F.anima_orbita(q, man["fios"], e["encaixe"], n), None)
     elif man and any(p.get("move") == "segue" or p.get("fim") == "segue" for p in e["partes"]):
         qs, cl = SG.anima(q, man, tuple(e["encaixe"]), masc, n, e["cores"] if e.get("visual") == "energia" else None), None
     elif e["repete"]:
@@ -864,7 +914,8 @@ def cmd_animate(a):
     y0, y1, x0, x1 = max(0, yy.min() - f), yy.max() + 1 + f, max(0, xx.min() - f), xx.max() + 1 + f
     qs = [x[y0:y1, x0:x1] for x in qs]
     h, w = qs[0].shape[:2]
-    halos = [halo_de(x, raio, forca, 0.5 if neon else 0.35) for x in qs]
+    luz = C.BRILHO.get(next((v for v in e["cores"].values() if isinstance(v, str)), "")) if neon else None
+    halos = [halo_de(x, raio, forca, 0.5 if neon else 0.35, luz) for x in qs]
     pasta = os.path.join(d, "out" if n == e["quadros"] else f"out_{n}q")
     extra = {"origem": "pintura única do Gemini, animada por código"}
     if not e["repete"]:
@@ -946,7 +997,8 @@ def main():
     p.add_argument("--frames", type=int, choices=E.QUADROS)
     p.add_argument("--look", choices=VI.VISUAIS, help="o visual: energia (padrão: pixel grosso, fitas rasgadas, poucas cores) ou pintado")
     p.add_argument("--colors", help="uma ou duas rampas: neon, ou neon,eletrico (fx.py effects lista)")
-    novo("prompt", cmd_prompt, "o prompt da pintura única")
+    p = novo("prompt", cmd_prompt, "a guia e o prompt da pintura única")
+    p.add_argument("--colors", help="pede ao site outras cores: uma rampa, ou duas (fx.py effects lista)")
     p = novo("check", cmd_check, "confere a pintura, tira o fundo e separa em partes")
     p.add_argument("--image")
     p.add_argument("--size", type=int, help="reduz o desenho para este lado maior, em pixels")
@@ -954,6 +1006,9 @@ def main():
     p.add_argument("--fine", action="store_true", help="fica com o pixel fino que o site desenhou")
     p.add_argument("--fill", action="store_true", help="fecha os vãos vazios em volta do núcleo")
     p.add_argument("--keep", action="store_true", help="mantém o 'onde' que já está em efeito.json")
+    p = novo("recolor", cmd_recolor, "troca por código as cores de uma pintura pronta; para o site pintar com outras, prompt --colors")
+    p.add_argument("--colors", required=True, help="a rampa nova, ou duas (fx.py effects lista)")
+    p.add_argument("--to", help="grava numa pasta nova e deixa esta como está")
     novo("parts", cmd_parts, "mostra as partes com o 'onde' atual")
     p = novo("animate", cmd_animate, "anima as partes e monta a folha")
     p.add_argument("--frames", type=int, choices=E.QUADROS)

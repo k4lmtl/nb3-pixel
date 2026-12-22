@@ -1,6 +1,9 @@
 """O prompt da pintura única para o site grátis, montado do efeito.json. Em inglês, como nas outras skills nb3."""
 
+import numpy as np
+
 import chave as K
+import cores as C
 import visual as V
 
 
@@ -8,10 +11,14 @@ def _hex(c):
     return "#%02X%02X%02X" % tuple(int(v) for v in c)
 
 
-def _proibe(ch, dist):
+def _proibe(ch, dist, cores):
     """As cores vizinhas do fundo também não entram, a menos que o efeito precise delas."""
-    viz = {"magenta": "no pure pink-violet", "verde": "no other green", "ciano": "no green and no blue", "azul": "no other blue"}[ch]
-    return f"No {K.EN[ch]}" + (f", {viz}" if dist >= 75 else "") + " inside the effect itself."
+    if ch == "ciano":                                                      # o verde de um veneno e o azul de um raio ficam
+        rs = np.concatenate([C.rampa(v) for v in cores.values()])
+        viz = " and ".join("no " + K.EN[c] for c in ("verde", "azul") if K.distancia(rs, c) > 45)
+    else:
+        viz = {"magenta": "no pure pink-violet", "verde": "no other green", "azul": "no other blue"}[ch]
+    return f"No {K.EN[ch]}" + (f", {viz}" if viz and dist >= 75 else "") + " inside the effect itself."
 
 
 def pintura(e, ch, dist, px, estilo_txt="", man=None):
@@ -58,7 +65,7 @@ COLOR:
 STRICT GRID LOCK:
 - The whole image is ONE {gw}x{gh} grid of coarse virtual pixel blocks: each block is about {px:.0f}x{px:.0f} image pixels, a crisp solid square. ZERO sub-pixel lines, no detail smaller than one block, ZERO anti-aliasing, ZERO blur.
 - The whole effect is about {w} blocks wide and {h} blocks tall, {onde}.
-- 100% flat solid {_hex(K.CHAVES[ch])} {K.EN[ch]} background, only AROUND the effect, never inside it. {_proibe(ch, dist)}
+- 100% flat solid {_hex(K.CHAVES[ch])} {K.EN[ch]} background, only AROUND the effect, never inside it. {_proibe(ch, dist, e["cores"])}
 - ZERO stars, ZERO scenery, ZERO characters, ZERO ground, ZERO frame borders, ZERO text or numbers."""
 
 
@@ -71,26 +78,38 @@ def rasgada(e, ch, dist, px, man, estilo_txt=""):
     fino = gw > 150
     tam = (f"the size of the square pixels: they are {'SMALL' if fino else 'BIG'}, the whole image is one {gw}x{gh} grid of {px:.0f}x{px:.0f} blocks. "
            + ("Do not enlarge the drawing and do not make the pixels bigger" if fino else "Every block is one crisp square: no detail smaller than a block, and do not enlarge the drawing"))
-    fluxo = f.get("fluxo_en", "Turn the rough noise into clean, sharp, flowing strands of energy that run the way they already run in the sketch, "
+    fluxo = f.get("fluxo_en", f"Turn the rough noise into clean, sharp, flowing strands of {f.get('materia', 'energy')} that run the way they already run in the sketch, "
                               "brilliant ones right against deep dark ones. Let them come loose, curl and snap at the edges.")
-    if f.get("cor_en") and list(e["cores"].values()) == f.get("cores", list((x.get("cores") or {}).values()) or list(e["cores"].values())):
-        cor = list(f["cor_en"])
+    fam = list(e["cores"].values())
+    dele = fam == (f.get("cores") or list((x.get("cores") or (man.get("pintura") or {}).get("cores") or {}).values()))       # as frases do manequim valem com as cores dele
+    outra = next((o for o in f.get("outras_cores") or [] if o["cores"] == fam), {})
+    pronta = f.get("cor_en") if dele else outra.get("cor_en")
+    en = ("" if dele else outra.get("en") or f.get("en_sem_cor")) or f.get("en") or e["en"].strip().rstrip(".")
+    if "neon" not in fam:
+        en = en.replace("neon ", "")
+    if pronta:
+        cor = list(pronta)
     else:
-        fam = list(e["cores"].values())
         t = V._tons(fam[0])
-        cor = [f"White in the sketch becomes {t[5]}, and light gray becomes {t[4]}.",
+        cor = ([] if len(fam) > 1 else ["Six flat colors, nothing in between: " + ", ".join(t) + "."])
+        cor += [f"White in the sketch becomes {t[5]}, and light gray becomes {t[4]}.",
                f"Mid grays become {t[3]} and {t[2]}: together they are most of the drawing.",
                f"Dark gray becomes {t[1]}, always clearly colored. Black stays {t[0]}."]
         if len(fam) > 1:
             u = V._tons(fam[1])
             cor.append(f"{(x.get('segunda') or 'The parts farthest from the hottest spot change')} to a second family, light for light and dark for dark: {u[4]}, {u[3]}, {u[2]}, {u[1]}.")
-        cor.append("The light is uneven: the hottest zone burns, and from there it falls off fast into the dark tones.")
-    cor.append("Colors are saturated and glowing, never gray, never pastel all over. No gray from the sketch remains.")
+        cor += (f.get("onde_cor") or []) if dele else []
+        cor.append("The light is uneven: the brightest zone stands out, and from there it falls off fast into the dark tones.")
+    s = np.concatenate([C.matiz(C.rampa(v)[1:4])[1] for v in fam])
+    if np.median(s) < 0.6:                                               # poeira, aço: pedir cor viva aqui muda a paleta
+        cor.append("Keep exactly these muted colors, solid and clean, with strong contrast between light and dark. Do not make them more vivid, and leave none of the neutral gray from the sketch.")
+    else:
+        cor.append("Colors are saturated and glowing, never gray, never pastel all over. No gray from the sketch remains.")
     fura = f.get("furos") or any((q.get("fios") or {}).get("furos") for p in man["partes"] for q in p["formas"])
-    vaos = ("Where the sketch shows green between the torn pieces, the green stays: clean gaps, with hard edges." if fura else
-            "Inside the effect there is no green: between the bright strands there is always a dark strand.")
+    vaos = (f"Where the sketch shows {K.EN[ch]} between the torn pieces, the {K.EN[ch]} stays: clean gaps, with hard edges." if fura else
+            f"Inside the effect there is no {K.EN[ch]}: between the bright strands there is always a dark strand.")
     quando = "" if e["repete"] else " It shows the peak moment, the biggest and brightest instant."
-    return f"""Repaint IMAGE 1 as a finished pixel-art game effect: {f.get('en') or e['en'].strip().rstrip('.')}. Same {e['formato']} image, one single drawing.{quando}
+    return f"""Repaint IMAGE 1 as a finished pixel-art game effect: {en}. Same {e['formato']} image, one single drawing.{quando}
 
 IMAGE 1 is a gray sketch. Keep from it:
 - the position, the size, the direction and the proportions of everything, with the same empty space around it

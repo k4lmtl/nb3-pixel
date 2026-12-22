@@ -48,7 +48,7 @@
   {"nome": "soltas", "papel": "soltas", "nome_en": "debris", "en": "10 to 14 small chunks of matter in orbit outside the disc, each one 2 to 4 blocks wide", "move": "orbita", "sentido": -1, "atras": true},
   {"nome": "núcleo", "papel": "nucleo", "nome_en": "core", "en": "a perfectly round pitch-black sphere in the exact center of the image, completely flat black inside", "move": "parado"},
   {"nome": "disco e arco", "papel": "disco", "nome_en": "disc and arch", "en": "one continuous flow of hot matter. In front, a wide, flat, tilted disc crosses the lower third of the core. At both sides its streaks curve up and wrap over the top of the core as a thick arch that fills all the space down to the rim. It is made of many long, thin, curved streaks that follow the orbit, light and dark side by side, with darker streaks of the same colors between the bright ones. The streaks are brightest near the core, get deeper toward the outside, and break into loose wisps at both ends of the disc", "move": "flui", "forca": 1.5},
-  {"nome": "aro", "papel": "aro", "nome_en": "rim", "en": "a thin bright ring of white-gold light hugging the core. The arch begins right at its outer edge", "move": "flui", "fios": 2, "riscos": [4, 4], "forca": 0.6},
+  {"nome": "aro", "papel": "aro", "nome_en": "rim", "en": "a thin bright ring of the lightest color hugging the core. The arch begins right at its outer edge", "move": "flui", "fios": 2, "riscos": [4, 4], "forca": 0.6},
   {"nome": "anel de baixo", "papel": "anel", "nome_en": "lower arc", "en": "the same flow seen under the core: a curved band of thin streaks that comes out from below the front of the disc and starts right at the rim", "move": "flui", "fios": 7, "riscos": [6, 5], "forca": 1.3}
  ]
 }

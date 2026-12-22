@@ -6,11 +6,7 @@
  "movimento": "a cabeça fica no lugar e a cauda ondula e corre para trás",
  "pintura": {
   "en": "a blazing comet flying to the right",
-  "cores": {
-   "principal": "brasa",
-   "segunda": "violeta"
-  },
-  "cor_en": "White-yellow heart, then gold and orange in the head and the inner tail, turning to coral, magenta and deep violet along the outer tail",
+  "cores": {"principal": "cometa"},
   "duracao": 800,
   "partes": {
    "cauda de fora": "a long, wide tail streaming to the left, made of many curling flame ribbons of different lengths that split and fray at the end",
@@ -19,20 +15,9 @@
    "miolo": "the hottest spot, near the front of the head",
    "lascas": "burning chips and droplets of fire torn off the tail"
   },
-  "energia": {
-   "en": "a dark comet made of raw energy, flying to the right",
-   "cores": {
-    "principal": "neon"
-   },
-   "partes": {
-    "cauda de fora": "long torn ribbons of energy streaming to the left, of very different lengths, spread like a frayed cloth; they split, curl and break into splinters at the far end, and a dark tone fills all the space between them",
-    "cauda de dentro": "a few brighter and thicker ribbons inside the outer tail, running straight back from the head, light strands right against dark ones",
-    "cabeça": "a ball of shadow, almost black and cut out crisp, with lit ribbons wrapped around its edge that peel off backward into the tail",
-    "miolo": "one jagged splash of the lightest color on the front side of the dark ball, broken into 3 or 4 splinters; the only place this light",
-    "lascas": "splinters and single square blocks torn off the tail, each one a single flat color"
-   }
-  }
+  "energia": {"en": "a blazing comet of torn fire, flying to the right", "partes": {"cauda de fora": "long torn ribbons of energy streaming to the left, of very different lengths, spread like a frayed cloth; they split, curl and break into splinters at the far end, and a dark tone fills all the space between them", "cauda de dentro": "a few brighter and thicker ribbons inside the outer tail, running straight back from the head, light strands right against dark ones", "cabeça": "a ball of shadow, almost black and cut out crisp, with lit ribbons wrapped around its edge that peel off backward into the tail", "miolo": "one jagged splash of the lightest color on the front side of the dark ball, broken into 3 or 4 splinters; the only place this light", "lascas": "splinters and single square blocks torn off the tail, each one a single flat color"}}
  },
+ "fios": {"en": "a blazing comet of torn fire, flying to the right", "materia": "fire", "onde_cor": ["The hot spot in the head is near-white, with amber and orange around it. The tail starts orange, turns red, and ends dark crimson at the far tips."]},
  "partes": [
   {"nome": "cauda de fora", "nome_en": "outer tail", "tom": 1, "corpo": true, "formas": [
     {"forma": "gota", "c": [34, 0], "r": 21, "comp": 92, "dir": 180, "perfil": "cauda", "balanco": 0.07, "fase": {"0": 0, "8": 1}}

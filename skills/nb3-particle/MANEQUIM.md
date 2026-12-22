@@ -11,7 +11,7 @@ As medidas são blocos da grade do site, **192x108**, a partir do centro: `x` pa
 | `cheio` | o quadro (0 a 7) com todas as partes à mostra e o maior tamanho: é o que o site pinta |
 | `quadros_4` | no que toca uma vez, os quatro quadros que contam a história, com o `cheio` entre eles |
 | `partes` | de trás para a frente: `nome`, `nome_en`, `tom` (0 quase preto a 5 quase branco) e `formas` |
-| `pintura` | opcional, já para o `paint`: `en`, `cores`, `cor_en`, `duracao` o `en` de cada parte e `energia` (o que muda em `en`, `cores` e `partes` nesse visual) |
+| `pintura` | opcional, já para o `paint`: `en`, `cores` (a rampa do efeito, nos dois visuais), `duracao`, o `en` de cada parte e `energia` (o que muda em `en` e `partes` nesse visual) |
 
 Numa parte de efeito que repete, `"corpo": true` diz que ela é encostada nas outras com `corpo` e se deforma junto: cauda de fora, cauda de dentro e cabeça de um cometa, ou as camadas de uma chama. A pintura inteira ondula num movimento só, com os fios inteiros; as `bola` ficam firmes e só a luz delas pulsa. Sem isso, cada parte anda sozinha e os fios quebram na divisa.
 
@@ -41,17 +41,20 @@ Numa parte de efeito que repete, `"corpo": true` diz que ela é encostada nas ou
 | `furos` | 0 a 1: buracos no corpo, para cauda e fumaça; fica 0 no que não pode ter vão |
 | `contraste`, `luz` | o salto entre fios vizinhos (1.15) e o quanto a base é mais clara que a ponta (0.7) |
 | `tom` | outro cinza só na guia, numa forma |
-| `radial` | numa bola, fios do meio para fora; sem ele, em volta. Explosão é sempre `radial` |
+| `radial` | numa bola, fios do meio para fora; sem ele, em volta. Para o que estoura |
 | `soltas`, `retalhos`, `vento` | quantas lascas se soltam (14), se há pedaços maiores, e para que lado (graus); no manequim |
 | `partida` | 0 a 8: a guia já sai com a cauda partida, na hora dada do movimento `desfaz` (6 é um bom valor; ainda não passou pelo site) |
-| `en`, `fluxo_en`, `cor_en`, `cores` | o texto do pedido: o que é, como o ruído vira traço, e as frases de cor, que valem com aquelas `cores` |
+| `en`, `materia`, `fluxo_en` | o texto do pedido: o que é (sem cor, que muda com `--colors`), de que são os fios (`fire`, `dust`; sem ela, `energy`) ou a frase inteira de como o ruído vira traço |
+| `onde_cor` | uma ou duas frases em inglês: onde fica cada cor da rampa. Só entram quando as cores são as do manequim |
+| `cor_en`, `cores`, `outras_cores`, `en_sem_cor` | para escrever à mão todas as frases de cor de uma rampa, e as de outra que o efeito também usa; e o `en` para as rampas que não têm frases |
 | `tipo: "orbita"` | o buraco negro: um disco inclinado com campo próprio (`nucleo`, `dentro`, `fora`, `inclina`, `achata`) |
+| `tipo: "estouro"` | a explosão no auge: massas desiguais jogadas para fora, já se soltando (`raio`, `massas`, `pedacos`, `semente`: outra semente, outro desenho). O `animate` faz clarão, abertura, a pintura, e pedaços que voam sem girar até sumir |
 
 **`"desfaz": {"anda": 16, "rasga": 0.6}`**, no manequim que repete e tem `corpo`: no visual `energia`, a cauda não ondula. Ela corre para trás `anda` pixels por volta (múltiplo de 8), parte-se em pedaços que somem, e a cabeça (as `bola` e o `arco` em volta) fica parada, com a luz correndo pelo anel. `dir` é para onde ela corre (180, para a esquerda). Use em projétil e no que se rasga no ar; fita que ondula inteira parece braço.
 
 Olhe a guia em tamanho pequeno. Um círculo claro dentro de um círculo escuro vira olho, e cauda com duas pontas iguais vira peixe: deixe os lados desiguais.
 
-No site, com a guia rasgada, já foram pintados o buraco negro e o projétil; os outros prontos só passaram por pinturas simuladas.
+No site, com a guia rasgada, já foram pintados o buraco negro, o projétil e a explosão; os outros prontos só passaram por pinturas simuladas.
 
 ## O que faz um bom manequim
 

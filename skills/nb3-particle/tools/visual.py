@@ -28,6 +28,14 @@ EN = {
     "veneno": ["near-black green", "dark forest green", "poison green", "acid lime", "pale yellow-lime", "near-white lime"],
     "fumaca": ["near-black gray", "dark gray", "smoke gray", "mid gray", "light gray", "off-white"],
     "poeira": ["dark umber", "brown", "tan brown", "sand", "light sand", "cream"],
+    "explosao": ["near-black brown", "dark wine red", "strong red", "hot orange", "bright yellow", "white-hot cream"],
+    "cometa": ["near-black plum", "dark crimson", "hot red", "burning orange", "amber yellow", "near-white yellow"],
+    "impacto": ["dark brown", "bronze", "rich golden yellow", "bright yellow", "pale lemon yellow", "pure warm white"],
+    "raio": ["near-black navy", "deep blue", "electric blue", "bright yellow", "pale yellow", "pure white"],
+    "toxico": ["near-black purple", "dark purple", "poison green", "acid lime", "pale yellow-lime", "near-white lime"],
+    "cura": ["very dark green", "emerald green", "fresh green", "light green", "soft gold", "near-white cream"],
+    "aco": ["near-black navy", "dark blue-gray", "steel blue-gray", "light blue-gray", "pale silver blue", "pure white"],
+    "portal": ["near-black indigo", "deep violet-blue", "vivid violet", "bright sky cyan", "pale ice blue", "near-white blue"],
     "sombra": ["near-black violet", "very dark purple", "dusky purple", "muted violet", "dull lavender", "pale lavender"],
 }
 
@@ -40,6 +48,15 @@ def _tons(spec):
     hx = ["#%02X%02X%02X" % tuple(int(round(v)) for v in c) for c in C.rampa(spec)]
     nomes = EN.get(spec) if isinstance(spec, str) else None
     return [f"{n} {h}" for n, h in zip(nomes, hx)] if nomes else hx
+
+
+def cor_pintado(cores, onde=()):
+    """As cores do visual 'pintado': as mesmas da rampa, com os tons do meio entre elas, e onde cada uma fica."""
+    fam = list(cores.values())
+    s = "Only these colors, and the tones in between, from dark to light: " + ", ".join(_tons(fam[0]))
+    if len(fam) > 1:
+        s += ". The parts farthest from the brightest spot change to a second family: " + ", ".join(_tons(fam[1]))
+    return ". ".join([s] + [o.strip().rstrip(".") for o in onde])
 
 
 def cor_en(cores, onde="The parts farthest from the hottest spot change"):

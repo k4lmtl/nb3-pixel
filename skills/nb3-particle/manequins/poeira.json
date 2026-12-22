@@ -12,11 +12,7 @@
  "movimento": "bate no chão e rola para os dois lados, sobe um pouco e se desfaz",
  "pintura": {
   "en": "a landing dust cloud seen from the side",
-  "cores": {
-   "principal": "poeira",
-   "segunda": "sombra"
-  },
-  "cor_en": "Cream and light sand highlights, warm tan and brown, with a dusky purple-brown in the shadows",
+  "cores": {"principal": "poeira"},
   "duracao": 640,
   "partes": {
    "poeira de trás": "darker puffs behind, higher up",
@@ -25,14 +21,9 @@
    "faixa do chão": "a thin streak of dust skimming the ground",
    "grãos": "small pebbles and grains thrown up"
   },
-  "energia": {
-   "partes": {
-    "poeira de trás": "darker puffs behind, higher up, with torn edges",
-    "nuvem da esquerda": "puffs rolling to the left, in 3 flat tones, their edges torn into curling strands",
-    "nuvem da direita": "puffs rolling to the right, in 3 flat tones, their edges torn into curling strands"
-   }
-  }
+  "energia": {"partes": {"poeira de trás": "darker puffs behind, higher up, with torn edges", "nuvem da esquerda": "puffs rolling to the left, in 3 flat tones, their edges torn into curling strands", "nuvem da direita": "puffs rolling to the right, in 3 flat tones, their edges torn into curling strands"}, "en": "a landing dust cloud seen from the side"}
  },
+ "fios": {"en": "a landing dust cloud seen from the side", "materia": "dust", "onde_cor": ["The tops of the puffs are cream and light sand. Their bellies are tan and brown, and dark umber is only for the folds and the ground line."]},
  "partes": [
   {"nome": "poeira de trás", "nome_en": "back dust", "tom": 1, "formas": [
     {"forma": "bola", "c": {"0": [-4, 20], "1": [-13, 10], "2": [-20, 4], "3": [-25, 0], "5": [-32, -8], "7": [-36, -14]}, "r": {"0": 7, "1": 13, "2": 15, "3": 14, "5": 8, "7": 0}, "lobos": 7},

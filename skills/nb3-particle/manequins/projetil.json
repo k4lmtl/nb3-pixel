@@ -6,10 +6,7 @@
  "movimento": "a esfera fica no lugar, o anel pulsa e as fitas da cauda ondulam, rasgam e soltam pedaços para trás",
  "pintura": {
   "en": "a small orb of dark energy flying to the right, with a torn tail",
-  "cores": {
-   "principal": "neon"
-  },
-  "cor_en": "Near-black ball, near-white crescent, light pink and hot magenta in the ring, electric violet and very dark purple along the tail",
+  "cores": {"principal": "neon"},
   "duracao": 800,
   "partes": {
    "cauda apagada": "dim, dark scraps of energy between the ribbons, broken by irregular holes",
@@ -19,11 +16,7 @@
    "clarão": "one thick, bright crescent inside the front of the ball",
    "lascas": "detached chunks and splinters flying off behind"
   },
-  "energia": {
-   "cores": {
-    "principal": "neon"
-   }
-  }
+  "energia": {}
  },
  "fios": {
   "grade": [

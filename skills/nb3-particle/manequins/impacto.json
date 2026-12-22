@@ -12,11 +12,7 @@
  "movimento": "bate num quadro, a estrela encolhe e a onda se abre",
  "pintura": {
   "en": "a powerful hit flash seen from the front",
-  "cores": {
-   "principal": "ouro",
-   "segunda": "azul"
-  },
-  "cor_en": "White and pale yellow center, gold and orange in the burst, turning to bright blue and deep blue in the shock ring",
+  "cores": {"principal": "impacto"},
   "duracao": 560,
   "partes": {
    "onda": "a thick ring of compressed air and light around the burst, with torn, streaky edges",
@@ -25,13 +21,9 @@
    "miolo": "the blinding center of the hit",
    "lascas": "small bright chips thrown outward"
   },
-  "energia": {
-   "partes": {
-    "onda": "a broken ring of shock around the burst, made of short curved strands with torn ends, dark between them",
-    "lascas": "splinters thrown outward, each one a single flat color"
-   }
-  }
+  "energia": {"partes": {"onda": "a broken ring of shock around the burst, made of short curved strands with torn ends, dark between them", "lascas": "splinters thrown outward, each one a single flat color"}, "en": "a powerful hit flash seen from the front"}
  },
+ "fios": {"en": "a powerful hit flash seen from the front", "materia": "light", "onde_cor": ["The center and the long points are white. Yellow is most of the burst, and bronze is for the ring of shock and the gaps."]},
  "partes": [
   {"nome": "onda", "nome_en": "shock ring", "tom": 2, "formas": [
     {"forma": "arco", "c": [0, 0], "r": {"1": 24, "2": 32, "3": 39, "4": 44}, "esp": {"1": 16, "2": 12, "3": 9, "4": 7}, "de": 1, "ate": 4.4},

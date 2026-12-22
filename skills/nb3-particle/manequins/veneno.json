@@ -6,11 +6,7 @@
  "movimento": "a poça fica no lugar, as bolhas incham e estouram e o vapor sobe torto",
  "pintura": {
   "en": "a bubbling pool of poison",
-  "cores": {
-   "principal": "veneno",
-   "segunda": "violeta"
-  },
-  "cor_en": "Sickly yellow-green highlights, acid green and dark green in the pool, dark violet in the fumes and the deep parts",
+  "cores": {"principal": "toxico"},
   "duracao": 960,
   "partes": {
    "vapor": "twisting ribbons of toxic fumes rising from the pool",
@@ -19,13 +15,9 @@
    "bolhas": "glossy bubbles of different sizes swelling from the pool, each with a bright highlight",
    "respingos": "small drops popping out of the pool"
   },
-  "energia": {
-   "partes": {
-    "poça": "a pool with an irregular, dripping edge, in a few flat tones, with curved strands of light and dark on its surface",
-    "bolhas": "bubbles of different sizes swelling from the pool, each one in 3 flat tones with one hard highlight"
-   }
-  }
+  "energia": {"partes": {"poça": "a pool with an irregular, dripping edge, in a few flat tones, with curved strands of light and dark on its surface", "bolhas": "bubbles of different sizes swelling from the pool, each one in 3 flat tones with one hard highlight"}, "en": "a bubbling pool of poison, with fumes twisting up"}
  },
+ "fios": {"en": "a bubbling pool of poison, with fumes twisting up", "materia": "toxic slime", "onde_cor": ["Everything lit is green or lime. Purple is only for the shadows, the deep parts and the darkest fumes."]},
  "partes": [
   {"nome": "vapor", "nome_en": "toxic fumes", "tom": 1, "formas": [
     {"forma": "gota", "c": [-22, 26], "r": 7, "comp": 46, "dir": -90, "balanco": 0.16, "fase": {"0": 0.2, "8": 1.2}, "perfil": "cauda"},

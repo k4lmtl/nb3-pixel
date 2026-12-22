@@ -12,11 +12,7 @@
  "movimento": "a lâmina varre num golpe e a cauda dela alcança a ponta",
  "pintura": {
   "en": "one single sword slash of light",
-  "cores": {
-   "principal": "azul",
-   "segunda": "violeta"
-  },
-  "cor_en": "White edge, pale cyan and bright blue in the blade, deep blue and violet in the trail",
+  "cores": {"principal": "aco"},
   "duracao": 480,
   "partes": {
    "rastro": "a fading trail on the inside of the curve, broken into thin streaks",
@@ -24,13 +20,9 @@
    "fio": "the white-hot cutting edge along the outside of the curve",
    "faíscas": "sparks flying off the lower tip"
   },
-  "energia": {
-   "cores": {
-    "principal": "eletrico",
-    "segunda": "violeta"
-   }
-  }
+  "energia": {"en": "one single sword slash of light"}
  },
+ "fios": {"en": "one single sword slash of light", "materia": "light", "onde_cor": ["The cutting edge is pure white. The blade is pale silver and light blue-gray, and the trail fades to dark blue-gray."]},
  "partes": [
   {"nome": "rastro", "nome_en": "fading trail", "tom": 1, "formas": [
     {"forma": "arco", "c": [-12, 2], "r": 36, "esp": {"0": 6, "1": 20, "2": 26, "3": 23, "4": 17, "5": 12, "7": 4}, "a0": {"0.0": -116, "1.17": -118, "2.34": -118, "3.51": -112, "4.68": -70, "5.85": -14, "7.02": 40}, "a1": {"0.0": -80, "1.17": -20, "2.34": 40, "3.51": 66, "4.68": 78, "5.85": 84, "7.02": 86}, "ponta": 0.7}

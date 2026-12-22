@@ -23,9 +23,20 @@ RAMPAS = {
     "veneno": ["#0C2016", "#1D5226", "#3F962E", "#8CD23C", "#D6F36C", "#FBFFDC"],
     "fumaca": ["#1C1A24", "#383542", "#5C5864", "#878390", "#B6B2BC", "#E2DFE4"],
     "poeira": ["#3A2A26", "#66493C", "#967458", "#C09E78", "#E0C8A2", "#F6ECD4"],
+    # uma rampa pode trocar de cor no meio: a sombra de uma, a luz de outra
+    "explosao": ["#1F0D0A", "#5E1220", "#C22A1C", "#F57A1C", "#FFCB3A", "#FFF9E2"],
+    "cometa": ["#1C0A1C", "#6A1030", "#CF2A2C", "#FF6C22", "#FFB636", "#FFF4C2"],
+    "impacto": ["#43200A", "#94540E", "#DE9A12", "#FFD230", "#FFF08C", "#FFFFF6"],
+    "raio": ["#0A1038", "#1C3AA6", "#2E86F0", "#FFD23A", "#FFF29A", "#FFFFFF"],
+    "toxico": ["#1C0B2C", "#46206E", "#3E8A22", "#80D02C", "#CDF25C", "#FAFFDC"],
+    "cura": ["#0F3324", "#1E6E3C", "#42B45A", "#98E57C", "#FFE27A", "#FFFCE4"],
+    "aco": ["#131A2A", "#2F405E", "#5B7698", "#94B2CC", "#D0E4F0", "#FFFFFF"],
+    "portal": ["#0C0A2A", "#2C1B7C", "#6E38DC", "#34B6F2", "#B2E6FF", "#F4FDFF"],
     "sombra": ["#0B0812", "#1C1230", "#33204E", "#523472", "#7C559C", "#B892CC"],
 }
 TONS = 6
+# a cor da luz em volta, quando a média da rampa não serve: o amarelo somado num fundo azulado sai verde-oliva
+BRILHO = {"explosao": "#FF6418", "cometa": "#FF5A20", "brasa": "#FF6A1A", "raio": "#3C8CFF", "cura": "#58DC82", "toxico": "#86DC30"}
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
@@ -70,6 +81,32 @@ def de_lab(lab):
     x = np.clip(x, 0, 1)
     x = np.where(x <= 0.0031308, 12.92 * x, 1.055 * x ** (1 / 2.4) - 0.055)
     return np.round(np.clip(x, 0, 1) * 255)
+
+
+def recolore(q, de, para):
+    """A pintura q (RGBA) das rampas 'de' para as rampas 'para': cada cor vai para o mesmo degrau da rampa nova, e a que cai entre dois
+    degraus fica entre os mesmos dois. O preto puro (um núcleo) continua preto."""
+    ra, rb = [para_lab(rampa(v)) for v in de.values()], [rampa(v) for v in para.values()]
+    q = q.copy()
+    op = q[..., 3] > 0
+    cor, volta = np.unique(q[op][:, :3], axis=0, return_inverse=True)
+    lab, novo = para_lab(cor.astype(float)), cor.astype(float)
+    for i, p in enumerate(lab):
+        if cor[i].max() < 24 and np.ptp(cor[i].astype(int)) < 8:
+            continue
+        melhor = None
+        for f, r in enumerate(ra):
+            d = np.diff(r, axis=0)
+            t = np.clip(((p - r[:-1]) * d).sum(1) / (d ** 2).sum(1), 0, 1)
+            e = np.linalg.norm(r[:-1] + t[:, None] * d - p, axis=1)
+            k = int(e.argmin())
+            if melhor is None or e[k] < melhor[0]:
+                melhor = (e[k], min(f, len(rb) - 1), k + round(float(t[k]) * 4) / 4)
+        _, f, t = melhor
+        k = min(int(t), TONS - 2)
+        novo[i] = rb[f][round(t)] if t == round(t) else de_lab((1 - t + k) * para_lab(rb[f][k]) + (t - k) * para_lab(rb[f][k + 1]))
+    q[op, :3] = np.round(novo).astype(np.uint8)[volta.ravel()]
+    return q
 
 
 PASSOS = 5      # degraus entre uma rampa e outra: degradê de matiz em faixas, não liso

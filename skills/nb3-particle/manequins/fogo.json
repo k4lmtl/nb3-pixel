@@ -6,11 +6,7 @@
  "movimento": "a base fica no lugar e as línguas sobem ondulando, cada uma na sua hora",
  "pintura": {
   "en": "a tall living flame",
-  "cores": {
-   "principal": "brasa",
-   "segunda": "ouro"
-  },
-  "cor_en": "Pale yellow heart, gold, orange, vermilion and deep red toward the tips",
+  "cores": {"principal": "brasa"},
   "duracao": 800,
   "partes": {
    "chama de fora": "the outer flame, with curling, pointed tongues of different heights",
@@ -18,14 +14,9 @@
    "miolo": "the hottest heart, low in the flame",
    "fagulhas": "small embers rising above the tips"
   },
-  "energia": {
-   "en": "a tall flame made of raw energy",
-   "partes": {
-    "chama de fora": "the outer flame: torn, pointed ribbons of very different heights that curl and snap at the tips, with a dark tone filling the space between them",
-    "chama do meio": "brighter and thicker ribbons inside it, leaning their own way, light strands right against dark ones"
-   }
-  }
+  "energia": {"en": "a tall living flame, torn and restless", "partes": {"chama de fora": "the outer flame: torn, pointed ribbons of very different heights that curl and snap at the tips, with a dark tone filling the space between them", "chama do meio": "brighter and thicker ribbons inside it, leaning their own way, light strands right against dark ones"}}
  },
+ "fios": {"en": "a tall living flame, torn and restless", "materia": "fire", "onde_cor": ["The heart of the flame, low in the middle, is near-white and golden yellow. Orange fills the body, and red is for the tips and the outer tongues."]},
  "partes": [
   {"nome": "chama de fora", "nome_en": "outer flame", "tom": 2, "corpo": true, "formas": [
     {"forma": "gota", "c": [-15, 30], "r": 10, "comp": 44, "dir": -90, "balanco": 0.13, "fase": {"0": 0.3, "8": 1.3}},

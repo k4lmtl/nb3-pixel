@@ -226,6 +226,8 @@ def guia_de(m, grade=None):
     grade = tuple(grade or cf["grade"])
     if cf.get("tipo") == "orbita":
         return Orbita(cf, grade).guia()
+    if cf.get("tipo") == "estouro":
+        return Estouro(cf, grade).guia()
     w, h = grade
     k = w / M.GRADE[0]
     Yp, Xp = np.mgrid[:h, :w] + 0.5
@@ -295,6 +297,115 @@ def guia_de(m, grade=None):
             j += 1
     return T
 
+
+
+# ---------------------------------------------------------------- a explosão
+class Estouro:
+    """O auge de uma explosão: massas de energia jogadas para fora, nenhuma igual à outra, partidas em manchas e já se soltando.
+    Medidas em blocos do manequim, a partir do centro."""
+
+    def __init__(self, o, grade, k=None, c=None):
+        self.w, self.h = grade
+        self.k = k or grade[0] / M.GRADE[0]
+        self.cx, self.cy = c or (self.w / 2, self.h / 2)
+        self.o, self.sem = o, o.get("semente", 41)
+        self.r = o.get("raio", 44) * self.k
+        Y, X = np.mgrid[:self.h, :self.w] + 0.5
+        self.X, self.Y = X, Y
+        self.dx, self.dy = X - self.cx, Y - self.cy
+        self.rho, self.an = np.hypot(self.dx, self.dy), np.arctan2(self.dy, self.dx)
+
+    def massas(self):
+        """[(ângulo, comprimento, meia largura, curva, quebra, ponta)]. Os ramos abrem para todos os lados, com ângulos, tamanhos e
+        larguras desiguais: uns longos e pontudos, outros curtos e grossos. quebra: onde a ponta se soltou; acima de 1, inteira."""
+        n, out = int(self.o.get("massas", 9)), []
+        longos = {int(S(self.sem, 91) * n)}
+        longos |= {(min(longos) + n // 3 + int(S(self.sem, 92) * 2)) % n, (min(longos) + 2 * n // 3 + int(S(self.sem, 93) * 2)) % n}
+        for j in range(n):
+            z = [float(S(self.sem, j, e)) for e in range(6)]
+            a = TAU * (j + 0.75 * (z[0] - 0.5)) / n + TAU * float(S(self.sem, 94))
+            if j in longos:
+                comp, larg, ponta = 1.12 + 0.24 * z[1], 0.145 + 0.05 * z[2], 1.0
+            else:
+                comp, larg, ponta = 0.62 + 0.30 * z[1], 0.13 + 0.09 * z[2], 0.55 + 0.4 * z[3]
+            alto = 1 - 0.16 * abs(math.sin(a))                                  # a imagem é deitada: um pouco mais larga que alta
+            out.append((a, self.r * comp * alto, self.r * larg, 0.34 * (z[3] - 0.5), 0.66 + 0.12 * z[4] if z[5] < 0.45 else 1.5, ponta))
+        return out
+
+    def guia(self):
+        h, w, r = self.h, self.w, self.r
+        T = np.full((h, w), -1)
+        x, y = self.dx, self.dy
+        ms = self.massas()
+        fino = K.ruido([x / 2.4 + 40, y / 2.4 + 40], [0, 0], self.sem + 3)
+        perto, outro, onde, lado, qual = np.full((h, w), 9.0), np.full((h, w), 9.0), np.zeros((h, w)), np.zeros((h, w)), np.zeros((h, w), int)
+        for j, (a, comp, larg, curva, quebra, ponta) in enumerate(ms):
+            u = (x * math.cos(a) + y * math.sin(a)) / comp
+            v = (-x * math.sin(a) + y * math.cos(a)) - curva * comp * np.clip(u, 0, 1.3) ** 2
+            uu = np.clip(u, 0, 1)
+            corpo = larg * (1 - uu ** (1.0 / max(0.3, ponta) + 0.25)) * (0.9 + 0.75 * np.sin(math.pi * uu ** 0.8))
+            d = np.where((u > -0.05) & (u < 1.02), np.abs(v) / np.maximum(corpo, 0.35), 9)
+            d = np.where((np.abs(u - quebra) < 0.035 + 0.05 * fino) & (u > 0.3), 9, d)        # a ponta que já se soltou
+            m = d < perto
+            outro = np.where(m, perto, np.minimum(outro, d))
+            perto, onde, lado, qual = np.where(m, d, perto), np.where(m, uu, onde), np.where(m, v, lado), np.where(m, j, qual)
+        an = self.an / TAU % 1
+        base = r * (0.24 + 0.13 * K.ruido([an * 15, x * 0], [15, 0], self.sem + 4))
+        # os fios de cada ramo correm para fora: compridos no rumo dele, estreitos de lado; perto do centro, em volta dele em leque
+        ao = onde * np.array([m[1] for m in ms])[qual]
+        fio = K.ruido([ao / 6.5 + 9 * qual, lado / 1.9 + 60 + 7 * qual], [0, 0], self.sem + 1)
+        rasgo = K.ruido([ao / 8.5 + 31 * qual, lado / 1.5 + 90 + 11 * qual], [0, 0], self.sem + 5)                 # a beirada se rasga ao longo do fio, em farpas
+        vivo = (perto + 0.55 * (fino - 0.5) + 2.0 * (rasgo - 0.5) * np.clip(1.5 * onde, 0.2, 1) + 0.15 * onde < 1.10) | (self.rho < base)
+        fenda = np.abs(outro - perto) < 0.42 + 0.5 * fino
+        vivo &= ~(fenda & (self.rho > (0.46 + 0.22 * fino) * r))                                                # entre dois ramos o fundo entra quase até o núcleo
+        leque = K.ruido([an * 30, self.rho / 7.5], [30, 0], self.sem + 2)
+        mix = np.clip((self.rho - 0.30 * r) / (0.2 * r), 0, 1)
+        ru = np.tanh(3.6 * ((1 - mix) * leque + mix * fio - 0.5))
+        q = self.rho / r
+        luz = 3.2 - 2.1 * np.clip(q - 0.18, 0, 1) ** 0.85 - 0.55 * np.clip(perto, 0, 1) ** 2 * mix
+        t = np.clip(np.round(luz + 1.5 * ru), 1, 4).astype(int)
+        t = np.where((t == 4) & (q > 0.42) & ((perto > 0.4) | (fino < 0.5)), 3, t)                              # rosa claro só no fio do meio, e perto do núcleo
+        T[vivo] = t[vivo]
+        # escuro só na rachadura entre um ramo e outro
+        T[vivo & fenda & (self.rho > 0.30 * r) & (self.rho < 0.80 * r)] = 1
+        # o anel de luz em volta do núcleo, que se rompe para fora em cada ramo
+        nx, ny = x + 0.03 * r, y - 0.02 * r
+        cn, na = np.hypot(nx, ny), np.arctan2(ny, nx) / TAU % 1
+        den = K.ruido([na * 13, x * 0], [13, 0], self.sem + 7)
+        nuc = r * (0.12 + 0.17 * den ** 1.6)
+        fora = r * (0.27 + 0.20 * K.ruido([na * 17, x * 0], [17, 0], self.sem + 8) ** 1.3)
+        anel = (cn >= nuc) & (cn < fora)
+        T[anel] = np.where(K.ruido([na * 24, cn / 4.0], [24, 0], self.sem + 9) > 0.56, 4, 3)[anel]
+        T[anel & (K.ruido([na * 21, cn / 6.0], [21, 0], self.sem + 10) < 0.33)] = 1 + (fino > 0.5)[anel & (K.ruido([na * 21, cn / 6.0], [21, 0], self.sem + 10) < 0.33)]                # e tem falhas
+        T[cn < nuc] = 5
+        T = limpa(T)
+        # a beirada acende: um contorno escuro em volta dos ramos faz a explosão parecer um cristal. O escuro fica nas rachaduras
+        fora_ = T < 0
+        for e in range(2):
+            p = np.pad(fora_, 1, constant_values=True)
+            borda = (T >= 0) & (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:])
+            muda = borda & (T == 1) & ~(fenda & (fino > 0.62)) & ((onde < 0.86) | (fino < 0.6))
+            T[muda] = np.where(ru > -0.15, 3, 2)[muda]
+            fora_ = fora_ | borda
+        T = limpa(T)
+        # o que já voa: riscos e cunhas apontando para fora, maiores perto e menores longe
+        for j in range(int(self.o.get("pedacos", 30))):
+            z = [float(S(self.sem + 9, j, e)) for e in range(5)]
+            a, comp = ms[j % len(ms)][:2]
+            a += (z[0] - 0.5) * (0.55 if j % 3 else 1.1)
+            longe = 0.35 + 0.65 * z[1]
+            d = max(comp * 0.92, 0.62 * r) + r * 0.62 * longe * (0.5 + 0.5 * z[4])
+            tam, gordo = (5.0 - 3.6 * longe) * (0.75 + 0.5 * z[2]), 2 if longe < 0.62 and j % 2 else 1
+            tom = 3 if z[3] > 0.6 and longe < 0.8 else 1 if longe > 0.82 else 2
+            for e in np.arange(0, max(tam, 0.9), 0.5):
+                for g in range(gordo if e < tam * 0.6 else 1):
+                    px, py = self.cx + (d + e) * math.cos(a) * 1.05 - g * math.sin(a), self.cy + (d + e) * math.sin(a) * 0.9 + g * math.cos(a)
+                    i, l = int(math.floor(py)), int(math.floor(px))
+                    if 0 <= i < h and 0 <= l < w and T[i, l] < 0:
+                        T[i, l] = tom
+        T[:3] = T[-3:] = -1
+        T[:, :3] = T[:, -3:] = -1
+        return T
 
 
 class _Campo:
@@ -488,3 +599,183 @@ def registra(q, m, grade, enc):
     op, g = q[..., 3] > 0, guia_de(m, grade) >= 0
     n, a, b = max((_nota(op, g, (enc[0], enc[1] + a, enc[2] + b)) - 0.004 * (abs(a) + abs(b)), a, b) for a in range(-3, 4) for b in range(-3, 4))
     return (enc[0], enc[1] + a, enc[2] + b) if n > 0.5 else None
+
+
+def _pedacos_de(T, cx, cy, sem):
+    """Parte o corpo em pedaços de tamanhos diferentes, compridos no rumo do centro para fora: (rótulo por pixel, quantos)."""
+    h, w = T.shape
+    ys, xs = np.nonzero(T >= 0)
+    dx, dy = xs + 0.5 - cx, ys + 0.5 - cy
+    ordem = np.argsort(S(ys, xs, sem))
+    sementes, r = [], np.hypot(dx, dy)
+    for i in ordem:                                                     # cada pedaço tem o seu raio: uns pequenos, outros médios
+        lado = 2.3 + 3.4 * float(S(int(i), sem + 1)) ** 1.5
+        if T[ys[i], xs[i]] == 5:                                        # o núcleo racha em pedaços miúdos
+            lado = 1.7 + 0.8 * float(S(int(i), sem + 1))
+        if all((dx[i] - dx[j]) ** 2 + (dy[i] - dy[j]) ** 2 > (lado + l) ** 2 * 0.8 for j, l in sementes):
+            sementes.append((i, lado))
+    d = np.full(len(ys), 1e9)
+    lab = np.zeros(len(ys), int)
+    for n, (j, lado) in enumerate(sementes):
+        a = math.atan2(dy[j], dx[j])
+        u, v = (dx - dx[j]) * math.cos(a) + (dy - dy[j]) * math.sin(a), -(dx - dx[j]) * math.sin(a) + (dy - dy[j]) * math.cos(a)
+        e = np.hypot(u / 1.5, v) / lado + 0.35 * (T[ys, xs] != T[ys[j], xs[j]])       # a divisa prefere a mudança de tom
+        m = e < d
+        d, lab = np.where(m, e, d), np.where(m, n, lab)
+    out = np.full((h, w), -1)
+    out[ys, xs] = lab
+    return out, len(sementes)
+
+
+def _reparte(lab, vivo, cx, cy, maximo=34):
+    """O escuro é rachadura: cada pedaço se divide por ela. E o que ainda é grande demais racha ao meio, no rumo mais comprido."""
+    out, n = np.full(lab.shape, -1), 0
+    import pintura as Z
+    fila = []
+    for g in np.unique(lab[lab >= 0]):
+        co, t = Z.comp8(vivo & (lab == g))
+        fila += [np.nonzero(co == k) for k in range(1, len(t))]
+    while fila:
+        y, x = fila.pop()
+        if len(y) > maximo:
+            a = math.atan2(y.mean() + 0.5 - cy, x.mean() + 0.5 - cx)
+            u, v = (x - x.mean()) * math.cos(a) + (y - y.mean()) * math.sin(a), -(x - x.mean()) * math.sin(a) + (y - y.mean()) * math.cos(a)
+            e = (v if np.ptp(v) * 1.5 > np.ptp(u) else u) + 1.6 * (S(y // 2, x // 2, 61) - 0.5)               # de lado primeiro: a lasca fica comprida
+            m = e < np.median(e)
+            fila += [(y[m], x[m]), (y[~m], x[~m])]
+            continue
+        out[y, x] = n
+        n += 1
+    return out, n
+
+
+def anima_estouro(q, cores, enc, n):
+    """(quadros, quadro do clarão). Um quadro de clarão; a energia abre; a pintura é o auge; depois ela racha em pedaços que voam para
+    fora sem girar, com as rachaduras vindo do meio, perdem um tom de cada vez, encolhem pela borda e somem. Só as cores das rampas."""
+    import anima as N
+    import pintura as Z
+    fam = [np.round(C.rampa(v)).astype(int) for v in cores.values()]
+    pal = np.concatenate(fam)
+    lp = C.para_lab(pal.astype(float))
+    h, w = q.shape[:2]
+    ys, xs = np.nonzero(q[..., 3])
+    i = ((C.para_lab(q[ys, xs, :3].astype(float))[:, None] - lp) ** 2).sum(-1).argmin(1)
+    T, fa = np.full((h, w), -1), np.zeros((h, w), int)
+    T[ys, xs], fa[ys, xs] = i % 6, i // 6
+    cx, cy = enc[1], enc[2]
+    quente = T == 5
+    lb, tam = Z.comp8(quente)
+    if len(tam) > 1 and max(tam[1:]) >= 6:                                  # o centro é o núcleo que o site pintou
+        g = 1 + int(np.argmax(tam[1:]))
+        cy, cx = np.nonzero(lb == g)[0].mean() + 0.5, np.nonzero(lb == g)[1].mean() + 0.5
+    Y, X = np.mgrid[:h, :w] + 0.5
+    rho = np.hypot(X - cx, Y - cy)
+    R = float(np.percentile(rho[ys, xs], 90))
+    comp, tc = Z.comp8(T >= 0)
+    tc = np.array(tc)
+    corpo = np.isin(comp, [g for g in np.flatnonzero(tc >= 26) if g])
+    lab, np_ = _pedacos_de(np.where(corpo, T, -1), cx, cy, 5)
+    lab, np_ = _reparte(lab, corpo & (T > 1), cx, cy)
+    solto = (T >= 0) & ~corpo
+    lab[solto] = np_ + comp[solto]
+    # a casca: o escuro que o site põe em volta dos ramos. Ela não abre com a energia e é a primeira coisa a rachar
+    perto_fora, casca = ~corpo, np.zeros((h, w), bool)
+    for _ in range(3):
+        p = np.pad(perto_fora | casca, 1, constant_values=True)
+        casca |= corpo & (T <= 1) & (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:])
+    pecas = []
+    for g in np.unique(lab[lab >= 0]):
+        y, x = np.nonzero(lab == g)
+        px, py = x.mean() + 0.5 - cx, y.mean() + 0.5 - cy
+        a = math.atan2(py, px)
+        u, v = (x + 0.5 - cx - px) * math.cos(a) + (y + 0.5 - cy - py) * math.sin(a), -(x + 0.5 - cx - px) * math.sin(a) + (y + 0.5 - cy - py) * math.cos(a)
+        fica = np.abs(v) + 0.32 * np.abs(u) + 0.02 * u                          # a ordem em que some: primeiro os lados, e sobra uma lasca apontada para fora
+        pecas.append((int(g), y, x, px, py, math.hypot(px, py) / R, bool(g >= np_), fica.argsort().argsort()))
+    pecas.sort(key=lambda e: -e[5])                                         # as de dentro por cima
+    escuro = corpo & (T <= 1)
+    cy_, cx_ = np.nonzero(escuro)
+    kp = N.horas(n)
+
+    def tela(t, f):
+        out = np.zeros((h, w, 4), np.uint8)
+        for a, c in enumerate(fam):
+            m = (t >= 0) & (f == a)
+            out[m, :3] = c[t[m]]
+        out[t >= 0, 3] = 255
+        return out
+
+    def passo(v):                                                            # sai de uma vez e nunca para no ar
+        return 0.72 * K.freia(v) + 0.34 * v
+
+    def poe(U, F, y, x, dx, dy, t, f):
+        a, b = np.floor(y + dy + 0.5).astype(int), np.floor(x + dx + 0.5).astype(int)
+        k = (a >= 0) & (a < h) & (b >= 0) & (b < w)
+        U[a[k], b[k]], F[a[k], b[k]] = t[k], f[k]
+    out = []
+    for i in range(n):
+        U, F = np.full((h, w), -1), np.zeros((h, w), int)
+        if i == kp:
+            out.append(tela(T, fa))
+            continue
+        if i == 0:                                                           # o clarão: um respingo cheio de dentes, claro até quase a borda
+            an = np.arctan2(Y - cy, X - cx) / TAU % 1
+            dente = np.abs((an * 11 + 0.55 * K.ruido([an * 11, X * 0], [11, 0], 21)) % 1 - 0.5) * 2                # onze pontas, cada uma de um tamanho
+            d = R * (0.30 + (0.08 + 0.80 * S(np.floor(an * 11 + 0.55 * K.ruido([an * 11, X * 0], [11, 0], 21)).astype(int) % 11, 23) ** 1.4) * (1 - dente) ** 1.3)
+            U[rho < d] = 5
+            U[(rho >= d * 0.86) & (rho < d)] = 4
+            U[(rho >= d) & (rho < d + 1.3) & (S(np.floor(Y).astype(int), np.floor(X).astype(int), 4) > 0.45)] = 3
+            out.append(tela(U, F))
+            continue
+        if i < kp:                                                           # abrindo: os pedaços ainda perto do meio, um tom mais claros
+            v = i / kp
+            for g, y, x, px, py, r, so, fu in pecas:
+                k = (0.56 + 0.32 * v) - 1
+                if so and S(g, 8) > 0.55:
+                    continue
+                m = ~casca[y, x]
+                poe(U, F, y[m], x[m], px * k, py * k, np.clip(T[y, x][m] + (r < 0.75), 1, 5 if r < 0.45 else 4), fa[y, x][m])
+            out.append(tela(U, F))
+            continue
+        w0 = (i - kp) / (n - kp)
+        for y, x in zip(cy_, cx_):                                           # a casca estoura em lascas de um a três blocos, na frente de tudo
+            z = float(S(y, x, 41))
+            v = w0 / (0.30 + 0.35 * float(S(y, x, 42)))
+            if z > 0.17 or v >= 1:
+                continue
+            a = math.atan2(y + 0.5 - cy, x + 0.5 - cx)
+            b = rho[y, x] + R * K.freia(w0) * (0.45 + 1.8 * z)
+            for e in range(3 if v < 0.6 else 1):
+                aa, bb = int(cy + math.sin(a) * (b + e)), int(cx + math.cos(a) * (b + e))
+                if 0 <= aa < h and 0 <= bb < w:
+                    U[aa, bb], F[aa, bb] = (2 if v < 0.6 else 1), fa[y, x]
+        for g, y, x, px, py, r, so, fica in pecas:
+            z = [float(S(g, e, 13)) for e in range(4)]
+            t0 = T[y, x]
+            nasce = 0.05 * min(r, 1.2) * (not so)                                 # o meio racha primeiro
+            v = float(np.clip((w0 - nasce) / (0.99 - nasce), 0, 1))
+            fim = 0.66 + 0.30 * z[0] + 0.20 * (len(y) > 12) + (0.08 if so else 0) if t0.mean() < 4.4 else 0.42 + 0.4 * z[0]
+            if v >= fim:
+                continue
+            a = math.atan2(py, px) if r > 0.05 else TAU * z[1]
+            a += 0.2 * (z[1] - 0.5)
+            longe = R * (0.34 + 0.24 * min(r, 1.3) + 0.34 * z[2]) * (1.15 if so else 1)
+            anda = longe * passo(v)
+            vida = v / fim
+            m = ~casca[y, x] & (so | (t0 > 0))
+            if vida > 0.22:                                                       # vira lasca: afina pelos lados e encolhe
+                m &= fica < max(1.0, len(y) * (1 - (vida - 0.22) / 0.78) ** 1.25)
+            if not m.any():
+                continue
+            t = np.clip(t0[m] - int(vida > 0.45) - int(vida > 0.68) - int(vida > 0.87), 1, 5)
+            if vida > 0.34:                                                         # o miolo já não fica branco
+                t = np.minimum(t, 4 if vida < 0.55 else 3 if vida < 0.8 else 2)
+            yy, xx = y[m], x[m]
+            if not so:                                                              # o rastro: a energia ainda corre atrás do pedaço
+                atras = min(3.0, 0.30 * (anda - longe * passo(max(0.0, v - 1 / (n - kp)))))
+                for e in (1.0, 0.5):
+                    if atras * e >= 0.8 and vida < 0.7:
+                        k = fica[m] < 0.62 * len(y)
+                        poe(U, F, yy[k], xx[k], math.cos(a) * (anda - atras * e), math.sin(a) * (anda - atras * e), np.clip(t[k] - 1, 1, 3), fa[yy[k], xx[k]])
+            poe(U, F, yy, xx, math.cos(a) * anda, math.sin(a) * anda, t, fa[yy, xx])
+        out.append(tela(U, F))
+    return out, 0
