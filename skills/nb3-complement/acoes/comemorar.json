@@ -1,0 +1,18 @@
+{
+  "nome": "comemorar",
+  "titulo": "Comemorar pulando",
+  "en": "a happy cheer: crouches, jumps with both arms up, lands",
+  "quadros": 8, "quadros_4": [1, 2, 4, 7],
+  "ms": 110,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "maos": "peito", "texto": "fists up in front of the chest"},
+    {"quadro": 2, "maos": "frente_baixo", "baixa": 5, "tronco": 10, "texto": "bends the knees to jump"},
+    {"quadro": 4, "maos": "fora_alto", "ar": 7, "cabeca": -8, "pe_d": [0, 0, -2], "pe_e": [1, 3, 1], "texto": "top of the jump, both arms thrown up"},
+    {"quadro": 5, "maos": ["fora_alto", 0, 2, 0], "ar": 8, "cabeca": -8, "pe_d": [1, 3, -1], "pe_e": [0, 0, 2]},
+    {"quadro": 7, "maos": ["fora_alto", 0, -3, 2], "baixa": 5, "tronco": 4, "texto": "lands with bent knees, arms still up"}
+  ]
+}

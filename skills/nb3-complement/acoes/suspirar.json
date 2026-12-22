@@ -1,0 +1,17 @@
+{
+  "nome": "suspirar",
+  "titulo": "Suspirar, triste",
+  "en": "a sad sigh: breathes in, the shoulders and head drop",
+  "quadros": 8, "quadros_4": [1, 3, 5, 7],
+  "ms": 210,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "cabeca": 14, "texto": "head down, sad"},
+    {"quadro": 3, "cabeca": 4, "tronco": -4, "texto": "breathes in, the chest rises"},
+    {"quadro": 5, "cabeca": 24, "tronco": 12, "baixa": 1.5, "olhos": "fechados", "maos": {"ergue": 2, "cotovelo": 8}, "texto": "lets the air out, shoulders and head drop"},
+    {"quadro": 7, "cabeca": 22, "tronco": 10, "baixa": 1.2, "olhos": "fechados", "maos": {"ergue": 2, "cotovelo": 8}}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "nome": "morrer",
+  "titulo": "Cair morto",
+  "en": "a death: staggers, falls to the knees, falls face down and stays",
+  "quadros": 8, "quadros_4": [1, 3, 5, 8],
+  "ms": 120,
+  "repete": false,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "tronco": -14, "cabeca": -10, "maos": "peito", "frente": -1, "texto": "hit, hands to the chest"},
+    {"quadro": 3, "postura": "ajoelhado_dois", "tronco": 10, "cabeca": 14, "maos": "barriga", "olhos": "fechados", "texto": "drops to both knees"},
+    {"quadro": 4, "postura": "ajoelhado_dois", "tronco": 26, "cabeca": 18, "maos": "barriga", "olhos": "fechados"},
+    {"quadro": 5, "postura": "deitado_frente", "deita": 52, "maos": ["frente_baixo", 0, 0, -3], "joelho_d": 0, "pe_d": [0, 0, -8], "pe_e": [0, 0, -10], "olhos": "fechados", "texto": "tips forward"},
+    {"quadro": 6, "postura": "deitado_frente", "maos": ["acima", 4, -6, 0], "olhos": "fechados", "texto": "flat on the ground, face down"},
+    {"quadro": 8, "postura": "deitado_frente", "maos": ["acima", 4, -7, 0], "olhos": "fechados", "texto": "lies still; this frame is held"}
+  ]
+}

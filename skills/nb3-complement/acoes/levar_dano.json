@@ -1,0 +1,18 @@
+{
+  "nome": "levar_dano",
+  "titulo": "Levar dano",
+  "en": "a hit reaction: jerks backward, staggers, recovers",
+  "quadros": 8, "quadros_4": [1, 2, 5, 8],
+  "ms": 80,
+  "repete": false,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "mao_d": "barriga", "mao_e": "barriga", "tronco": 4, "texto": "just before the hit"},
+    {"quadro": 2, "tronco": -22, "cabeca": -14, "cabeca_lado": 6, "frente": -3, "maos": "fora_baixo", "pe_e": [0, 3, 3], "olhos": "fechados", "texto": "the hit: head and chest jerk backward, arms fly out"},
+    {"quadro": 3, "tronco": -26, "cabeca": -12, "frente": -5, "maos": ["fora_baixo", 0, 3, 2], "pe_d": [0, 0, -7], "pe_e": [0, 2, 2], "olhos": "fechados", "texto": "staggers one step back"},
+    {"quadro": 5, "tronco": 16, "cabeca": 10, "frente": -4, "baixa": 3, "maos": "barriga", "pe_d": [0, 0, -6], "pe_e": [0, 0, -1], "texto": "doubles over, hands on the belly"},
+    {"quadro": 8, "tronco": 6, "cabeca": 4, "frente": -1, "baixa": 0.8, "maos": "barriga", "pe_d": [0, 0, -2], "olhos": "abertos", "texto": "straightens up"}
+  ]
+}

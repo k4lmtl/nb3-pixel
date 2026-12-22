@@ -1,0 +1,21 @@
+{
+  "nome": "minerar",
+  "titulo": "Minerar com picareta",
+  "en": "mining: swings a pickaxe with both hands from above the head down to the ground",
+  "quadros": 8, "quadros_4": [1, 3, 6, 8],
+  "ms": 100,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"objeto_d": "picareta", "postura": "passo"},
+  "chaves": [
+    {"quadro": 1, "mao_d": ["barriga", 0, 0, 1], "eixo_d": [110, 0], "mao_e": {"em": "cabo", "no_cabo": -5}, "texto": "pickaxe held in front with both hands"},
+    {"quadro": 2, "mao_d": ["orelha", 1, -5, 4], "eixo_d": [172, 0], "mao_e": ["peito", 0, 2, 1], "tronco": -2, "texto": "lifts it past the shoulder"},
+    {"quadro": 3, "mao_d": ["cabeca", -1, 0, 1], "eixo_d": [215, 0], "mao_e": {"em": "cabo", "no_cabo": -5}, "tronco": -8, "cabeca": -6, "texto": "pickaxe raised above and behind the head"},
+    {"quadro": 4, "mao_d": ["cabeca", -1, 0, 0], "eixo_d": [230, 0], "mao_e": {"em": "cabo", "no_cabo": -5}, "tronco": -11, "cabeca": -6, "ritmo": "acelera"},
+    {"quadro": 5, "mao_d": ["frente", -2, -2, 0], "eixo_d": [100, 0], "mao_e": {"em": "cabo", "no_cabo": -5}, "tronco": 18, "baixa": 2.5, "texto": "swings down"},
+    {"quadro": 6, "mao_d": ["frente_baixo", -2, -3, 0], "eixo_d": [58, 0], "mao_e": {"em": "cabo", "no_cabo": -5}, "tronco": 32, "baixa": 5, "cabeca": -6, "texto": "the pickaxe hits the ground in front"},
+    {"quadro": 7, "mao_d": ["frente_baixo", -2, -2, 0], "eixo_d": [64, 0], "mao_e": {"em": "cabo", "no_cabo": -5}, "tronco": 30, "baixa": 4.5, "cabeca": -6}
+  ]
+}

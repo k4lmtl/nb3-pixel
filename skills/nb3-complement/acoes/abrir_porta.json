@@ -1,0 +1,18 @@
+{
+  "nome": "abrir_porta",
+  "titulo": "Abrir uma porta",
+  "en": "opening an INVISIBLE door: reaches for the handle, pulls it, steps back",
+  "quadros": 8, "quadros_4": [1, 4, 6, 8],
+  "ms": 130,
+  "repete": false,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "texto": "stands in front of the door"},
+    {"quadro": 3, "mao_e": ["frente_baixo", 0, 2, 3], "tronco": 8, "pe_e": [0, 0, 4], "texto": "hand on the handle"},
+    {"quadro": 4, "mao_e": ["frente_baixo", 0, 0.5, 3], "tronco": 10, "pe_e": [0, 0, 4], "texto": "turns the handle down"},
+    {"quadro": 6, "mao_e": ["frente_baixo", 4, 2, -5], "tronco": -6, "tronco_gira": 16, "frente": -2, "pe_e": [0, 0, 0], "pe_d": [0, 0, -4], "texto": "pulls the door toward the body, leaning back"},
+    {"quadro": 8, "mao_e": ["fora_baixo", 0, 4, 0], "tronco": -2, "tronco_gira": 20, "frente": -1.5, "pe_d": [0, 0, -4], "texto": "holds the door open at the side"}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "nome": "aplaudir",
+  "titulo": "Aplaudir",
+  "en": "clapping: the hands open and meet in front of the chest twice",
+  "quadros": 8, "quadros_4": [1, 3, 5, 7],
+  "ms": 100,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "maos": ["juntas", -0.4, 1, -1], "texto": "hands together, clap"},
+    {"quadro": 3, "maos": ["juntas", 7, 2, -2], "cabeca": -3, "texto": "hands apart"},
+    {"quadro": 5, "maos": ["juntas", -0.4, 2, -1], "texto": "hands together, clap"},
+    {"quadro": 7, "maos": ["juntas", 7, 2, -2], "cabeca": -3, "texto": "hands apart"}
+  ]
+}

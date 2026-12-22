@@ -1,0 +1,21 @@
+{
+  "nome": "espreguicar",
+  "titulo": "Espreguiçar e bocejar",
+  "en": "a stretch and yawn: arms go up, the back arches, arms come down",
+  "quadros": 8, "quadros_4": [1, 3, 4, 7],
+  "ms": 180,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "texto": "stands tired, head low", "cabeca": 8},
+    {"quadro": 2, "mao_e": "fora_baixo", "mao_d": "fora_baixo", "cabeca": 2},
+    {"quadro": 3, "mao_e": "fora_alto", "mao_d": "fora_alto", "tronco": -4, "cabeca": -6, "olhos": "fechados", "texto": "arms go up at the sides"},
+    {"quadro": 4, "mao_e": "acima", "mao_d": ["acima", 2, 0, 0], "tronco": -8, "tronco_lado": 4, "cabeca": -12, "olhos": "fechados", "texto": "full stretch, back arched, yawning with eyes closed"},
+    {"quadro": 5, "mao_e": ["acima", 1, 0, 0], "mao_d": ["acima", 3, 0, 0], "tronco": -10, "tronco_lado": -4, "cabeca": -14, "olhos": "fechados"},
+    {"quadro": 6, "mao_e": "acima", "mao_d": ["acima", 2, 0, 0], "tronco": -8, "cabeca": -10, "olhos": "fechados"},
+    {"quadro": 7, "mao_e": "fora_alto", "mao_d": "fora_alto", "tronco": -3, "cabeca": 0, "olhos": "fechados", "texto": "arms come down at the sides"},
+    {"quadro": 8, "mao_e": "fora_baixo", "mao_d": "fora_baixo", "cabeca": 5, "olhos": "abertos"}
+  ]
+}

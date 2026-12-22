@@ -28,6 +28,7 @@ montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
 
 import argparse
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -583,8 +584,32 @@ def leg_iou(xs, cm, leg, flip=False):
     return iou(xs[band], cm[band])
 
 
+def pixel_rhythm(a, lo, hi):
+    """O ritmo das bordas nas colunas e nas linhas: (tamanho do pixel do desenho em px da imagem, se o ritmo é claro).
+    Bordas a cada p px também batem em p/2 e p/3, nunca em 2p: vale o maior período com um pico de verdade."""
+    a = a.astype(float)
+    freq = np.linspace(1.0 / (hi * 1.08), 1.0 / (lo * 0.92), 900)
+    power = np.zeros(len(freq))
+    for axis in (1, 0):
+        prof = np.minimum(np.abs(np.diff(a, axis=axis)).sum(2), 200).sum(1 - axis)
+        prof = prof - prof.mean()
+        wave = np.exp(-2j * np.pi * freq[:, None] * np.arange(len(prof))[None])
+        power += 0.5 * np.abs(wave @ prof) / math.sqrt(max(1e-9, float((prof ** 2).sum()) * len(prof)))
+    peak = (power >= np.roll(power, 1)) & (power >= np.roll(power, -1))
+    peak &= (freq >= 1.0 / hi) & (freq <= 1.0 / lo)
+    if not peak.any():
+        return 0.0, False
+    top = power[peak].max()
+    clear = top >= max(0.2, 2.6 / math.sqrt(min(a.shape[:2])))
+    return float(1.0 / freq[np.nonzero(peak & (power >= 0.75 * top))[0][0]]), bool(clear)
+
+
 def native_period(a, lo, hi):
-    """Tamanho do pixel do desenho, em px da imagem, pelo ritmo das bordas (o menor que explica as bordas)."""
+    """Tamanho do pixel do desenho, em px da imagem, pelo ritmo das bordas. Sem um ritmo claro (o site não desenhou
+    numa grade regular), o menor período que explica as bordas, como antes."""
+    p, clear = pixel_rhythm(a, lo, hi)
+    if clear:
+        return p
     g = np.abs(np.diff(a.astype(float), axis=1)).mean(2)
     prof = g.mean(0)
     L = len(prof)
@@ -740,10 +765,10 @@ def cmd_check_poses(c, image, crop=True):
     if periods:
         med = float(np.median(periods))
         print(f"pixel do desenho: ~{med:.1f} px na imagem (a grade pede {block:.1f})")
-        if med < block * 0.8:
-            print("GRADE: pixel mais fino que o da grade   <- o site desenhou detalhe menor que um bloco; as poses passam esse "
-                  "pixel fino para os ciclos")
-            problems.append("pixel fino")
+        if med < block * 0.8:       # não reprova: a referência vai sem mexer nos pixels que o site desenhou
+            print("GRADE: pixel mais fino que o da grade   <- os ciclos saem com esse pixel fino; o extract grava também a tira "
+                  "no pixel do desenho (_fina)")
+            notes.append("pixel mais fino que o da grade")
         elif med > block * 1.25:
             notes.append("pixel mais grosso que o da grade")
     flat = np.ones(a.shape[:2], bool)
@@ -900,6 +925,49 @@ def cmd_check_cmd(a):
 
 
 # ---------------------------------------------------------------- extract
+def fine_strip(c, image, out):
+    """A tira no pixel que o site desenhou, quando ele é mais fino que o do formato: sem reduzir, cada quadro fica
+    maior (102x102 no studio_64 quando o site desenha a 5,25 px). Cada pixel é a mediana do miolo do bloco dele, e cada
+    quadro fica no lugar em que está na tira normal. Devolve (caminho, tamanho do pixel) ou None."""
+    import snap as SN
+    src = rgba(image)
+    H, W = src.shape[:2]
+    want = W / c.f["grid"][0]
+    fig = ~PAL.is_magenta(src[..., :3].astype(int))
+    ys, xs = np.where(fig)
+    if not len(ys):
+        return None
+    p, clear = pixel_rhythm(src[ys.min():ys.max() + 1, xs.min():xs.max() + 1, :3].astype(int), want * 0.45, want * 1.6)
+    if not clear or p > want * 0.8:
+        return None
+    nx = round(W / p / 8.0) * 8 if abs(W / p - round(W / p / 8.0) * 8) < 1.5 else round(W / p)
+    p = W / nx                                      # o site desenha numa grade inteira (256 pixels de largura)
+    ny = int(round(H / p))
+    pts = [src[np.clip(((np.arange(ny) + fy) * p).astype(int), 0, H - 1)][:, np.clip(((np.arange(nx) + fx) * p).astype(int), 0, W - 1)]
+           for fy in (0.34, 0.5, 0.66) for fx in (0.34, 0.5, 0.66)]
+    low = clean(SN.remove_background(np.median(np.stack(pts), 0).astype(np.uint8), c.outline()), c.outline())
+    pal = c.sheet.get("palette_hex")
+    if pal:
+        low, _ = PAL.snap(low, pal)
+    size = want / p
+    cell = round(c.cell * size)
+    strip = np.zeros((cell, cell * 4, 4), np.uint8)
+    for i, f in enumerate(frames(rgba(out), c.cell)):
+        part = low[:, i * nx // 4:(i + 1) * nx // 4]
+        fy, fx = np.where(part[..., 3] > 0)
+        gy, gx = np.where(f[..., 3] > 0)
+        if not len(fy) or not len(gy):
+            continue
+        dx = int(round((gx.mean() + 0.5) * size - (fx.mean() + 0.5)))
+        dy = int(round((gy.max() + 1) * size)) - (int(fy.max()) + 1)
+        ty, tx = fy + dy, fx + dx
+        ok = (ty >= 0) & (ty < cell) & (tx >= 0) & (tx < cell)
+        strip[ty[ok], tx[ok] + i * cell] = part[fy[ok], fx[ok]]
+    path = out[:-4] + "_fina.png"
+    Image.fromarray(strip).save(path)
+    return path, p
+
+
 MIXEL_VAR = 3.0     # os limites da tabela de problemas do original (references/prompt-templates.md)
 MIXEL_LEAK = 2.5
 
@@ -980,7 +1048,11 @@ def cmd_extract(a):
     if "var_score" in info:
         print(f"grade: var_score {info['var_score']:.2f}, leak_pct {info.get('leak_pct', 0):.2f}%"
               + ("   <- MIXEL: detalhe mais fino que o pixel do formato" if mixel else ""))
-    if mixel and lay == "1x4" and not auto and c.arch != "side_chibi_64":
+    fina = fine_strip(c, image, out) if lay == "1x4" else None
+    if fina:
+        print(f"  o site desenhou com pixel mais fino que o do formato ({fina[1]:.2f} px): a tira sem reduzir, com o detalhe, está em")
+        print(f"  {fina[0]} (quadros de {rgba(fina[0]).shape[0]} px); mostre as duas. O join e a folha usam a do formato")
+    elif mixel and lay == "1x4" and not auto and c.arch != "side_chibi_64":
         alt = out[:-4] + "_autopitch.png"
         alt_cmd = cmd[:-1] + [alt, "--auto-pitch"]
         if snap_on:

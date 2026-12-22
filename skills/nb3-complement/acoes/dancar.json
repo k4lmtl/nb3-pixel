@@ -1,0 +1,17 @@
+{
+  "nome": "dancar",
+  "titulo": "Dançar",
+  "en": "a cheerful dance: steps from side to side, arms swinging up in turn",
+  "quadros": 8, "quadros_4": [1, 3, 5, 7],
+  "ms": 130,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "lado": -2.4, "tronco_lado": -9, "mao_d": "cintura", "mao_e": "fora_alto", "pe_e": [3, 0, 1], "texto": "weight on the right leg, left arm up"},
+    {"quadro": 3, "baixa": 3, "maos": ["peito", 3, 1, 0], "texto": "bends the knees, hands by the chest"},
+    {"quadro": 5, "lado": 2.4, "tronco_lado": 9, "mao_e": "cintura", "mao_d": "fora_alto", "pe_d": [3, 0, -1], "texto": "weight on the left leg, right arm up"},
+    {"quadro": 7, "baixa": 3, "maos": ["peito", 3, 1, 0], "texto": "bends the knees, hands by the chest"}
+  ]
+}

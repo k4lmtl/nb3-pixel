@@ -1,0 +1,18 @@
+{
+  "nome": "assustar",
+  "titulo": "Levar um susto",
+  "en": "a startle: jumps back with the hands up, freezes, recovers",
+  "quadros": 8, "quadros_4": [1, 2, 3, 7],
+  "ms": 110,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "texto": "stands calmly"},
+    {"quadro": 2, "maos": ["peito", 3, 5, 1], "tronco": -14, "cabeca": -8, "ar": 3, "frente": -3, "pe_d": [1, 1, -4], "pe_e": [1, 2, 0], "texto": "jolts backward off the ground, hands fly up"},
+    {"quadro": 3, "maos": ["queixo", 4, -1, 0], "tronco": -15, "cabeca": -6, "frente": -4, "pe_d": [1, 0, -6], "pe_e": [0, 0, 0], "texto": "lands leaning back, both hands by the face"},
+    {"quadro": 6, "maos": ["queixo", 3, -2, 0], "tronco": -12, "cabeca": -4, "frente": -3.5, "pe_d": [1, 0, -6], "pe_e": [0, 0, 0], "texto": "frozen, still leaning back"},
+    {"quadro": 8, "maos": "barriga", "tronco": -3, "frente": -1, "pe_d": [0, 0, -2], "texto": "calms down"}
+  ]
+}

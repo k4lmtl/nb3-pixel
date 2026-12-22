@@ -1,0 +1,19 @@
+{
+  "nome": "brindar_cha",
+  "titulo": "Brindar com chá, sentado",
+  "en": "a seated tea toast: raises the cup in a toast, drinks, lowers it",
+  "quadros": 8, "quadros_4": [1, 4, 6, 7],
+  "ms": 170,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"postura": "sentado", "objeto_e": "xicara", "mao_d": "joelho"},
+  "chaves": [
+    {"quadro": 1, "mao_e": ["barriga", 1, 0.5, 1], "texto": "holds the cup in front of the belly"},
+    {"quadro": 3, "mao_e": ["frente", 0.5, 7, 1], "tronco": -3, "cabeca": -3, "texto": "arm stretched out, offering the cup in a toast"},
+    {"quadro": 4, "mao_e": ["frente", 0.5, 8, 1], "tronco": -2, "cabeca": -4, "texto": "holds the toast at its highest point"},
+    {"quadro": 6, "mao_e": ["boca", 0, -0.5, 1], "tronco": -5, "cabeca": -10, "olhos": "fechados", "texto": "drinks from the cup, eyes closed, head tipped back a little"},
+    {"quadro": 7, "mao_e": ["queixo", 0, -2, 2], "cabeca": 0, "olhos": "abertos", "texto": "lowers the cup from the mouth"}
+  ]
+}

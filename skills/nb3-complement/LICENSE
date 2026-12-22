@@ -1,0 +1,22 @@
+nb3-complement
+
+SKILL.md, ACOES.md, PROMPTS.md, tools/comp.py, tools/acoes.py, tools/formats.py, tools/prompts.py, tools/estilo.py,
+tools/palette.py e tools/doctor.py, e as ações de acoes/*.json: escritos para esta skill e para as skills nb3-humanoid,
+nb3-non-humanoid, nb3-objects e nb3-scene.
+
+tools/manequim.py adapta tools/build_mannequin_library.py da nb3-pixel-character-craft
+(https://github.com/cayden970207/nb3-pixel-character-craft): as proporções dos corpos chibi_32, cozy_48 e studio_64, as
+cores, o desenho em elipsoides com profundidade, o contorno, as dobras e os olhos. Licença MIT, com o aviso completo em
+tools/LICENSE-nb3 e no próprio arquivo, que deve acompanhar as cópias. A pose livre, o corpo sentado, ajoelhado e
+deitado, as partes giradas e os objetos de mão foram acrescentados para esta skill. Nenhuma imagem de ação daquele
+repositório vem aqui: os quadros são todos desenhados por este código.
+
+tools/grade.py adapta funções de tools/extract_nb3_strip.py do mesmo repositório (achar a grade virtual, amostrar os
+blocos, tirar o fundo magenta): licença MIT, com o aviso completo em tools/LICENSE-nb3.
+
+tools/snap.py é uma porta em Python do Sprite Fusion Pixel Snapper
+(https://github.com/Hugo-Dz/spritefusion-pixel-snapper, src/lib.rs), de Hugo Duprez: licença MIT,
+com o aviso completo em tools/LICENSE-pixel-snapper, que deve acompanhar as cópias.
+
+cards/style/chibi_32.png e cozy_48.png: CC0 1.0, da nb3-pixel-character-craft. cards/style/studio_64_poses.png e
+studio_64.png: personagem original do autor destas skills, gerada no site do Gemini a partir dos bonecos de 4 poses.

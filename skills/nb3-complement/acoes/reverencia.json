@@ -1,0 +1,18 @@
+{
+  "nome": "reverencia",
+  "titulo": "Saudar com reverência",
+  "en": "a respectful bow: joins the hands in front of the chest, bows, stands up again",
+  "quadros": 8, "quadros_4": [1, 3, 5, 7],
+  "ms": 170,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "chaves": [
+    {"quadro": 1, "texto": "stands straight, arms at the sides"},
+    {"quadro": 3, "maos": "juntas", "texto": "both hands joined in front of the chest"},
+    {"quadro": 5, "maos": ["juntas", 0, 1, 1], "tronco": 34, "cabeca": 14, "frente": -2.5, "olhos": "fechados", "texto": "deepest point of the bow, hands still joined"},
+    {"quadro": 6, "maos": ["juntas", 0, 1, 1], "tronco": 30, "cabeca": 12, "frente": -2.2, "olhos": "fechados"},
+    {"quadro": 7, "maos": "juntas", "tronco": 6, "olhos": "abertos", "texto": "rises, hands still joined"}
+  ]
+}

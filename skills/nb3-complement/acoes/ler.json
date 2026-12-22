@@ -1,0 +1,18 @@
+{
+  "nome": "ler",
+  "titulo": "Ler um livro em pé",
+  "en": "reading a book: holds it open with both hands, turns a page",
+  "quadros": 8, "quadros_4": [1, 4, 5, 7],
+  "ms": 200,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"objeto_e": "livro", "mao_e": ["peito", 2, -3, 0.5], "mao_d": ["peito", 2, -3, 0.5], "cabeca": 14},
+  "chaves": [
+    {"quadro": 1, "texto": "reads the open book"},
+    {"quadro": 4, "mao_d": ["peito", 0, 2, 2], "texto": "the right hand turns the page"},
+    {"quadro": 5, "mao_d": ["peito", -3, 2, 2]},
+    {"quadro": 7, "cabeca": 16, "texto": "keeps reading"}
+  ]
+}

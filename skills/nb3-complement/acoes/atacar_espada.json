@@ -1,0 +1,21 @@
+{
+  "nome": "atacar_espada",
+  "titulo": "Atacar com espada",
+  "en": "a sword slash: raises the sword behind the shoulder, slashes down and across, recovers",
+  "quadros": 8, "quadros_4": [1, 2, 4, 8],
+  "ms": 80,
+  "repete": false,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"objeto_d": "espada", "mao_e": {"ergue": 18, "abre": 16, "cotovelo": 34}},
+  "chaves": [
+    {"quadro": 1, "mao_d": ["barriga", 3, 1, 0], "eixo_d": [142, -30], "texto": "guard, sword pointing up and forward"},
+    {"quadro": 2, "mao_d": ["cabeca", 3, -3, -1], "eixo_d": [215, 10], "tronco_gira": -22, "tronco": -6, "frente": -1.5, "texto": "sword raised behind the head, body wound up"},
+    {"quadro": 3, "mao_d": ["cabeca", 3, -3, -2], "eixo_d": [235, 14], "tronco_gira": -28, "tronco": -8, "frente": -2, "ritmo": "acelera"},
+    {"quadro": 4, "mao_d": ["frente_alto", 0, -2, 0], "eixo_d": [110, -10], "tronco_gira": 10, "tronco": 12, "frente": 2, "pe_e": [0, 0, 6], "pe_d": [0, 0, -3], "baixa": 2, "texto": "the slash: arm and sword straight out in front"},
+    {"quadro": 5, "mao_d": ["frente_baixo", -4, 1, 0], "eixo_d": [74, -8], "tronco_gira": 24, "tronco": 20, "frente": 3, "pe_e": [0, 0, 6.5], "pe_d": [0, 0, -4], "baixa": 3, "texto": "follow through, the sword low in front, past the target"},
+    {"quadro": 6, "mao_d": ["frente_baixo", -5, 0, 0], "eixo_d": [64, -10], "tronco_gira": 26, "tronco": 18, "frente": 3, "pe_e": [0, 0, 6.5], "pe_d": [0, 0, -4], "baixa": 3},
+    {"quadro": 8, "mao_d": ["barriga", 2, 0, 1], "eixo_d": [132, -38], "tronco_gira": 6, "tronco": 4, "frente": 0.5, "pe_e": [0, 0, 2], "texto": "back toward the guard"}
+  ]
+}

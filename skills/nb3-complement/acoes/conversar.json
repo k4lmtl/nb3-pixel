@@ -1,0 +1,20 @@
+{
+  "nome": "conversar",
+  "titulo": "Conversar, gesto com a mão",
+  "en": "casual conversation: talks and gestures with one hand",
+  "quadros": 8, "quadros_4": [1, 3, 5, 7],
+  "ms": 170,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"mao_d": "cintura"},
+  "chaves": [
+    {"quadro": 1, "mao_e": "lado", "texto": "listens, one hand on the hip"},
+    {"quadro": 3, "mao_e": ["frente", 1.5, 2, -1], "tronco_gira": 6, "cabeca": -3, "texto": "opens the free hand toward the other person"},
+    {"quadro": 4, "mao_e": ["frente", 3, 3.5, 0], "tronco_gira": 8, "cabeca": -4},
+    {"quadro": 5, "mao_e": ["frente", 0.5, -1, -2], "tronco_gira": 3, "cabeca": 2, "texto": "turns the hand over, making a point"},
+    {"quadro": 6, "mao_e": ["frente", 2.5, 2, -1], "cabeca": -2},
+    {"quadro": 8, "mao_e": "barriga", "cabeca": 3, "texto": "hand comes back to the body"}
+  ]
+}

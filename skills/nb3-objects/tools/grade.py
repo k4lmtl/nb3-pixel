@@ -5,6 +5,8 @@ nb3-pixel-character-craft (licença MIT; o aviso completo está em LICENSE-nb3, 
 Aqui elas recebem a grade da folha planejada, em vez da grade fixa de um formato de personagem.
 """
 
+import math
+
 import numpy as np
 from PIL import Image
 
@@ -124,8 +126,32 @@ def components(mask):
     return lab, sizes
 
 
+def pixel_rhythm(a, lo, hi):
+    """O ritmo das bordas nas colunas e nas linhas: (tamanho do pixel do desenho em px da imagem, se o ritmo é claro).
+    Bordas a cada p px também batem em p/2 e p/3, nunca em 2p: vale o maior período com um pico de verdade."""
+    a = a.astype(float)
+    freq = np.linspace(1.0 / (hi * 1.08), 1.0 / (lo * 0.92), 900)
+    power = np.zeros(len(freq))
+    for axis in (1, 0):
+        prof = np.minimum(np.abs(np.diff(a, axis=axis)).sum(2), 200).sum(1 - axis)
+        prof = prof - prof.mean()
+        wave = np.exp(-2j * np.pi * freq[:, None] * np.arange(len(prof))[None])
+        power += 0.5 * np.abs(wave @ prof) / math.sqrt(max(1e-9, float((prof ** 2).sum()) * len(prof)))
+    peak = (power >= np.roll(power, 1)) & (power >= np.roll(power, -1))
+    peak &= (freq >= 1.0 / hi) & (freq <= 1.0 / lo)
+    if not peak.any():
+        return 0.0, False
+    top = power[peak].max()
+    clear = top >= max(0.2, 2.6 / math.sqrt(min(a.shape[:2])))
+    return float(1.0 / freq[np.nonzero(peak & (power >= 0.75 * top))[0][0]]), bool(clear)
+
+
 def native_period(a, lo, hi):
-    """Tamanho do pixel do desenho, em px da imagem, pelo ritmo das bordas (o menor que explica as bordas)."""
+    """Tamanho do pixel do desenho, em px da imagem, pelo ritmo das bordas. Sem um ritmo claro (o site não desenhou
+    numa grade regular), o menor período que explica as bordas, como antes."""
+    p, clear = pixel_rhythm(a, lo, hi)
+    if clear:
+        return p
     g = np.abs(np.diff(a.astype(float), axis=1)).mean(2)
     prof = g.mean(0)
     L = len(prof)

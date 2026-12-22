@@ -1,0 +1,18 @@
+{
+  "nome": "tocar_flauta",
+  "titulo": "Tocar flauta",
+  "en": "playing a flute: sways slowly, fingers moving",
+  "quadros": 8, "quadros_4": [1, 3, 5, 7],
+  "ms": 190,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"objeto_d": "flauta", "eixo_d": [90, -72], "mao_d": ["boca", -1, 0, 0], "mao_e": ["queixo", 6, 2, 0], "olhos": "fechados"},
+  "chaves": [
+    {"quadro": 1, "texto": "flute at the mouth, held to the side"},
+    {"quadro": 3, "tronco_lado": 5, "cabeca_lado": 4, "mao_e": ["queixo", 5, 2, 0.6]},
+    {"quadro": 5, "baixa": 1.2, "mao_e": ["queixo", 6.5, 2, 0], "texto": "sways, eyes closed"},
+    {"quadro": 7, "tronco_lado": -5, "cabeca_lado": -4, "mao_e": ["queixo", 5, 2, 0.6]}
+  ]
+}

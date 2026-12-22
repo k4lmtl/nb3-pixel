@@ -21,6 +21,7 @@ Method:
 import os
 import sys
 import json
+import math
 import argparse
 import numpy as np
 from PIL import Image
@@ -457,6 +458,18 @@ def _detect_native_period(grad_1d, p_min=6.0, p_max=10.5, n=226):
     return best_p
 
 
+def _has_finer_period(grad_1d, p_min, p_max):
+    """True when the drawing's real pitch is a clear rhythm below p_min: the best pitch inside the range is then twice
+    the real one (a period p also lines up every second edge), not the pitch of the drawing. (Added in nb3-humanoid.)"""
+    prof = np.asarray(grad_1d, dtype=np.float64) - float(np.mean(grad_1d))
+    k = np.arange(len(prof))
+    norm = math.sqrt(max(1e-9, float((prof ** 2).sum()) * len(prof)))
+    power = lambda ps: max(abs(complex((prof * np.exp(-2j * np.pi * k / p)).sum())) / norm for p in ps)
+    inside = power(np.linspace(p_min, p_max, 161))
+    finer = power(np.linspace(p_min * 0.55, p_min * 0.97, 161))
+    return finer >= 0.2 and inside < 0.6 * finer
+
+
 def extract_4_frames_auto_pitch(img_path, archetype, out_strip_path=None):
     """V2 Native-Pitch Auto-Extractor for 1x4 16:9 strips (especially side_chibi_64 / side2).
     Automatically measures NB3's exact rendered virtual-pixel block size via gradient autocorrelation,
@@ -480,6 +493,9 @@ def extract_4_frames_auto_pitch(img_path, archetype, out_strip_path=None):
     gy = np.abs(np.diff(arr, axis=0)).mean(axis=(1, 2))
     step_x = _detect_native_period(gx, max(4.0, nom_x * 0.80), nom_x * 1.28, 201)
     step_y = _detect_native_period(gy, max(4.0, nom_y * 0.80), nom_y * 1.28, 201)
+
+    if _has_finer_period(gx, max(4.0, nom_x * 0.80), nom_x * 1.28):
+        step_x, step_y = nom_x, nom_y
 
     r0, g0, b0 = arr[..., 0], arr[..., 1], arr[..., 2]
     fg_raw = ~((r0 > 200) & (b0 > 200) & (g0 < 60))

@@ -1,0 +1,19 @@
+{
+  "nome": "lanterna",
+  "titulo": "Procurar com a lanterna",
+  "en": "searching with a flashlight: sweeps it from one side to the other, looking where it points",
+  "quadros": 8, "quadros_4": [1, 3, 5, 7],
+  "ms": 160,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"objeto_e": "lanterna", "tronco": 6, "baixa": 1.5, "postura": "passo", "mao_d": {"ergue": -4, "abre": 10, "cotovelo": 30}},
+  "chaves": [
+    {"quadro": 1, "mao_e": ["frente", 0, -3, -1], "eixo_e": [84, 0], "texto": "points the flashlight straight ahead"},
+    {"quadro": 3, "mao_e": ["frente", 4, -1, -2], "eixo_e": [90, 34], "tronco_gira": 14, "cabeca_gira": 26, "texto": "sweeps to the character's left, the head follows"},
+    {"quadro": 4, "mao_e": ["frente", 4.5, -1, -2], "eixo_e": [90, 38], "tronco_gira": 15, "cabeca_gira": 30},
+    {"quadro": 6, "mao_e": ["frente", -2, -4, -1], "eixo_e": [76, -14], "tronco_gira": -6, "cabeca_gira": -8, "texto": "sweeps back and down to the character's right"},
+    {"quadro": 7, "mao_e": ["frente", -3, -5, -1], "eixo_e": [68, -22], "tronco_gira": -10, "cabeca_gira": -14, "cabeca": 8}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "nome": "dormir",
+  "titulo": "Dormir deitado",
+  "en": "sleeping, lying on the back, breathing slowly",
+  "quadros": 8, "quadros_4": [1, 3, 5, 7],
+  "ms": 260,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"postura": "deitado_costas", "olhos": "fechados", "mao_e": "lado"},
+  "chaves": [
+    {"quadro": 1, "mao_d": ["barriga", 0, 0, -1], "texto": "asleep on the back, one hand on the belly"},
+    {"quadro": 5, "mao_d": ["barriga", 0, 1, 2.2], "texto": "breathes in, the hand on the belly rises"}
+  ]
+}

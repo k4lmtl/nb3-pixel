@@ -1,0 +1,19 @@
+{
+  "nome": "pescar",
+  "titulo": "Pescar",
+  "en": "fishing: holds the rod still, feels a bite, pulls the rod up",
+  "quadros": 8, "quadros_4": [1, 4, 6, 8],
+  "ms": 150,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"objeto_e": "vara", "eixo_e": [108, 0], "mao_e": ["frente_baixo", 0, 3, -2], "mao_d": ["barriga", 0, 2, 2], "postura": "passo"},
+  "chaves": [
+    {"quadro": 1, "texto": "rod held out over the water, waiting"},
+    {"quadro": 3, "eixo_e": [103, 0], "mao_e": ["frente_baixo", 0, 2, -1], "tronco": 3},
+    {"quadro": 4, "eixo_e": [92, 0], "mao_e": ["frente_baixo", 0, 1, 1], "tronco": 12, "cabeca": 2, "texto": "a bite: the rod is pulled down"},
+    {"quadro": 6, "eixo_e": [150, 0], "mao_e": ["frente_baixo", 0, 7, -4], "tronco": -14, "cabeca": -6, "frente": -2, "texto": "leans back and pulls the rod up"},
+    {"quadro": 7, "eixo_e": [152, 0], "mao_e": ["frente_baixo", 0, 7, -5], "tronco": -15, "cabeca": -6, "frente": -2}
+  ]
+}

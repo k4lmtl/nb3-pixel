@@ -1,0 +1,22 @@
+{
+  "nome": "tremer_medo",
+  "titulo": "Tremer de medo",
+  "en": "shivering with fear: curled in, arms hugging the body, trembling",
+  "quadros": 8, "quadros_4": [1, 2, 3, 4], "ms_4": 100,
+  "ms": 90,
+  "repete": true,
+  "direcoes": [
+    "SE"
+  ],
+  "base": {"baixa": 3.2, "tronco": 16, "cabeca": 6, "mao_d": "ombro_oposto", "mao_e": ["ombro_oposto", 0, -3, 1]},
+  "chaves": [
+    {"quadro": 1, "texto": "curled in, hugging the body"},
+    {"quadro": 2, "lado": 0.9, "cabeca": 8},
+    {"quadro": 3, "lado": -0.7, "baixa": 4.0},
+    {"quadro": 4, "lado": 0.9, "cabeca": 4},
+    {"quadro": 5, "lado": -0.9, "texto": "trembling"},
+    {"quadro": 6, "lado": 0.7, "baixa": 4.0, "olhos": "fechados"},
+    {"quadro": 7, "lado": -0.9, "cabeca": 8, "olhos": "fechados"},
+    {"quadro": 8, "lado": 0.7, "cabeca": 4, "olhos": "abertos"}
+  ]
+}

@@ -6,20 +6,20 @@ Os prompts saem prontos de `walk.py prompt`, montados em `tools/prompts.py` a pa
 
 Os campos ficam em inglês, que é como o modelo de imagem responde melhor. Escreva a partir da imagem do usuário ou da descrição dele, e ajuste depois que o `ref1` sai. `walk.py new` já cria só os campos que a vista usa.
 
-| Campo | O que diz | Exemplo (Investigador 0 do Phanture, horror sério) |
+| Campo | O que diz | Exemplo (um faroleiro inventado, mistério sério) |
 |---|---|---|
-| `role` | quem é, no tom do jogo | `a grim paranormal insurance investigator in a tense horror game. Adult, sober, tired.` |
-| `hair` | cor (com hex) e corte | `short dark brown (#3D2A20 family), neat side part` |
-| `outfit` | roupa de frente, de cima a baixo, com hex | `long dark slate-blue work coat (#475263 family) closed to the neck, reaching mid-thigh, over dark charcoal trousers (#272A33) and black work shoes` |
-| `accent` | a cor de destaque e onde ela fica (opcional) | `Mustard-yellow accent (#C6B13E family): the vertical strip down the front center of the coat.` |
-| `skin` | tom de pele com hex | `warm tan (#E0AA80 family)` |
+| `role` | quem é, no tom do jogo | `a weary lighthouse keeper in a quiet, eerie mystery game. Adult, sober, tired.` |
+| `hair` | cor (com hex) e corte | `short ash gray (#8C8F94 family), slightly wavy` |
+| `outfit` | roupa de frente, de cima a baixo, com hex | `long dark forest-green raincoat (#3E5A4A family) closed to the neck, reaching mid-thigh, over dark brown trousers (#3A2C24) and black rubber boots` |
+| `accent` | a cor de destaque e onde ela fica (opcional) | `Brick-red accent (#A8483A family): the vertical row of toggles down the front center of the coat.` |
+| `skin` | tom de pele com hex | `light beige (#E6BC98 family)` |
 | `face_front` | rosto de frente, no orçamento do formato | `small 1x2 dark eyes, ZERO white sclera, ZERO catchlight sparkle, ZERO blush, ZERO mouth line, ZERO anime styling. Serious, muted, realistic-leaning expression.` |
 | `face_side` | rosto de perfil (de lado, e todo rosto no `side2`) | `ZERO white sclera, ZERO catchlight, ZERO mouth line; small nose bump, serious expression.` |
-| `outfit_side` | como a roupa aparece de lado | `the same long dark slate-blue coat with a high closed collar, reaching the hips; the mustard-yellow strip shows only as a thin yellow line on the right-hand edge of the coat. The charcoal trousers and black shoes stay clearly visible under the coat on every frame.` |
-| `outfit_back` | as costas da roupa, com o que a arte original mostra de costas | `the same long dark slate-blue coat, high collar, reaching the hips, seen from the back, with a center back seam; a narrow mustard-yellow band runs across the back of the collar. The charcoal trousers and black shoes stay clearly visible under the coat on every frame.` |
-| `palette` | paleta e luz; opcional quando o estilo do projeto já diz (aí, só o que é deste personagem) | `Muted, desaturated palette suited to a dark house lit by a flashlight. Top-left key light.` |
+| `outfit_side` | como a roupa aparece de lado | `the same long dark forest-green raincoat with a high closed collar, reaching the hips; the brick-red toggles show only as a thin red line on the right-hand edge of the coat. The brown trousers and black boots stay clearly visible under the coat on every frame.` |
+| `outfit_back` | as costas da roupa, com o que a arte original mostra de costas | `the same long dark forest-green raincoat, high collar, reaching the hips, seen from the back, with a center back seam; a narrow brick-red band runs across the back of the collar. The brown trousers and black boots stay clearly visible under the coat on every frame.` |
+| `palette` | paleta e luz; opcional quando o estilo do projeto já diz (aí, só o que é deste personagem) | `Muted, desaturated palette suited to a foggy coast at night. Top-left key light.` |
 | `style` | outro arquivo de estilo, ou `none` para nenhum (opcional; padrão, o `pixel_estilo.json` achado subindo as pastas) | `../../pixel_estilo.json` |
-| `palette_hex` | a paleta travada, que `walk.py palette` tira do `ref1` aprovado; não vai no prompt, só no `extract` | `["#29202D", "#602935", ...]` |
+| `palette_hex` | a paleta travada, que `walk.py palette` tira do `ref1` aprovado; não vai no prompt, só no `extract` | `["#22302A", "#A8483A", ...]` |
 
 ### O rosto pelo formato
 
