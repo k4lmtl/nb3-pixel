@@ -1,14 +1,15 @@
 nb3-particle
 
-SKILL.md, MANEQUIM.md, IMAGEM.md, EFEITOS.md, tools/fx.py, tools/efeitos.py, tools/camadas.py, tools/cores.py,
-tools/analise.py, tools/energia.py, tools/fios.py, tools/traco.py, tools/retoque.py, tools/imagem.py, tools/anima.py, tools/gomos.py,
-tools/vaos.py, tools/manequim.py e tools/segue.py, e o que está em efeitos/, receitas/, manequins/ e desenhos/: feitos para esta skill.
+SKILL.md, DESENHO.md, IMAGEM.md, EFEITOS.md, tools/fx.py, tools/pincel.py, tools/confere.py, tools/efeitos.py, tools/camadas.py,
+tools/cores.py, tools/analise.py, tools/imagem.py, tools/anima.py, tools/gomos.py e tools/vaos.py, e o que está em efeitos/,
+receitas/, quadros/ e modelos/: feitos para esta skill.
 tools/estilo.py, tools/palette.py e tools/doctor.py: os mesmos das skills nb3-humanoid, nb3-non-humanoid, nb3-objects, nb3-scene e
 nb3-complement.
 
 O método (juntar referências e analisar quadro a quadro) foi inspirado num vídeo público sobre efeitos em pixel art. Nenhuma imagem,
-efeito ou texto dele vem aqui. Os manequins são desenhados por este código. Os desenhos de desenhos/, e as imagens dos exemplos
-imagem_buraco_negro e imagem_explosao, foram feitos sobre eles com um gerador de imagens e aprovados pelo autor.
+efeito ou texto dele vem aqui. Os modelos de modelos/ são desenhados por código. Parte dos quadros de quadros/ partiu de
+desenhos feitos com um gerador de imagens e aprovados pelo autor, assim como as imagens dos exemplos imagem_buraco_negro e
+imagem_explosao.
 
 tools/cores.py usa as matrizes do espaço de cor OKLab, de Björn Ottosson, publicadas em domínio público.
 

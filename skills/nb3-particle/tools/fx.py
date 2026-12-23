@@ -1,14 +1,16 @@
 """Ferramentas da skill nb3-particle: efeitos e partículas em pixel art, feitos por código.
 
-make desenha, colore e anima um efeito a partir de um manequim: os volumes e o movimento dele, num arquivo JSON.
-Um efeito mora numa pasta (pixel_efeitos/<nome>/) com efeito.json, manequim.json, analise/ (o que a referência ensinou),
-partes/ (o desenho no quadro mais cheio) e out/ (a folha, o brilho, o .meta.json e o GIF).
+Um efeito mora numa pasta (pixel_efeitos/<nome>/). Um pronto sai dos quadros dele; um efeito novo sai de desenho.py, escrito com as peças de
+tools/pincel.py (DESENHO.md). Na pasta ficam também efeito.json, analise/ (o que a referência ensinou), partes/ e out/ (folha, brilho, GIF).
 
     python fx.py doctor                                                  (confere o ambiente; primeiro passo da sessão)
-    python fx.py mannequins                                              (os 15 efeitos prontos e as formas)
-    python fx.py make      --effect pixel_efeitos/x --from veneno [--colors gelo] [--frames 4|8|12|16] [--size 48]
-    python fx.py mannequin --effect pixel_efeitos/x --from veneno        (só a prévia cinza, para julgar o movimento)
-    python fx.py effects                                                 (as rampas de cor, e o que as outras seções leem)
+    python fx.py models                                                  (os 15 prontos, que são também os modelos para um efeito novo)
+    python fx.py make      --effect pixel_efeitos/x --from veneno [--colors gelo] [--frames 4|8] [--size 48]      (um pronto)
+    python fx.py start     --effect pixel_efeitos/x --from veneno        (um efeito novo: põe o desenho.py do modelo na pasta, para mudar)
+    python fx.py make      --effect pixel_efeitos/x [--frames 4|8|12|16] (desenha, colore, anima e confere o desenho.py)
+    python fx.py pieces    [chama fagulhas]                              (as peças do desenho.py, com os campos)
+    python fx.py gray      --effect pixel_efeitos/x                      (o manequim: a prévia cinza do desenho.py, para julgar o movimento)
+    python fx.py effects                                                 (as rampas de cor, e os efeitos em camadas)
     python fx.py analyze   --effect pixel_efeitos/x --ref ref.gif [--cols 8 --rows 1] [--crop x,y,w,h]
     python fx.py status    --effect pixel_efeitos/x
     python fx.py style     --from pixel_efeitos/x                        (o estilo do projeto; --new cria)
@@ -25,6 +27,7 @@ Efeitos em camadas e partículas soltas:
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -51,22 +54,16 @@ def _doctor():
             n += 1
         rec = os.path.join(E.SKILL, "receitas")
         pin = len([f for f in os.listdir(rec) if f.endswith(".json")]) if os.path.isdir(rec) else 0
-        import manequim as M
-        import traco
-        mq = os.path.join(E.SKILL, "manequins")
-        des = json.load(open(os.path.join(E.SKILL, "desenhos", "desenhos.json"), encoding="utf-8"))
-        prontos = sorted(f[:-5] for f in os.listdir(mq) if f.endswith(".json"))
-        for nome in prontos:
-            m = M.le(os.path.join(mq, nome + ".json"))
-            tem = (traco.quadro(m, m["cheio"]) >= 0).any() if m.get("quadro_a_quadro") else nome in des and os.path.exists(os.path.join(E.SKILL, "desenhos", nome + ".png"))
-            tem = tem and os.path.exists(os.path.join(E.SKILL, "quadros", nome + ".png"))
-            if not tem:
-                return False, f"o efeito {nome} está sem desenho", "baixe a skill de novo"
-        return n > 0 and pin > 0 and len(prontos) > 0, f"{len(prontos)} efeitos prontos, {n} em camadas, {pin} receitas para animar uma imagem", "baixe a skill de novo"
+        lista = json.load(open(os.path.join(E.SKILL, "quadros", "quadros.json"), encoding="utf-8"))
+        for nome in lista:
+            tem = [os.path.exists(os.path.join(E.SKILL, *p)) for p in (("quadros", nome + ".png"), ("modelos", nome + ".py"))]
+            if not all(tem):
+                return False, f"o efeito {nome} está incompleto", "baixe a skill de novo"
+        return n > 0 and pin > 0 and len(lista) > 0, f"{len(lista)} efeitos prontos com modelo, {n} em camadas, {pin} receitas para animar uma imagem", "baixe a skill de novo"
 
     def tools():
-        import analise, anima, camadas, cores, energia, fios, grade, manequim, palette, imagem, retoque, segue, snap, traco, vaos  # noqa: F401,E401
-        return True, "analise, anima, camadas, cores, energia, fios, manequim, imagem, retoque, segue, traco", ""
+        import analise, anima, camadas, confere, cores, grade, palette, imagem, pincel, snap, vaos  # noqa: F401,E401
+        return True, "analise, anima, camadas, confere, cores, imagem, pincel", ""
 
     doctor.run("nb3-particle", [("ferramentas", tools), ("biblioteca de efeitos", lib), ("estilo do projeto", doctor.style_check)])
 
@@ -82,17 +79,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analise as A  # noqa: E402
 import anima as N  # noqa: E402
 import camadas as K  # noqa: E402
+import confere as CF  # noqa: E402
 import cores as C  # noqa: E402
 import efeitos as E  # noqa: E402
 import estilo as ES  # noqa: E402
-import fios as F  # noqa: E402
 import palette as PAL  # noqa: E402
 import imagem as Z  # noqa: E402
 import vaos as V  # noqa: E402
-import manequim as M  # noqa: E402
-import segue as SG  # noqa: E402
-import retoque as RT  # noqa: E402
-import traco as TR  # noqa: E402
 
 FUNDO = (20, 18, 30)
 
@@ -150,7 +143,7 @@ def grava(e, quadros, halos, pasta, nome, n, centro, clarao, extra=None):
             "brilho": f"{nome}_brilho.png, mesma grade, somado (blend Add) atrás do efeito" if tem else None}
     meta.update(extra or {})
     json.dump(meta, open(base + ".meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    juntos = [soma(q, b, cima=0.0 if e.get("tipo") == "manequim" else 0.3) for q, b in zip(quadros, halos)]
+    juntos = [soma(q, b, cima=0.0 if e.get("tipo") in ("codigo", "manequim") else 0.3) for q, b in zip(quadros, halos)]
     grava_gif(juntos, base + ".gif", ms, e["repete"], escala_de(w, h, 256 if max(w, h) <= 64 else 440), 0 if e["repete"] else 500)
     prova = [np.dstack([j, np.full(j.shape[:2], 255, np.uint8)]) for j in juntos]
     A.folha_numerada(prova, os.path.join(pasta, "quadros.png"), lado=max(168, 2 * max(w, h)))
@@ -374,12 +367,11 @@ def cmd_particles(a):
     print("PARTICULAS OK")
 
 
-# ---------------------------------------------------------------- receitas, manequins e desenhos aprovados
+# ---------------------------------------------------------------- receitas para uma imagem
 RECEITAS = os.path.join(E.SKILL, "receitas")
-MANEQUINS = os.path.join(E.SKILL, "manequins")
-DESENHOS = os.path.join(E.SKILL, "desenhos")
+MODELOS = os.path.join(E.SKILL, "modelos")
 QUADROS = os.path.join(E.SKILL, "quadros")
-FUNDO_MANEQUIM = (48, 52, 72)
+FUNDO_CINZA = (48, 52, 72)
 
 
 def receitas():
@@ -427,7 +419,7 @@ def le_imagem(ref):
     e = le_efeito(ref)
     p = e["_path"]
     if e.get("tipo") != "imagem":
-        raise SystemExit(f"{p} não é de uma imagem: use fx.py {'make' if e.get('tipo') == 'manequim' else 'draw'}")
+        raise SystemExit(f"{p} não é de uma imagem: use fx.py {'make' if e.get('tipo') in ('codigo', 'manequim') else 'draw'}")
     ruim = [f"falta '{k}'" for k in ("nome", "quadros", "duracao", "repete", "partes") if k not in e]
     if not ruim:
         if e["quadros"] not in E.QUADROS:
@@ -453,66 +445,102 @@ def le_imagem(ref):
     return e
 
 
-# ---------------------------------------------------------------- manequins
-def manequins():
-    return sorted(f[:-5] for f in os.listdir(MANEQUINS) if f.endswith(".json")) if os.path.isdir(MANEQUINS) else []
+# ---------------------------------------------------------------- os prontos, e um efeito novo (desenho.py)
+PASSO = {"duracao": 800, "brilho": {"raio": 0.2, "forca": 1.7}}
+CINZAS = [(30, 30, 34), (78, 78, 84), (118, 118, 124), (158, 158, 164), (202, 202, 206), (244, 244, 244)]
 
 
-def manequim_de(d):
-    """O manequim da pasta do efeito, ou None."""
-    p = os.path.join(d, "manequim.json")
-    return M.le(p) if os.path.exists(p) else None
+def prontos():
+    return json.load(open(os.path.join(QUADROS, "quadros.json"), encoding="utf-8"))
 
 
-def cmd_mannequins(a):
-    for n in manequins():
-        m = M.le(os.path.join(MANEQUINS, n + ".json"))
-        print(f"  {n:<13} {m['titulo']} ({'repete' if m['repete'] else 'toca uma vez'}): {m['movimento']}")
-        print(f"  {'':<13} partes, de trás para a frente: {', '.join(p['nome'] for p in m['partes'])}")
-    print("FORMAS (MANEQUIM.md):")
-    for f, c in M.FORMAS.items():
-        print(f"  {f:<9} {c}")
+def horas(repete, n, quadros_4=None):
+    """A hora de cada quadro: de 0 a 8 no que repete, de 0 a 7 no que toca uma vez. Em 4 quadros, os que contam a história."""
+    if repete:
+        return [i * 8 / n for i in range(n)]
+    if n == 4 and quadros_4:
+        return [float(x) for x in quadros_4]
+    return [i * 7 / (n - 1) for i in range(n)]
 
 
-def cmd_mannequin(a):
+def desenho_em(d):
+    """O desenho.py da pasta, já lido e conferido, ou None."""
+    p = os.path.join(d, "desenho.py")
+    if not os.path.exists(p):
+        return None
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location("desenho_do_efeito", p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    falta = [k for k in ("TITULO", "REPETE", "MS", "CORES", "quadro") if not hasattr(m, k)]
+    if falta:
+        raise SystemExit(f"{p}: falta {', '.join(falta)} (DESENHO.md)")
+    if not m.REPETE and not hasattr(m, "CHEIO"):
+        raise SystemExit(f"{p}: um efeito que toca uma vez diz em CHEIO a hora do maior quadro, de 0 a 7")
+    return m
+
+
+def tons_em(m, t):
+    """(tons, família de cor de cada pixel) do desenho na hora t."""
+    q = m.quadro(float(t))
+    T, f = q if isinstance(q, tuple) else (q, None)
+    T = np.asarray(T)
+    if T.ndim != 2 or T.min() < -1 or T.max() > 5:
+        raise SystemExit(f"quadro({t}) tem de devolver uma grade de tons de -1 a 5")
+    return T.astype(int), f
+
+
+def cmd_models(a):
+    for n, x in prontos().items():
+        print(f"  {n:<13} {x['titulo']} ({'repete' if x['repete'] else 'toca uma vez'}): {x['movimento']}")
+    print("Um deles como é: fx.py make --effect <pasta> --from <nome>. Um efeito novo a partir dele: fx.py start --effect <pasta> --from <nome>")
+
+
+def cmd_pieces(a):
+    """As peças de desenho, com os campos de cada uma."""
+    import inspect
+    import pincel as P
+    for n, f in vars(P).items():
+        if inspect.isfunction(f) and f.__module__ == "pincel" and not n.startswith("_") and (not a.nome or n in a.nome):
+            doc = " ".join((f.__doc__ or "").split())
+            print(f"{n}{inspect.signature(f)}" + (f"\n    {doc}" if doc else ""))
+
+
+def cmd_start(a):
+    """Um efeito novo: o desenho.py do modelo mais parecido, para mudar."""
     d = pasta_de(a.effect)
-    fp = os.path.join(d, "manequim.json")
-    if a.origem:
-        if os.path.exists(fp):
-            raise SystemExit(f"já existe: {fp}. Para redesenhar, rode sem --from")
-        o = os.path.join(MANEQUINS, a.origem + ".json") if a.origem in manequins() else a.origem
-        if not os.path.exists(o):
-            raise SystemExit(f"não achei o manequim '{a.origem}'. Prontos: {', '.join(manequins())}")
-        M.le(o)
-        os.makedirs(d, exist_ok=True)
-        open(fp, "w", encoding="utf-8").write(open(o, encoding="utf-8").read())
-        print(fp)
-    m = manequim_de(d)
+    p, fe = os.path.join(d, "desenho.py"), os.path.join(d, "efeito.json")
+    if os.path.exists(p):
+        raise SystemExit(f"já existe: {p}. Mude esse arquivo e rode fx.py make --effect {a.effect}")
+    if a.origem not in prontos():
+        raise SystemExit(f"não achei o modelo '{a.origem}'. São: {', '.join(prontos())}")
+    if os.path.exists(fe) and le_efeito(d).get("tipo") not in ("codigo", "manequim"):
+        raise SystemExit("esta pasta é de outro tipo de efeito: use uma pasta nova")
+    os.makedirs(d, exist_ok=True)
+    shutil.copyfile(os.path.join(MODELOS, a.origem + ".py"), p)
+    if os.path.exists(fe):                                                 # era um pronto: daqui em diante manda o desenho.py
+        os.remove(fe)
+    print(p)
+    print("mude TITULO, CORES, as medidas e quadro(t) com as peças de DESENHO.md; depois, fx.py make")
+
+
+def cmd_gray(a):
+    """O manequim: o efeito em cinza, para julgar forma e movimento antes da cor."""
+    d = pasta_de(a.effect)
+    m = desenho_em(d)
     if not m:
-        raise SystemExit(f"falta {fp}: comece com --from <pronto> (fx.py mannequins lista)")
-    ns = [4, 8] if a.frames == "ambos" else [int(a.frames)]
-    dur = m.get("duracao") or (800 if m["repete"] else 640)
-    for n in ns:
-        pasta = os.path.join(d, "manequim" if n == 8 else "manequim_4q")
+        raise SystemExit(f"falta {os.path.join(d, 'desenho.py')}: fx.py start --effect <pasta> --from <modelo>")
+    for n in [4, 8] if a.frames == "ambos" else [int(a.frames)]:
+        pasta = os.path.join(d, "cinza" if n == 8 else "cinza_4q")
         os.makedirs(pasta, exist_ok=True)
-        hs = M.horas(m, n)
-        qs = [M.imagem(m, t) for t in hs]
-        op = np.any([q[..., 3] > 0 for q in [M.imagem(m, t) for t in M.horas(m, 8)]], 0)
-        yy, xx = np.nonzero(op)
-        cai = [i + 1 for i, q in enumerate(qs) if not q[..., 3].any()]
+        Ts = [tons_em(m, t)[0] for t in horas(m.REPETE, n, getattr(m, "QUADROS_4", None))]
+        yy, xx = np.nonzero(np.any([T >= 0 for T in Ts], 0))
         y0, y1, x0, x1 = max(0, yy.min() - 2), yy.max() + 3, max(0, xx.min() - 2), xx.max() + 3
-        ms = round(dur / n / 10) * 10
-        fr = []
-        for q in qs:
-            b = np.empty(q.shape[:2] + (3,), np.uint8)
-            b[:] = FUNDO_MANEQUIM
-            b[q[..., 3] > 0] = q[q[..., 3] > 0][:, :3]
-            fr.append(b[y0:y1, x0:x1])
-        grava_gif(fr, os.path.join(pasta, "previa.gif"), ms, m["repete"], 4, 0 if m["repete"] else 500)
+        fr = [np.where((T >= 0)[..., None], np.array(CINZAS)[np.maximum(T, 0)], FUNDO_CINZA).astype(np.uint8)[y0:y1, x0:x1] for T in Ts]
+        ms = round(m.MS / n / 10) * 10
+        grava_gif(fr, os.path.join(pasta, "previa.gif"), ms, m.REPETE, 4, 0 if m.REPETE else 500)
         A.folha_numerada([np.dstack([f, np.full(f.shape[:2], 255, np.uint8)]) for f in fr], os.path.join(pasta, "quadros.png"), lado=2 * max(fr[0].shape[:2]))
-        print(f"{n} quadros de {ms} ms: {pasta}/previa.gif e quadros.png" + (f"; OLHE: quadro vazio {cai}" if cai else ""))
-        if op[0].any() or op[-1].any() or op[:, 0].any() or op[:, -1].any():
-            print("OLHE: o movimento encosta na borda da grade (192x108); confira se nada foi cortado")
+        print(f"{n} quadros de {ms} ms: {pasta}/previa.gif e quadros.png")
     print("MANEQUIM OK: mostre a prévia; aprovado, fx.py make --effect <pasta>")
 
 
@@ -629,7 +657,7 @@ def cmd_parts(a):
 
 def cmd_animate(a):
     e = le_efeito(a.effect)
-    if e.get("tipo") == "manequim":
+    if e.get("tipo") in ("codigo", "manequim"):
         raise SystemExit("este efeito é desenhado por código: use fx.py make --effect <pasta>")
     e = le_imagem(a.effect)
     d = os.path.dirname(e["_path"])
@@ -657,14 +685,14 @@ def coracao(q):
     return float((xs * pw).sum() / pw.sum()) + 0.5, float((ys * pw).sum() / pw.sum()) + 0.5
 
 
-def termina(a, e, d, qs, centro, cl, n, man, meio=None):
+def termina(a, e, d, qs, centro, cl, n, man, meio=None, refaz=()):
     """Dos quadros à entrega: recorte, brilho, folha, GIF e as medidas."""
     cx, cy = centro
     if a.lock:
         qs, longe = trava(qs, ES.find_and_load(d))
         print(f"cores levadas à paleta do projeto; {longe:.0f}% dos pixels do pior quadro estavam longe dela")
     b = e.get("brilho") or {}
-    neon = e.get("tipo") == "manequim"
+    neon = e.get("tipo") in ("codigo", "manequim")
     ys, xs = np.nonzero(qs[int(np.argmax([(x[..., 3] > 0).sum() for x in qs]))][..., 3]) if meio is None else meio
     R = min(np.ptp(ys), np.ptp(xs)) / 2
     raio, forca = max(0.8, b.get("raio", 0.14) * R), b.get("forca", 0.8)
@@ -680,7 +708,7 @@ def termina(a, e, d, qs, centro, cl, n, man, meio=None):
     pasta = os.path.join(d, "out" if n == e["quadros"] else f"out_{n}q")
     extra = {"origem": "desenhado e animado por código" if neon else "imagem do usuário, animada por código"}
     if not e["repete"]:
-        extra["quadro_do_pico"] = N.horas(n) if not man else int(np.argmin([abs(t - man["cheio"]) for t in M.horas(man, n)]))
+        extra["quadro_do_pico"] = N.horas(n) if not man else int(np.argmin([abs(t - man["cheio"]) for t in horas(False, n, man.get("quadros_4"))]))
     meta = grava(e, qs, halos, pasta, e["nome"], n, (cx - x0, cy - y0), cl, extra)
     r, mk = A.medir(qs, [meta["ms"]] * n)
     r["repete"] = bool(e["repete"])
@@ -689,6 +717,9 @@ def termina(a, e, d, qs, centro, cl, n, man, meio=None):
     for k, v in ruim:
         print(f"OLHE {k}: {v}")
     print(f"folha: {os.path.join(pasta, e['nome'] + '.png')} ({n} quadros de {w}x{h}, {meta['ms']} ms); GIF e quadros.png na mesma pasta")
+    if refaz:
+        print("AINDA NÃO ESTÁ PRONTO: mude o desenho.py e rode make de novo (" + ", ".join(k for k, _ in refaz) + ")")
+        return
     print("ANIMACAO OK" + (f", mas olhe ({', '.join(k for k, _ in ruim)})" if ruim else "") + "; abra quadros.png" + ("" if neon else " e compare com partes/limpa.png") + " antes de mostrar")
 
 
@@ -722,72 +753,12 @@ def pinta(T, cores, corte=None):
     return q
 
 
-def aprovado(m):
-    """(desenho, cores dele, encaixe) do pronto com esse nome, se o manequim ainda tem a mesma forma dele; senão, None."""
-    lista = json.load(open(os.path.join(DESENHOS, "desenhos.json"), encoding="utf-8"))
-    p = os.path.join(MANEQUINS, m["nome"] + ".json")
-    if m["nome"] not in lista or not os.path.exists(p):
-        return None
-    o = M.le(p)
-    forma = lambda x: M.desenha(x, x["cheio"])[1:]
-    if o["cheio"] != m["cheio"] or o.get("fios") != m.get("fios") or [p["nome"] for p in o["partes"]] != [p["nome"] for p in m["partes"]] or any((a != b).any() for a, b in zip(forma(o), forma(m))):
-        return None
-    q = np.asarray(Image.open(os.path.join(DESENHOS, m["nome"] + ".png")).convert("RGBA")).copy()
-    q[q[..., 3] == 0] = 0
-    return q, lista[m["nome"]]["cores"], tuple(lista[m["nome"]]["encaixe"])
-
-
-def desenho_de(m, cores, size=None):
-    """(desenho no quadro mais cheio, encaixe, se é o aprovado)."""
-    ap = aprovado(m)
-    if ap:
-        q, dele, enc = ap
-        if list(cores.values()) != list(dele.values()):
-            v = list(cores.values())
-            if len(v) > len(dele):                                         # duas cores num desenho de uma
-                a, b = C.recolore(q, dele, {"principal": v[0]}), C.recolore(q, dele, {"principal": v[1]})
-                q = np.where(longe_do_miolo(q[..., 3] > 0, coracao(q))[0][..., None], b, a)
-            else:
-                q = C.recolore(q, dele, cores)
-    else:
-        T = RT.retoca(m, F.guia_de(m))
-        h, w = T.shape
-        yy, xx = np.nonzero(T >= 0)
-        lado = max(np.ptp(yy), np.ptp(xx)) + 3
-        enc = (w / M.GRADE[0], w / 2 - (xx.min() - 1), h / 2 - (yy.min() - 1))
-        q = Z.recorta(pinta(T, cores, "lado" if (m.get("fios") or {}).get("tipo") == "orbita" else None), 1)
-        folga = max(3, round((0.24 if m["repete"] else 0.46) * lado))
-        if (m.get("fios") or {}).get("tipo") is None:
-            folga = max(folga, SG.folga(m, enc))
-        q = np.pad(q, ((folga, folga), (folga, folga), (0, 0)))
-        enc = (enc[0], enc[1] + folga, enc[2] + folga)
-    if ap and (m.get("fios") or {}).get("tipo") is None:                   # poses mudadas podem pedir mais espaço em volta
-        o = M.le(os.path.join(MANEQUINS, m["nome"] + ".json"))
-        falta = SG.folga(m, enc) - SG.folga(o, enc)
-        if falta > 0:
-            q = np.pad(q, ((falta, falta), (falta, falta), (0, 0)))
-            enc = (enc[0], enc[1] + falta, enc[2] + falta)
-    if size:
-        yy, xx = np.nonzero(q[..., 3])
-        f = size / (1 + max(np.ptp(yy), np.ptp(xx)))
-        q, fy, fx = Z.muda_tamanho(q, f)
-        enc = (enc[0] * (fx + fy) / 2, enc[1] * fx, enc[2] * fy)
-    return q, enc, bool(ap)
-
-
-def prontos_de(m, cores, n, size=None):
-    """(quadros, centro) do pronto, já desenhados um a um, se o manequim é igual ao dele e são 4 ou 8 quadros; senão, None."""
-    p, o = os.path.join(QUADROS, "quadros.json"), os.path.join(MANEQUINS, m["nome"] + ".json")
-    lista = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
-    if m["nome"] not in lista or not os.path.exists(o):
-        return None
-    igual = lambda x: {k: v for k, v in x.items() if k not in ("cores", "duracao", "brilho", "titulo", "movimento", "_path")}
-    if igual(M.le(o)) != igual(m):
-        return None
+def do_pronto(nome, cores, n, size=None):
+    """(quadros, centro) de um dos 15, já desenhados um a um."""
+    x = prontos()[nome]
     if n not in (4, 8):
-        raise SystemExit("os 15 prontos têm 4 ou 8 quadros. Para 12 ou 16, mude o manequim.json: o efeito é redesenhado")
-    x = lista[m["nome"]]
-    f = np.asarray(Image.open(os.path.join(QUADROS, m["nome"] + ".png")).convert("RGBA")).copy()
+        raise SystemExit("os 15 prontos têm 4 ou 8 quadros. Para 12 ou 16, comece do modelo: fx.py start --from " + nome)
+    f = np.asarray(Image.open(os.path.join(QUADROS, nome + ".png")).convert("RGBA")).copy()
     f[f[..., 3] == 0] = 0
     w, c = f.shape[1] // 8, list(x["centro"])
     if list(cores.values()) != list(x["cores"].values()):
@@ -803,102 +774,123 @@ def prontos_de(m, cores, n, size=None):
             f = C.recolore(f, dele, cores)
     qs = [f[:, k * w:k * w + w] for k in range(8)]
     if size:
-        g = size / max(1 + max(np.ptp(b) for b in np.nonzero(q[..., 3])) for q in qs)
-        qs, fy, fx = zip(*[Z.muda_tamanho(q, g) for q in qs])
-        c = [c[0] * fx[0], c[1] * fy[0]]
+        qs, c = muda_todos(qs, c, size)
     if n == 4:
-        qs = [qs[int(t)] for t in M.horas(m, 4)] if m["repete"] or m.get("quadros_4") else [qs[int(round(t))] for t in M.horas(m, 4)]
+        qs = [qs[int(round(t))] for t in horas(x["repete"], 4, x.get("quadros_4"))]
     f = 8 + max(qs[0].shape[:2]) // 3                                      # lugar para o brilho em volta
     return [np.pad(q, ((f, f), (f, f), (0, 0))) for q in qs], (c[0] + f, c[1] + f)
 
 
+def muda_todos(qs, c, size):
+    """Todos os quadros na mesma escala, com o maior deles em 'size' pixels no lado maior."""
+    g = size / max(1 + max(np.ptp(b) for b in np.nonzero(q[..., 3])) for q in qs if q[..., 3].any())
+    qs, fy, fx = zip(*[Z.muda_tamanho(q, g) for q in qs])
+    return list(qs), [c[0] * fx[0], c[1] * fy[0]]
+
+
+def do_desenho(m, cores, n, size=None):
+    """(quadros, centro) de um desenho.py."""
+    hs = horas(m.REPETE, n, getattr(m, "QUADROS_4", None))
+    Ts = [tons_em(m, t) for t in hs]
+    c = list(getattr(m, "CENTRO", (72, 48)))
+    corte = None
+    if len(cores) > 1 and Ts[0][1] is None:                                # duas cores num desenho de uma: a divisa é a mesma em todos os quadros
+        T = max((T for T, _ in Ts), key=lambda T: (T >= 0).sum())
+        corte = tuple(c) + (longe_do_miolo(T >= 0, c)[1],)
+    qs = []
+    for T, f in Ts:
+        if f is None or len(cores) == 1:
+            qs.append(pinta(T, cores, corte))
+            continue
+        q = np.zeros(T.shape + (4,), np.uint8)
+        for k, v in enumerate(cores.values()):
+            s = (T >= 0) & (np.minimum(f, len(cores) - 1) == k)
+            q[s, :3], q[s, 3] = np.round(C.rampa(v)).astype(np.uint8)[T[s]], 255
+        qs.append(q)
+    if size:
+        qs, c = muda_todos(qs, c, size)
+    f = 8 + max(qs[0].shape[:2]) // 3
+    return [np.pad(q, ((f, f), (f, f), (0, 0))) for q in qs], (c[0] + f, c[1] + f)
+
+
 def cmd_make(a):
-    """Desenho, cor e animação de um efeito, de uma vez."""
+    """Desenho, cor, animação e conferência de um efeito, de uma vez."""
     d = pasta_de(a.effect)
-    fp, fm = os.path.join(d, "efeito.json"), os.path.join(d, "manequim.json")
-    if not os.path.exists(fm):
-        if not a.origem:
-            raise SystemExit("comece com --from <o mais parecido> (fx.py mannequins lista)")
-        o = os.path.join(MANEQUINS, a.origem + ".json") if a.origem in manequins() else a.origem
-        if not os.path.exists(o):
-            raise SystemExit(f"não achei o manequim '{a.origem}'. Prontos: {', '.join(manequins())}")
-        M.le(o)
-        os.makedirs(d, exist_ok=True)
-        shutil.copyfile(o, fm)
-    elif a.origem:
-        print(f"OLHE: {fm} já existe; fico com ele e ignoro --from")
-    m = manequim_de(d)
-    novo = not os.path.exists(fp)
-    if novo:
-        e = {"nome": os.path.basename(d), "titulo": m["titulo"], "tipo": "manequim", "quadros": 8, "cores": m.get("cores") or {"principal": "ouro"}}
-    else:
-        e = le_efeito(d)
-        if e.get("tipo") != "manequim":
-            raise SystemExit("esta pasta é de outro tipo de efeito: use uma pasta nova")
+    fp, nome = os.path.join(d, "efeito.json"), os.path.basename(d)
+    m, ps = desenho_em(d), prontos()
+    e = le_efeito(d) if os.path.exists(fp) else {}
+    if e and e.get("tipo") not in ("codigo", "manequim"):
+        raise SystemExit("esta pasta é de outro tipo de efeito: use uma pasta nova")
+    pronto = None if m else e.get("pronto") or a.origem
+    if m and a.origem:
+        print("OLHE: esta pasta tem desenho.py; fico com ele e ignoro --from")
+    elif not m and e.get("pronto") and a.origem and a.origem != e["pronto"]:
+        raise SystemExit(f"esta pasta já é do pronto '{e['pronto']}': use uma pasta nova")
+    if not m and not pronto and os.path.exists(os.path.join(d, "manequim.json")):
+        raise SystemExit("esta pasta é da versão antiga (manequim.json), que não é mais lida. Diga o pronto com --from, ou, se ela tinha mudanças, "
+                         "rode fx.py start --from <modelo> e leve as medidas para o desenho.py")
+    if not m and pronto not in ps:
+        raise SystemExit(f"comece de um pronto (make --from) ou de um modelo (start --from): {', '.join(ps)}")
+    if e.get("nome") and e["nome"] != nome:
+        print(f"OLHE: a pasta mudou de nome ({e['nome']} para {nome}); os arquivos {e['nome']}.* em out/ são do efeito antigo")
+    novo = not e
+    x = ps.get(pronto) or {"titulo": m.TITULO, "repete": bool(m.REPETE), "duracao": m.MS, "brilho": getattr(m, "BRILHO", PASSO["brilho"]),
+                           "cheio": getattr(m, "CHEIO", 0), "quadros_4": getattr(m, "QUADROS_4", None), "cores": m.CORES}
+    e = {**e, "nome": nome, "titulo": x["titulo"], "tipo": "codigo", "quadros": e.get("quadros", a.frames or 8)}
+    if pronto:
+        e["pronto"] = pronto
     if a.colors:
         nomes = [c.strip() for c in a.colors.split(",") if c.strip()]
         if not 1 <= len(nomes) <= 2:
             raise SystemExit("--colors leva uma ou duas rampas (fx.py effects lista)")
         e["cores"] = dict(zip(("principal", "segunda"), nomes))
-    [C.rampa(v) for v in e["cores"].values()]
+    elif m and "cores" in e:
+        print(f"OLHE: as cores vêm de efeito.json ({nomes_de(e['cores'])}); para usar as do desenho.py, apague 'cores' de lá")
     if a.size:
         if not 16 <= a.size <= 256:
             raise SystemExit("--size é o lado maior do desenho, de 16 a 256 pixels")
         e["tamanho"] = a.size
-    if novo and a.frames:
-        e["quadros"] = a.frames
+    cores = e.get("cores") or (x["cores"] if isinstance(x["cores"], dict) else {"principal": x["cores"]})
+    [C.rampa(v) for v in cores.values()]
+    os.makedirs(os.path.join(d, "partes"), exist_ok=True)
     grava_efeito(e, fp)
     n = a.frames or e["quadros"]
-    e = {"duracao": m.get("duracao") or (800 if m["repete"] else 640), "brilho": m.get("brilho") or {"raio": 0.2, "forca": 1.7}, **e, "repete": m["repete"]}
-    os.makedirs(os.path.join(d, "partes"), exist_ok=True)
-    tam, cl = e.get("tamanho"), None
-    ja = prontos_de(m, e["cores"], n, tam)
-    if ja:
-        (qs, c), meio, como = ja, None, "os quadros do pronto"
-        i = int(np.argmin([abs(t - m["cheio"]) for t in M.horas(m, n)]))
-        cheio, cl = qs[i], None if m["repete"] else 0
-    elif m.get("quadro_a_quadro"):
-        k = (m.get("fios") or {}).get("grade", (112, 63))[0] / M.GRADE[0]
-        if tam:
-            T = TR.limites(m, 1, k, [m["cheio"]])[1][0]
-            yy, xx = np.nonzero(T >= 0)
-            k *= tam / (1 + max(np.ptp(yy), np.ptp(xx)))
-        g, Ts = TR.limites(m, n, k)
-        corte = None
-        if len(e["cores"]) > 1:                                            # a divisa é a mesma em todos os quadros, medida no mais cheio
-            T = TR.quadro(m, m["cheio"], g, k)
-            x = coracao(pinta(T, dict(list(e["cores"].items())[:1])))
-            corte = x + (longe_do_miolo(T >= 0, x)[1],)
-        qs = [pinta(T, e["cores"], corte) for T in Ts]
-        cheio = qs[int(np.argmin([abs(t - m["cheio"]) for t in M.horas(m, n)]))]
-        c, meio, como = (g[0] / 2, g[1] / 2), None, "desenhado quadro a quadro"
+    e = {"duracao": x["duracao"], "brilho": x["brilho"], **e, "cores": cores, "repete": x["repete"]}
+    ruim = []
+    if m:
+        Ts = [tons_em(m, t)[0] for t in range(8)]
+        ruim, olhe = CF.confere(Ts, e["repete"], tons_em(m, 8)[0] if e["repete"] else None, getattr(m, "ANDA", None), [m.NUCLEO] if hasattr(m, "NUCLEO") else (),
+                                getattr(m, "PARADO", ()), getattr(m, "GIRA", None), x["cheio"], d, getattr(m, "ACEITA", ()))
+        qs, c = do_desenho(m, cores, n, e.get("tamanho"))
+        print(f"{d}: desenhado por desenho.py, nas cores {nomes_de(cores)}")
+        for k, v in ruim:
+            print(f"REFAÇA {k}: {v}")
+        for k, v in olhe:
+            print(f"OLHE {k}: {v}")
+        if not ruim:
+            print("CORREÇÕES OK: o que dá para medir passou; o resto é a lista de olhar de DESENHO.md")
     else:
-        cheio, enc, ap = desenho_de(m, e["cores"], tam)
-        tipo = (m.get("fios") or {}).get("tipo")
-        c, meio = enc[1:] if tipo else coracao(cheio), np.nonzero(cheio[..., 3])
-        if tipo == "estouro":
-            qs, cl = F.anima_estouro(cheio, e["cores"], enc, n)
-        elif tipo == "orbita":
-            qs = F.anima_orbita(cheio, m["fios"], enc, n)
-        else:
-            qs = SG.anima(cheio, m, enc, SG.mascaras(cheio, m, enc), n, e["cores"])
-        como = "o desenho aprovado do pronto" if ap else "desenho novo, porque a forma do manequim mudou" if m["nome"] in manequins() else "desenho novo"
-    Image.fromarray(cheio).save(os.path.join(d, "partes", "limpa.png"))
-    print(f"{d}: {como}, nas cores {nomes_de(e['cores'])}")
-    termina(a, e, d, qs, c, cl, n, m, meio)
+        qs, c = do_pronto(pronto, cores, n, e.get("tamanho"))
+        print(f"{d}: os quadros do pronto '{pronto}', nas cores {nomes_de(cores)}")
+    i = int(np.argmax([(q[..., 3] > 0).sum() for q in qs])) if e["repete"] else int(np.argmin([abs(t - x["cheio"]) for t in horas(False, n, x.get("quadros_4"))]))
+    Image.fromarray(qs[i]).save(os.path.join(d, "partes", "limpa.png"))
+    termina(a, e, d, qs, c, None if e["repete"] else 0, n, x, None, ruim)
 
 
 def cmd_status(a):
     d = pasta_de(a.effect)
     fp = os.path.join(d, "efeito.json")
+    if not os.path.exists(fp) and os.path.exists(os.path.join(d, "desenho.py")):
+        print("desenho.py na pasta; falta fx.py make")
+        return
     if not os.path.exists(fp):
-        raise SystemExit(f"não há efeito em {d}: fx.py make --from <manequim>")
+        raise SystemExit(f"não há efeito em {d}: fx.py make --from <pronto>, ou fx.py start --from <modelo>")
     tipo = json.load(open(fp, encoding="utf-8")).get("tipo")
     refs = referencias(d)
     print("análise:", ", ".join(r["nome"] for r in refs) or "nenhuma referência ainda (fx.py analyze)")
     tem = lambda *p: os.path.exists(os.path.join(d, *p))
     e = le_efeito(d)
-    if tipo == "manequim":
+    if tipo in ("codigo", "manequim"):
         print(f"{e['nome']}: {e['titulo']}, {e['quadros']} quadros, cores {nomes_de(e['cores'])}")
         print("animação:", "pronta em out/" if tem("out", e["nome"] + ".png") else "a fazer (fx.py make)")
     elif tipo == "imagem":
@@ -939,7 +931,7 @@ def main():
     p.add_argument("--size", type=int, help="o lado maior, em pixels")
     p.add_argument("--lock", action="store_true", help="leva as cores à paleta do projeto")
     p = novo("make", cmd_make, "o caminho inteiro por código: desenha, colore e anima")
-    p.add_argument("--from", dest="origem", help="um manequim pronto (fx.py mannequins), ou o caminho de um manequim.json")
+    p.add_argument("--from", dest="origem", help="um dos 15 prontos, como é (fx.py models)")
     p.add_argument("--colors", help="outra rampa, ou duas: neon, ou neon,eletrico (fx.py effects lista)")
     p.add_argument("--frames", type=int, choices=E.QUADROS)
     p.add_argument("--size", type=int, help="o lado maior do desenho, em pixels, de 16 a 256")
@@ -952,10 +944,13 @@ def main():
     p.add_argument("--cell", type=int, default=9, choices=(5, 7, 9, 11, 13, 15))
     p.add_argument("--life", type=int, default=6, choices=range(2, 13), metavar="2-12")
     ES.add_command(sub, ES.cmd_style)
-    novo2 = sub.add_parser("mannequins", help="lista os manequins prontos e as formas")
-    novo2.set_defaults(fn=cmd_mannequins)
-    p = novo("mannequin", cmd_mannequin, "o manequim cinza animado de um efeito")
-    p.add_argument("--from", dest="origem", help="um manequim pronto, ou o caminho de um manequim.json")
+    sub.add_parser("models", help="os 15 prontos, que são também os modelos").set_defaults(fn=cmd_models)
+    p = sub.add_parser("pieces", help="as peças do desenho.py, com os campos")
+    p.set_defaults(fn=cmd_pieces)
+    p.add_argument("nome", nargs="*", help="só estas")
+    p = novo("start", cmd_start, "um efeito novo: põe na pasta o desenho.py do modelo mais parecido")
+    p.add_argument("--from", dest="origem", required=True, help="o modelo (fx.py models)")
+    p = novo("gray", cmd_gray, "a prévia cinza do desenho.py")
     p.add_argument("--frames", choices=("4", "8", "ambos"), default="8")
     p = novo("check", cmd_check, "lê uma imagem que a pessoa já tem, tira o fundo e separa em partes")
     p.add_argument("--image", help="a imagem: PNG transparente, ou com fundo de uma cor só")

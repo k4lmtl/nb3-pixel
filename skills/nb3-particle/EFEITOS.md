@@ -1,6 +1,6 @@
 # Efeitos em camadas
 
-Quatro efeitos simples, descritos em camadas (`buraco_negro`, `portal`, `corte`, `carregar`), com outras cores, tamanhos e números de quadros. O caminho principal da skill é outro: `fx.py make`, a partir de um manequim ([MANEQUIM.md](MANEQUIM.md)).
+Quatro efeitos simples, descritos em camadas (`buraco_negro`, `portal`, `corte`, `carregar`), com outras cores, tamanhos e números de quadros. O caminho principal da skill é outro: `fx.py make` e [DESENHO.md](DESENHO.md).
 
 `efeito.json` diz o tamanho, o tempo, as cores e as camadas, da de trás para a da frente. `fx.py effects` lista os prontos; leia o JSON do mais parecido antes de escrever um do zero.
 

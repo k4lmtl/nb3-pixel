@@ -1,5 +1,14 @@
 {
  "buraco_negro": {
+  "titulo": "Buraco negro",
+  "movimento": "o núcleo fica parado; a matéria passa na frente, sobe pelos lados e volta pelo arco",
+  "repete": true,
+  "cheio": 0,
+  "duracao": 800,
+  "brilho": {
+   "raio": 0.27,
+   "forca": 2.4
+  },
   "cores": {
    "principal": "neon",
    "segunda": "eletrico"
@@ -28,6 +37,15 @@
   }
  },
  "carregar": {
+  "titulo": "Carregar energia",
+  "movimento": "riscos de luz são sugados em curva de todos os lados, um anel gira em volta e a esfera do meio incha",
+  "repete": true,
+  "cheio": 5,
+  "duracao": 800,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "eletrico"
   },
@@ -37,6 +55,21 @@
   ]
  },
  "coleta": {
+  "titulo": "Coleta de item",
+  "movimento": "a estrela abre devagar, e as estrelinhas saem dela, sobem flutuando e piscam, umas e depois as outras, até apagar",
+  "repete": false,
+  "cheio": 3,
+  "quadros_4": [
+   0,
+   2,
+   3,
+   5
+  ],
+  "duracao": 640,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "ouro"
   },
@@ -46,6 +79,15 @@
   ]
  },
  "cometa": {
+  "titulo": "Cometa",
+  "movimento": "a cabeça fica no lugar, em brasa, e a cauda corre para trás e se parte em pedaços",
+  "repete": true,
+  "cheio": 0,
+  "duracao": 800,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "cometa"
   },
@@ -55,6 +97,21 @@
   ]
  },
  "corte": {
+  "titulo": "Corte de lâmina",
+  "movimento": "a lâmina varre da esquerda para a direita num golpe, e a cauda alcança a ponta, onde saltam faíscas",
+  "repete": false,
+  "cheio": 2,
+  "quadros_4": [
+   0,
+   2,
+   3,
+   5
+  ],
+  "duracao": 480,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "aco"
   },
@@ -64,6 +121,15 @@
   ]
  },
  "cura": {
+  "titulo": "Cura",
+  "movimento": "o anel pulsa no chão, riscos de luz sobem soltos, cada um na sua hora, e as cruzes flutuam para cima até sumir",
+  "repete": true,
+  "cheio": 2,
+  "duracao": 960,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "cura"
   },
@@ -73,6 +139,21 @@
   ]
  },
  "explosao": {
+  "titulo": "Explosão",
+  "movimento": "clarão de um quadro, abre num quadro, e as massas se rasgam do centro para fora, esfriam e sobem",
+  "repete": false,
+  "cheio": 2,
+  "quadros_4": [
+   0,
+   2,
+   4,
+   6
+  ],
+  "duracao": 720,
+  "brilho": {
+   "raio": 0.24,
+   "forca": 2.0
+  },
   "cores": {
    "principal": "explosao"
   },
@@ -82,6 +163,15 @@
   ]
  },
  "fogo": {
+  "titulo": "Fogo",
+  "movimento": "o pé é firme, a ponta é viva, e tudo sobe no mesmo passo",
+  "repete": true,
+  "cheio": 0,
+  "duracao": 800,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "brasa"
   },
@@ -91,6 +181,21 @@
   ]
  },
  "gelo": {
+  "titulo": "Gelo",
+  "movimento": "os cristais brotam do chão um depois do outro, seguram e racham em cacos que voam e caem",
+  "repete": false,
+  "cheio": 4,
+  "quadros_4": [
+   0,
+   2,
+   4,
+   6
+  ],
+  "duracao": 800,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "gelo"
   },
@@ -100,6 +205,21 @@
   ]
  },
  "impacto": {
+  "titulo": "Impacto",
+  "movimento": "visto de frente: o clarão estala, vira um anel grosso que abre rápido, racha em pedaços e some",
+  "repete": false,
+  "cheio": 2,
+  "quadros_4": [
+   0,
+   1,
+   2,
+   4
+  ],
+  "duracao": 560,
+  "brilho": {
+   "raio": 0.16,
+   "forca": 0.85
+  },
   "cores": {
    "principal": "impacto"
   },
@@ -109,6 +229,21 @@
   ]
  },
  "poeira": {
+  "titulo": "Poeira de pouso",
+  "movimento": "bate no chão e rola para os dois lados, sobe um pouco e se desfaz",
+  "repete": false,
+  "cheio": 2,
+  "quadros_4": [
+   0,
+   2,
+   4,
+   6
+  ],
+  "duracao": 640,
+  "brilho": {
+   "raio": 0.1,
+   "forca": 0
+  },
   "cores": {
    "principal": "poeira"
   },
@@ -118,6 +253,15 @@
   ]
  },
  "portal": {
+  "titulo": "Portal",
+  "movimento": "o aro fica no lugar, com a luz correndo em volta, e três braços giram para dentro do centro escuro",
+  "repete": true,
+  "cheio": 0,
+  "duracao": 960,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "portal"
   },
@@ -127,6 +271,15 @@
   ]
  },
  "projetil": {
+  "titulo": "Projétil",
+  "movimento": "a bola, o anel e a cauda são uma luz só, que nasce na ponta da frente e corre para trás, onde se parte",
+  "repete": true,
+  "cheio": 0,
+  "duracao": 800,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "neon"
   },
@@ -136,6 +289,21 @@
   ]
  },
  "raio": {
+  "titulo": "Raio",
+  "movimento": "desce num quadro, bate no chão, os galhos se partem, a eletricidade corre pelo chão e o raio se apaga de cima para baixo",
+  "repete": false,
+  "cheio": 1,
+  "quadros_4": [
+   0,
+   1,
+   3,
+   5
+  ],
+  "duracao": 640,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "raio"
   },
@@ -145,6 +313,15 @@
   ]
  },
  "veneno": {
+  "titulo": "Veneno",
+  "movimento": "as bolhas incham e estouram na poça, e outras se soltam e sobem até sumir",
+  "repete": true,
+  "cheio": 4,
+  "duracao": 960,
+  "brilho": {
+   "raio": 0.2,
+   "forca": 1.7
+  },
   "cores": {
    "principal": "toxico"
   },
