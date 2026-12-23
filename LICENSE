@@ -23,3 +23,8 @@ O que veio de fora:
 As imagens de acabamento em cards/style/ são originais do autor destas skills, geradas no site do Gemini; o LICENSE de
 cada skill diz quais. O resto (SKILL.md, PROMPTS.md, as demais ferramentas e scripts/build_zips.py) foi escrito para
 este conjunto.
+
+As imagens de docs/img/, usadas no README e nas páginas de docs/, são montagens feitas com o que as skills produziram: os
+personagens, criaturas, objetos e a caverna são originais do autor destas skills, gerados no site do Gemini; os efeitos, os
+mapas de luz e os manequins saíram do código delas. Os manequins do andar vêm dos bonecos em CC0 citados acima, e os outros
+são desenhados pelo código adaptado da nb3-pixel-character-craft (MIT).
