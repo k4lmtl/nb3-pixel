@@ -48,7 +48,7 @@ Qualquer outra sai de uma descrição sua.
 
 ## O que já foi testado
 
-Brindar em 64 px e acenar na diagonal em 128 px, os dois da imagem acima. Os 31 manequins já saem prontos, mas as outras ações ainda não foram vestidas com um personagem.
+Brindar em 64 px e acenar em 128 px, os dois na diagonal e na imagem acima. O brinde precisou de mais de uma tentativa no Gemini, para acertar o tamanho do pixel, a xícara e os olhos de um quadro. Os 31 manequins já saem prontos, mas as outras ações ainda não foram vestidas com um personagem.
 
 ## Limites
 
