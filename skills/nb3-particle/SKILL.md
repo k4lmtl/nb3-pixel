@@ -33,7 +33,7 @@ Ferramentas: `python <pasta desta skill>/tools/fx.py <comando>` (a pasta onde es
 | Efeito | Rampa | Cores |
 |---|---|---|
 | fogo, cometa, explosão | `brasa`, `cometa`, `explosao` | vinho, vermelho, laranja, amarelo, branco quente |
-| impacto, coleta | `impacto`, `ouro` | bronze, amarelo e branco; âmbar e dourado |
+| impacto, coleta | `impacto`, `ouro` | branco e cinza claro; âmbar e dourado |
 | raio | `raio` | só amarelos: ocre, amarelo-limão e quase branco |
 | gelo, corte | `gelo`, `aco` | azul-escuro a branco; azul-acinzentado e branco |
 | cura, veneno | `cura`, `toxico` | verde com realce dourado; verde-limão com sombra roxa |

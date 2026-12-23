@@ -26,7 +26,7 @@ RAMPAS = {
     # uma rampa pode trocar de cor no meio: a sombra de uma, a luz de outra
     "explosao": ["#1F0D0A", "#5E1220", "#C22A1C", "#F57A1C", "#FFCB3A", "#FFF9E2"],
     "cometa": ["#1C0A1C", "#6A1030", "#CF2A2C", "#FF6C22", "#FFB636", "#FFF4C2"],
-    "impacto": ["#43200A", "#94540E", "#DE9A12", "#FFD230", "#FFF08C", "#FFFFF6"],
+    "impacto": ["#26272B", "#74777C", "#9FA2A7", "#C9CBCE", "#EAEBEC", "#FFFFFF"],
     "raio": ["#3C2E00", "#7A5F00", "#C4A200", "#F7E200", "#FFF56A", "#FFFFF0"],
     "toxico": ["#1C0B2C", "#6A34A4", "#3E8A22", "#80D02C", "#CDF25C", "#FAFFDC"],
     "cura": ["#0F3324", "#1E6E3C", "#42B45A", "#98E57C", "#FFE27A", "#FFFCE4"],

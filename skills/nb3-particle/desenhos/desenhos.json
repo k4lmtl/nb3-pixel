@@ -7,7 +7,7 @@
  "explosao": {"cores": {"principal": "explosao"}, "encaixe": [0.5833, 74.0, 66.5]},
  "fogo": {"cores": {"principal": "brasa"}, "encaixe": [0.5833, 43.0, 45.5]},
  "gelo": {"cores": {"principal": "gelo"}, "encaixe": [0.5833, 79.0, 63.5]},
- "impacto": {"cores": {"principal": "impacto"}, "encaixe": [0.5833, 60.0, 53.5]},
+ "impacto": {"cores": {"principal": "impacto"}, "encaixe": [0.5833, 48.0, 46.5]},
  "projetil": {"cores": {"principal": "neon"}, "encaixe": [0.5833, 67.0, 39.5]},
  "raio": {"cores": {"principal": "raio"}, "encaixe": [0.5833, 56.0, 58.5]}
 }
