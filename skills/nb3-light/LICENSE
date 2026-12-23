@@ -1,0 +1,11 @@
+nb3-light
+
+SKILL.md, GODOT.md, tools/luz.py, tools/folha.py, tools/volume.py, tools/ilumina.py, tools/motor.py e o que está em
+godot/: feitos para esta skill.
+tools/estilo.py, tools/palette.py e tools/doctor.py: os mesmos das outras skills nb3.
+
+exemplos/menina.png: quatro poses de uma personagem original, geradas para as skills nb3 no site do Gemini e limpas na
+grade de pixels. O mapa e as prévias ao lado dela saíram deste código.
+
+A ideia (dar volume a um personagem plano com um mapa normal) foi inspirada num vídeo público. Nenhuma imagem, texto ou
+código dele vem aqui.

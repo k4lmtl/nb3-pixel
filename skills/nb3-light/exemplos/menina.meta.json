@@ -1,0 +1,12 @@
+{
+  "image": "menina.png",
+  "frameWidth": 64,
+  "frameHeight": 80,
+  "framesPerRow": 4,
+  "rows": [
+    "poses"
+  ],
+  "frameDurationMs": 600,
+  "loop": true,
+  "note": "quatro poses paradas: frente, direita, costas e diagonal"
+}

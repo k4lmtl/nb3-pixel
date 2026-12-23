@@ -1,0 +1,15 @@
+{
+  "image": "menina_normal.png",
+  "sheet": "menina.png",
+  "frameWidth": 64,
+  "frameHeight": 80,
+  "framesPerRow": 4,
+  "rows": [
+    "poses"
+  ],
+  "frameDurationMs": 600,
+  "loop": true,
+  "normalFormat": "OpenGL (Y+)",
+  "strength": 1.0,
+  "faces": []
+}

@@ -1,0 +1,73 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="{RES}/anda_luz_2d.gd" id="1"]
+[ext_resource type="Texture2D" path="{RES}/{FOLHA}" id="2"]
+[ext_resource type="Texture2D" path="{RES}/{MAPA}" id="3"]
+[ext_resource type="Shader" path="{RES}/sprite_luz_2d.gdshader" id="4"]
+
+[sub_resource type="CanvasTexture" id="com_mapa"]
+diffuse_texture = ExtResource("2")
+normal_texture = ExtResource("3")
+texture_filter = 1
+
+[sub_resource type="ShaderMaterial" id="degraus"]
+shader = ExtResource("4")
+shader_parameter/degraus = 4
+
+[sub_resource type="Gradient" id="g"]
+colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
+
+[sub_resource type="GradientTexture2D" id="bola"]
+gradient = SubResource("g")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[node name="Teste2D" type="Node2D"]
+script = ExtResource("1")
+ms = {MS}
+sprites = Array[NodePath]([NodePath("SemMapa"), NodePath("ComMapa"), NodePath("ComMapaDegraus")])
+
+[node name="Noite" type="CanvasModulate" parent="."]
+color = Color(0.26, 0.29, 0.42, 1)
+
+[node name="Parede" type="ColorRect" parent="."]
+offset_left = -400.0
+offset_top = -300.0
+offset_right = 400.0
+offset_bottom = 300.0
+color = Color(0.3, 0.28, 0.32, 1)
+
+[node name="SemMapa" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2({XE}, 0)
+texture = ExtResource("2")
+hframes = {COLUNAS}
+vframes = {LINHAS}
+
+[node name="ComMapa" type="Sprite2D" parent="."]
+texture_filter = 1
+texture = SubResource("com_mapa")
+hframes = {COLUNAS}
+vframes = {LINHAS}
+
+[node name="ComMapaDegraus" type="Sprite2D" parent="."]
+texture_filter = 1
+material = SubResource("degraus")
+position = Vector2({XD}, 0)
+texture = SubResource("com_mapa")
+hframes = {COLUNAS}
+vframes = {LINHAS}
+
+[node name="Luz" type="PointLight2D" parent="."]
+position = Vector2(-100, -20)
+color = Color(1, 0.62, 0.3, 1)
+energy = 1.5
+texture = SubResource("bola")
+texture_scale = 1.6
+height = 40.0
+
+[node name="Camera" type="Camera2D" parent="."]
+zoom = Vector2({ZOOM}, {ZOOM})
