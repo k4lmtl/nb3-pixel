@@ -29,8 +29,7 @@ MANNEQUIN_GREYS = (SILVER, SLATE, HEAD_GREY)   # o contorno quase preto fica de 
 
 SITE_WIDTH = {"4:3": 1152, "16:9": 1344}   # o que o site grátis entrega
 
-# layout: "2x4" = 8 quadros numa imagem 4:3; "halves" = duas imagens 16:9 de 4 quadros (h0, h1);
-# "1x4" = uma imagem 16:9 de 4 quadros (side2).
+# layout: "2x4" = 8 quadros numa imagem 4:3; "halves" = duas imagens 16:9 de 4 quadros (h0, h1).
 FORMATS = {
     "chibi_32": {
         "cell": 32, "views": ("topdown4", "topdown8", "iso8"), "layout": "2x4", "grid": (104, 78), "height": (22, 26),
@@ -44,10 +43,10 @@ FORMATS = {
         "cell": 64, "views": ("topdown4", "topdown8", "iso8"), "layout": "halves", "grid": (160, 90), "height": (54, 59),
         "leg": 0.35, "body": "~2.7-head studio RPG (~54-59 virtual pixel blocks tall, head ~17-19 blocks wide)",
     },
-    "side_chibi_64": {
-        "cell": 64, "views": ("side2",), "layout": "1x4", "grid": (192, 108), "height": (54, 58),
-        "leg": 0.25, "body": ("~1.8-head super-deformed side-scroller chibi (~54-58 virtual pixel blocks tall, "
-                              "huge head about half the height, slim body, chubby rounded hands, flat shoes)"),
+    "heroic_128": {
+        "cell": 128, "views": ("topdown4", "topdown8", "iso8"), "layout": "halves", "grid": (256, 144), "height": (84, 94),
+        "leg": 0.42, "body": ("~3.7-head heroic adventurer (~84-94 virtual pixel blocks tall, head ~22-26 blocks wide, "
+                              "long legs, slim adult build)"),
     },
 }
 
@@ -60,8 +59,6 @@ VIEWS = {
                  "camera": "3/4 top-down camera", "cycles": ("walk", "run", "idle")},
     "iso8": {"dirs": ("S", "SE", "E", "NE", "N"), "mirrored": {"SW": "SE", "W": "E", "NW": "NE"},
              "camera": "2:1 isometric camera", "cycles": ("walk", "run", "idle")},
-    "side2": {"dirs": ("R",), "mirrored": {"L": "R"}, "camera": "flat 2D side-scroller camera (no top-down tilt)",
-              "cycles": ("walk", "run", "idle", "jump")},
 }
 
 # família de vista de cada direção, vetor "para a frente" na imagem (y para baixo) e como dizer "mais à frente"
@@ -69,13 +66,12 @@ DIRS = {
     "S": ("front", (0.0, 1.0), "LOWER on the image (closer to the camera)"),
     "SE": ("front3q", (0.894, 0.447), "further DOWN and to the RIGHT"),
     "E": ("side", (1.0, 0.0), "further to the RIGHT"),
-    "R": ("side", (1.0, 0.0), "further to the RIGHT"),
     "NE": ("back3q", (0.894, -0.447), "further UP and to the RIGHT"),
     "N": ("back", (0.0, -1.0), "HIGHER on the image (further from the camera)"),
 }
 
-FRAME_MS = {"walk": 111, "run": 83, "idle": 166, "jump": 150}
-CYCLE_WORD = {"walk": "walking", "run": "running", "idle": "idle (standing and breathing)", "jump": "jumping"}
+FRAME_MS = {"walk": 111, "run": 83, "idle": 166}
+CYCLE_WORD = {"walk": "walking", "run": "running", "idle": "idle (standing and breathing)"}
 
 
 def extractor_grid_mismatches():
@@ -97,11 +93,26 @@ def extractor_grid_mismatches():
     return out
 
 
+# o formato de plataforma existiu até 23/12/2026; quem abre um personagem dele recebe este aviso, e não um erro solto
+GONE = ("o formato de plataforma (side_chibi_64, vista side2, com a animação de pular) saiu da nb3-humanoid. Os arquivos deste "
+        "personagem continuam na pasta dele. Para continuar igual, use a versão anterior da skill; para usar esta, crie o "
+        "personagem numa vista de cima: walk.py new --arch " + "|".join(FORMATS) + " --view topdown4|topdown8|iso8")
+
+
 def fmt(arch):
+    if arch == "side_chibi_64":
+        raise SystemExit(GONE)
     if arch not in FORMATS:
-        raise SystemExit(f"formato desconhecido: {arch}. Há: {', '.join(FORMATS)} (heroic_128 fica de fora: "
-                         "no site grátis dá ~5 px por pixel do desenho e a extração falha)")
+        raise SystemExit(f"formato desconhecido: {arch}. Há: {', '.join(FORMATS)}")
     return FORMATS[arch]
+
+
+def check_view(view):
+    if view == "side2":
+        raise SystemExit(GONE)
+    if view not in VIEWS:
+        raise SystemExit(f"vista desconhecida: {view}. Há: {', '.join(VIEWS)}")
+    return view
 
 
 def aspect(arch):
@@ -213,7 +224,7 @@ def card_view(view, d):
 
 def card(arch, view, cycle, d, half):
     lay = fmt(arch)["layout"]
-    suffix = half if lay == "halves" else ("2x4" if lay == "2x4" else "1x4")
+    suffix = half if lay == "halves" else "2x4"
     return card_file(arch, card_view(view, d), f"ref2_{cycle}_{d}_{suffix}.png")
 
 
@@ -221,13 +232,15 @@ def card(arch, view, cycle, d, half):
 # A primeira geração desenha o personagem quatro vezes, parado, numa imagem do mesmo tamanho e da mesma grade das
 # gerações dos ciclos: 1 diagonal (frente 3/4, virado para baixo e para a direita), 2 frente, 3 costas, 4 lado
 # (perfil para a direita; o lado esquerdo sai espelhado). Assim o site desenha o personagem uma vez só para todos os
-# lados, com o mesmo pixel que vai usar nos quadros, e cada ciclo recebe como Imagem 1 o recorte da pose do seu lado.
+# lados, com o mesmo pixel que vai usar nos quadros. A folha aprovada vai inteira como Imagem 1 de cada ciclo, e o prompt
+# diz qual pose vale para aquela direção (o recorte de uma pose só fica como plano B).
 POSE_ORDER = ("SE", "S", "N", "E")
 POSE_NAME = {"SE": "diagonal", "S": "frente", "N": "costas", "E": "lado"}
+POSE_NAME_EN = {"SE": "diagonal", "S": "front", "N": "back", "E": "side"}
 POSE_WORD = {"SE": "3/4 FRONT view facing DOWN-RIGHT (South-East)", "S": "FRONT view facing the camera (South)",
              "N": "BACK view facing away from the camera (North)", "E": "SIDE profile facing RIGHT (East)"}
-# a pose que vai como Imagem 1 em cada direção dos ciclos
-POSE_FOR = {"S": "S", "SE": "SE", "E": "E", "R": "E", "N": "N", "NE": "N"}
+# a pose da folha que vale em cada direção dos ciclos
+POSE_FOR = {"S": "S", "SE": "SE", "E": "E", "N": "N", "NE": "N"}
 
 
 def poses_layout(arch):
@@ -236,16 +249,12 @@ def poses_layout(arch):
     lay = fmt(arch)["layout"]
     if lay == "halves":
         return "16:9", 1, 4
-    if lay == "2x4":
-        return "4:3", 1, 4
-    raise SystemExit("a folha de poses é para as vistas de cima (topdown4, topdown8, iso8); no side2 continua o ref1 de perfil")
+    return "4:3", 1, 4
 
 
 def poses_card(arch, view):
     """A carta da folha de poses: o primeiro quadro do parado de cada direção (o diagonal do iso8 no top-down),
     no lugar que ele tem na carta, na mesma grade das cartas dos ciclos. Fica no cache, ao lado das outras cartas."""
-    if view == "side2":
-        poses_layout("side_chibi_64")
     aspect_, rows, cols = poses_layout(arch)
     out = os.path.join(card_dir(arch), "poses", f"ref_poses_{view}.png")
     if os.path.exists(out):
@@ -291,10 +300,18 @@ def style_image(arch):
 
 def style_poses_image(arch):
     """A folha de acabamento de 4 poses do formato (outro personagem nas 4 poses, recortado da imagem do site sem
-    mexer nos pixels: um quadrado por pose, lado a lado), se o formato tiver uma. Só as vistas de cima usam."""
-    if fmt(arch)["layout"] not in ("halves", "2x4"):
-        return None
+    mexer nos pixels: um quadrado por pose, lado a lado), se o formato tiver uma."""
     return os.path.join(CARDS, "style", f"{arch}_poses.png")
+
+
+def reference_images(arch):
+    """O que mostrar ao usuário antes de criar: a folha de 4 poses de outro personagem no formato (ou, enquanto o formato
+    não tem uma, a figura única de acabamento) e, se houver, um exemplo já animado. Devolve [(o que é, caminho)]."""
+    sheet = style_poses_image(arch)
+    out = [("folha de 4 poses de exemplo", sheet)] if sheet and os.path.exists(sheet) else \
+        [("figura de exemplo", style_image(arch))]
+    gif = os.path.join(CARDS, "exemplos", f"{arch}_andar.gif")
+    return out + ([("exemplo já animado", gif)] if os.path.exists(gif) else [])
 
 
 def card_slots(path, n_rows):
@@ -339,20 +356,17 @@ def _frames_list(ks):
 def describe_poses(arch, view, cycle, d, path, first_frame=1):
     """Texto das poses de uma carta, só com fatos da imagem: qual pé está mais à frente, quanto, e o balanço."""
     family, fwd, ahead = DIRS[d]
+    f_cell = fmt(arch)["cell"]
     poses = read_poses(arch, path)
     lines = []
     feet = [(p["R"], p["L"]) for p in poses]
     still = all(r and l for r, l in feet) and \
         max(abs(r[0] - feet[0][0][0]) + abs(r[1] - feet[0][0][1]) + abs(l[0] - feet[0][1][0]) + abs(l[1] - feet[0][1][1])
-            for r, l in feet) <= 2.5
-    ground = max(p["bot"] for p in poses)
+            for r, l in feet) <= 2.5 * max(1.0, f_cell / 64)      # a folga cresce com o quadro
     for i, p in enumerate(poses):
         k = first_frame + i
         r, l = p["R"], p["L"]
         parts = []
-        air = ground - p["bot"]
-        if cycle == "jump" and air >= 2:
-            parts.append(f"the whole body is in the air, its lowest point about {round(air)} pixels above the ground line")
         if r is None or l is None:
             seen = "Bright Silver (RIGHT)" if r else "Deep Slate (LEFT)"
             parts.append(f"only the {seen} leg shows below the body; the other is hidden behind it")

@@ -5,7 +5,7 @@ Uma superfície (chão, parede, teto) é uma textura que se repete. Na amostra, 
 uma começa. Nas variações, a carta já traz o tile aprovado em cada caixa, e o site muda só o miolo. Na emenda, a carta
 traz o tile deslocado meio tile, com a junta no meio, para o site redesenhar só essa faixa.
 
-A grade é escolhida, como na nb3-objects, para o pixel do desenho ter de 7 a 10,5 pixels na imagem do site; só as
+A grade é escolhida, como na nb3-objects-beta, para o pixel do desenho ter de 7 a 10,5 pixels na imagem do site; só as
 peças grandes demais descem até 5,25 (a grade 256x144 da nb3-pixel-scene-craft).
 """
 

@@ -6,7 +6,7 @@
     {
       "name": "nb3-pixel",
       "source": "./",
-      "description": "Personagens animados (nb3-humanoid), qualquer outra ação deles (nb3-complement), criaturas (nb3-non-humanoid), objetos e itens (nb3-objects) e cenário (nb3-scene) em pixel art, gerados no site grátis do Gemini (Nano Banana), e efeitos e partículas (nb3-particle) e mapas de luz e volume (nb3-light) feitos por código."
+      "description": "Direção de arte do jogo (nb3-bible), personagens animados (nb3-humanoid), qualquer outra ação deles (nb3-complement), criaturas (nb3-non-humanoid), objetos e itens (nb3-objects-beta) e cenário (nb3-scene) em pixel art, gerados no site grátis do Gemini (Nano Banana), e efeitos e partículas (nb3-particle) e mapas de luz e volume (nb3-light) feitos por código."
     }
   ]
 }

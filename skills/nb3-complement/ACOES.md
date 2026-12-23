@@ -33,6 +33,7 @@ Uma ação é um arquivo `acao.json`. Você diz a pose só nos quadros que impor
 | `base` | o que vale em todos os quadros |
 | `chaves` | a pose de cada quadro-chave; a primeira é a do quadro 1. O que uma chave não diz vem da `base`, e o que a base não diz é o corpo parado |
 | `respira` | opcional: quantos blocos o corpo sobe e desce no ciclo (1 é discreto) |
+| `maos_en` | opcional: o formato da mão, em inglês (aberta, punho, palma com palma), quando ele faz a ação. Vai no prompt só no `heroic_128`, onde a mão tem tamanho para isso; sem ele, o site costuma fechar a mão |
 | `zero_en` | opcional: o que não desenhar, em inglês (`no door`), quando a ação sugere muito um móvel ou objeto |
 
 ## A pose
@@ -45,6 +46,7 @@ As medidas são em blocos do `studio_64` (o personagem de pé tem 57 de altura; 
 | `tronco`, `tronco_lado`, `tronco_gira` | inclina para a frente (negativo, para trás), tomba para a esquerda dele, torce para a esquerda dele |
 | `cabeca`, `cabeca_lado`, `cabeca_gira` | abaixa (negativo, levanta), tomba, vira; somam-se à do tronco |
 | `baixa`, `frente`, `lado` | o quadril desce (dobra os joelhos), vai para a frente, vai para a esquerda dele |
+| `folego` | o peito e a barriga cheios de ar, em blocos (1,7 é uma respiração calma): a frente do tronco cresce e a mão apoiada nele vai junto; o resto do corpo fica parado. É a respiração de quem está deitado; em pé, use `respira` |
 | `ar` | o corpo todo sai do chão (pulo) |
 | `pe_d`, `pe_e` | cada pé, `[fora, cima, frente]`, contado do lugar dele parado |
 | `ponta_d`, `ponta_e` | a ponta do pé para cima (negativo, para baixo) |
@@ -85,5 +87,7 @@ Outro qualquer, descrito por peças ao longo do eixo dele (distâncias a partir 
 - **O objeto comprido não pode apontar para a câmera.** Se `eixo` o vira para quem olha, ele encurta num quadro e estica no outro, e parece entortar. Olhe a espada em `quadros.png`: o comprimento muda pouco de um quadro para o próximo na direção principal. Quando encurta, mude o segundo número de `eixo`. A reta em si a ferramenta garante.
 - **O corpo acompanha a mão.** Um braço esticado com o tronco parado parece um boneco: some 5 a 15 graus de `tronco` e um pouco de `tronco_gira` e `cabeca`.
 - **A versão de 4 precisa do auge.** Num golpe, os 4 são: guarda, recuo, golpe, volta. Num gesto que repete, o começo, a ida, o auge e a volta. Num gesto que vai e vem (acenar, respirar, dançar), 1, 3, 5 e 7. Se o quadro mais importante não é uma chave com `texto`, ponha uma ali.
+- **Gesto que passa duas vezes pelo mesmo lugar custa metade.** Se os quadros 5 a 8 são iguais aos 1 a 4 (acenar), a segunda imagem não se gera: o `plan` avisa e o `extract` copia.
+- **Deitado.** Vire o rosto para quem olha (`cabeca_gira` de -40 a -55), apoie um braço no chão, ao lado do corpo, e mova só o tronco, com `folego`. Braço que sobe sozinho parece aceno, não respiração.
 - **Repetir é voltar.** Não ponha a chave final igual à primeira: o quadro 8 já é o caminho de volta ao 1.
-- **Cadeira e mesa não existem.** `sentado` e `mesa` só dão a pose; se o usuário pedir o móvel, ele é um objeto do jogo (nb3-objects).
+- **Cadeira e mesa não existem.** `sentado` e `mesa` só dão a pose; se o usuário pedir o móvel, ele é um objeto do jogo (nb3-objects-beta).

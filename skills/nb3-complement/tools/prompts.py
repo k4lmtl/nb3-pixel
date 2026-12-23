@@ -15,6 +15,45 @@ TAIL = """- 100% flat solid pure magenta (#FF00FF) background.
 - ZERO ground shadow, ZERO anti-aliasing, ZERO blur, ZERO text or labels, crisp square pixel blocks."""
 
 
+def _fine(text, arch):
+    """No heroic_128 o pixel do desenho é o menor que o site faz: o pedido troca "coarse chunky" por blocos pequenos."""
+    if arch != "heroic_128":
+        return text
+    text = text.replace("Coarse chunky virtual pixel blocks: each virtual pixel is a crisp solid square block",
+                        "Small, crisp virtual pixel blocks, about 5x5 image pixels each, so about 256 blocks fit across the image: "
+                        "each virtual\n  pixel is one solid square block")
+    return text.replace("grid of coarse virtual pixel blocks", "grid of small virtual pixel blocks")
+
+
+# a folha de poses do heroic_128 pede as pernas retas, com as mesmas linhas da nb3-humanoid
+STAND = {"heroic_128": """- Legs: standing upright on fully STRAIGHT legs in all 4 slots, knees locked, thigh and shin in one vertical line,
+  feet flat on the ground side by side. ZERO bent knees, ZERO crouch, especially in Slots 1 and 4.
+- Arms relaxed at the sides, a neutral standing pose in all 4 slots.
+- Draw ONLY the clothes and items listed here; add nothing else."""}
+
+
+def _frames(ks):
+    return f"Frame {ks[0]}" if len(ks) == 1 else "Frames " + ", ".join(map(str, ks[:-1])) + f" and {ks[-1]}"
+
+
+def _legs(arch, poses, ks):
+    """No heroic_128, em que quadros as pernas estão retas: o site tende a agachar o personagem."""
+    if arch != "heroic_128":
+        return ""
+    st = {i: A.straight_legs(poses[k]) for i, k in enumerate(ks, 1) if poses[k].p["_postura"] in ("em_pe", "passo", "base_larga")}
+    out = []
+    both = [i for i, s in st.items() if s == "de"]
+    if both:
+        out.append(f"in {_frames(both)} BOTH legs are fully STRAIGHT, thigh and shin in one line")
+    for s, w in (("d", "RIGHT (Bright Silver)"), ("e", "LEFT (Deep Slate)")):
+        one = [i for i, x in st.items() if x == s]
+        if one:
+            out.append(f"in {_frames(one)} the {w} leg is straight")
+    if not out:
+        return ""
+    return "- Legs: " + "; ".join(out) + ".\n  Bend a knee ONLY where its mannequin bends it. ZERO crouching.\n"
+
+
 def check_sheet(sheet, d, style=None):
     need = list(REQUIRED)
     if ES.has_palette_text(style):
@@ -117,7 +156,7 @@ CHARACTER:
 - Diagonal (Slot 1) face: seen in 3/4, both eyes visible, shifted toward the right side of the face.
 - Side (Slot 4): profile facing RIGHT, ONE eye; {sheet['face_side'].strip().rstrip('.')}. Outfit from the side: {sheet['outfit_side']}.
 - Back (Slot 3): ZERO eyes, ZERO face, ZERO nose; back of the hair and back of the outfit: {sheet['outfit_back'].strip().rstrip('.')}.
-- Arms relaxed at the sides, feet planted, a neutral standing pose in all 4 slots.
+{STAND.get(arch, "- Arms relaxed at the sides, feet planted, a neutral standing pose in all 4 slots.")}
 
 SIZE & GRID LOCK:
 - The whole image is ONE {gw}x{gh} virtual pixel grid, the same grid as Image {k_card}. Each character is exactly
@@ -129,7 +168,7 @@ SIZE & GRID LOCK:
 - {outline}; {shading}.
 {TAIL}
 - Clean magenta gap between the 4 characters; nothing else in the image."""
-    return images, aspect, text
+    return images, aspect, _fine(text, arch)
 
 
 # ---------------------------------------------------------------- a ação no personagem
@@ -138,6 +177,25 @@ def _facing(d):
         return ("Image 1 shows the character standing still, seen from the BACK. Turn it a little to a 3/4 BACK view\n"
                 "  facing UP-RIGHT (North-East), going away from the camera.")
     return f"Image 1 shows the character standing still, already in this direction ({F.POSE_WORD[d]})."
+
+
+def _sheet_role(d, same_grid):
+    """A Imagem 1 é a folha de 4 poses aprovada, inteira (o mesmo texto da nb3-humanoid): qual pose vale para a direção,
+    e que as outras são só identidade."""
+    pose = F.POSE_FOR[d]
+    k = F.POSE_ORDER.index(pose) + 1
+    where = {1: "the FIRST figure from the left", 2: "the SECOND figure from the left",
+             3: "the THIRD figure from the left", 4: "the LAST figure, on the right"}[k]
+    others = ", ".join(f"{i + 1} {n}" for i, n in enumerate(("diagonal", "front", "back", "side")) if i + 1 != k)
+    face = (f"Every new frame shows the character from that SAME angle: {F.POSE_WORD[pose]}." if d != "NE" else
+            "Every new frame shows the character from the back, turned a little to a 3/4 BACK view facing UP-RIGHT (North-East).")
+    size = ("drawn at the exact virtual pixel size to use" if same_grid else
+            "for the look only; the pixel size to use is the one of Image 2")
+    return (f"Image 1 is the approved character sheet: ONE character standing still in 4 poses (1 diagonal, 2 front, 3 back, 4 side),\n"
+            f"  {size}. For this animation use POSE {k}, {where}.\n"
+            f"  {face}\n"
+            f"  The other three figures ({others}) are there ONLY to show the same person and outfit from other sides:\n"
+            f"  do NOT draw them.")
 
 
 def _view_look(sheet, view, d):
@@ -184,9 +242,10 @@ def _props(action, sheet):
             "  when the pose suggests one" + (f" ({zero})" if zero else "") + ". The game adds them.")
 
 
-def action(sheet, arch, view, act, gen, body, poses, sizes, style=None):
+def action(sheet, arch, view, act, gen, body, poses, sizes, style=None, whole=False):
     """O prompt de uma geração da ação: act é a ação, gen a geração do plano, poses as poses resolvidas de todos os
-    quadros e sizes o (largura, altura) dos manequins desta imagem, em blocos."""
+    quadros e sizes o (largura, altura) dos manequins desta imagem, em blocos. whole: a Imagem 1 é a folha de 4 poses
+    aprovada, inteira; sem ele, é o recorte da pose (o plano B)."""
     d = gen["dir"]
     check_sheet(sheet, d, style)
     f = F.fmt(arch)
@@ -203,7 +262,10 @@ def action(sheet, arch, view, act, gen, body, poses, sizes, style=None):
         strip = f"a horizontal strip of {n} frames, read left to right"
     what = act["en"].strip().rstrip(".")
     part = ""
-    if n < total:
+    if gen.get("repete"):
+        part = (f"\nThese {n} frames are the WHOLE movement, which the animation then plays again."
+                f"\nDraw exactly these {n} poses, with nothing added between them.")
+    elif n < total:
         a, b = ks[0] + 1, ks[-1] + 1
         part = (f"\nThese are ONLY frames {a} to {b} of the {total} frames of this animation; the others are drawn in another image."
                 f"\nDraw exactly these {n} poses: do NOT squeeze the whole action into them.")
@@ -213,26 +275,42 @@ def action(sheet, arch, view, act, gen, body, poses, sizes, style=None):
     lines = "\n".join(A.describe(act, body, poses[k], i) for i, k in enumerate(ks, 1))
     outline = ES.outline_text(style, "1px closed dark colored outline")
     tall = max(h for _, h in sizes)
+    who, keep = _facing(d), "Do NOT draw the standing pose of Image 1."
+    if whole:
+        who = _sheet_role(d, tuple(gen["grid"]) == tuple(f["poses_grid"]))
+        moment = "each one is a different moment of the action" if n > 1 else "it shows one moment of the action"
+        keep = ("Do NOT copy the layout or the standing poses of Image 1: the result is NOT a turnaround sheet. "
+                + (f"All {n} frames have the SAME\n  facing, and {moment}." if n > 1 else f"\n  Draw ONE frame; {moment}."))
+    look = _view_look(sheet, view, d)
+    shoes = hands = ""
+    if arch == "heroic_128":
+        if act.get("maos_en"):                  # nos formatos menores a mão tem 2 ou 3 pixels e isso não cabe
+            hands = ("- Hand shape: the mannequin's round hand only marks the PLACE of the hand. "
+                     + act["maos_en"].strip().rstrip(".") + ".\n")
+        if whole and sheet.get("outfit_ref") and F.FAMILY[d] in ("front", "front3q"):
+            look += f"\n- Outfit exactly as in Image 1: {sheet['outfit_ref']}"
+        if not (style and style.get("outline")):
+            shoes = "\n- Shoes have the same 1px closed DARK outline as the rest of the figure on every frame."
     text = f"""Create a NEW {aspect} image: {strip}, of the character performing this action:
 {what}.
 Draw the pixel-art character from Image 1, {n} times, once on each greyscale mannequin of Image 2, copying each
 mannequin's pose, position and size exactly.{part}
 
 ROLE OF EACH IMAGE:
-- {_facing(d)}
+- {who}
   Use Image 1 ONLY for the look: face, hair, outfit, colors, pixel style and proportions.
-  Do NOT draw the standing pose of Image 1.
+  {keep}
 - Image 2 gives the ONLY poses. Its {n} mannequins act out the animation frame by frame: copy the torso, the head tilt,
   both arms, both hands, the legs and the feet of each one, slot by slot. Dress each mannequin as the character so
   the character replaces it completely; do NOT leave any part of the grey mannequin.
 
 VIEW:
-{_view_look(sheet, view, d)}
+{look}
 - Keep this facing in every frame, whatever the pose does.
 
 THE {n} POSES ({_limbs(d)}):
 {lines}
-- Hair and loose clothes follow the pose: they hang straight down and rest on the body as it bends, sits or lies.
+{_legs(arch, poses, ks)}{hands}- Hair and loose clothes follow the pose: they hang straight down and rest on the body as it bends, sits or lies.
   The outfit keeps its length and never hides which arm and which leg is doing the action.
 {_props(act, sheet)}
 
@@ -245,8 +323,8 @@ STRICT GRID & STYLE LOCK:
   no detail smaller than one block.
 - Identity, hair, outfit, colors and face are 100% consistent across all {n} frames; the feet that stand on the ground stay
   on the same floor line as the mannequins' feet.
-- {outline}; {ES.shading_text(style)}.
+- {outline}; {ES.shading_text(style)}.{shoes}
 - {ES.look_lines(style, sheet.get('palette', ''))}
 - 100% flat solid #FF00FF magenta background, crisp square pixel blocks, ZERO blur, ZERO anti-aliasing,
   ZERO ground shadow, ZERO motion lines, ZERO effects, ZERO text or labels, clean magenta gap between all {n} frames."""
-    return text
+    return _fine(text, arch)

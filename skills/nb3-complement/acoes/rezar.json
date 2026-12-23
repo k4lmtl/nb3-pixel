@@ -2,6 +2,7 @@
   "nome": "rezar",
   "titulo": "Rezar de joelhos",
   "en": "praying on both knees: hands joined, bows the head and raises it",
+  "maos_en": "Both hands are OPEN, palms pressed flat together, straight fingers pointing up",
   "quadros": 8, "quadros_4": [1, 3, 5, 7],
   "ms": 200,
   "repete": true,

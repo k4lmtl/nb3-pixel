@@ -87,6 +87,7 @@ class Seam:
         self.h = strip.shape[0]
         self.w = strip.shape[1] // v.n
         self.size = self.h / v.cell[1]
+        self.u = self.size * v.body.get("folga", 1.0)       # as medidas "em blocos" de cima são as do studio_64
         self.fr = [strip[:, k * self.w:(k + 1) * self.w].copy() for k in range(v.n)]
         self.eyes = [p.p.get("olhos", "abertos") for p in v.poses]
         self.pts, self.lab, self.near = [], [], []
@@ -97,8 +98,9 @@ class Seam:
             cv, _, yaw = M.draw_parts(v.body, p, d, view, w, h, dy=v.foot - (v.body["foot_y"] + h - v.body["cell"]))
             self.pts.append(points(p, M.ry(yaw), cv))
             lab = cv.pbuf[yi][:, xi]
+            lab = np.where(lab == M.P_NECK, CHEST, lab)     # o pescoço anda com o tronco
             self.lab.append(lab)
-            self.near.append(spread(lab, int(round(REACH * self.size))))
+            self.near.append(spread(lab, int(round(REACH * self.u))))
 
     def move(self, part, s, t):
         """Quanto a parte anda do quadro s para o t, em pixels da tira, ou None se ela muda de forma."""
@@ -108,7 +110,7 @@ class Seam:
         d = b - a
         m = d.mean(0)
         far = np.sqrt(((d - m) ** 2).sum(1)).max()
-        if far > RIGID or part >= 20 and far > TURN * np.sqrt(((a - a.mean(0)) ** 2).sum(1)).max():
+        if far > RIGID * self.u / self.size or part >= 20 and far > TURN * np.sqrt(((a - a.mean(0)) ** 2).sum(1)).max():
             return None
         return m * self.size
 
@@ -118,9 +120,9 @@ class Seam:
         dx, dy = int(round(mv[0])), int(round(mv[1]))
         for p in NAMES:
             m = self.move(p, s, t)
-            if m is None or np.abs(m - mv).max() > 1.2 * self.size:
+            if m is None or np.abs(m - mv).max() > 1.2 * self.u:
                 out |= (self.lab[t] == p) | (shift(self.lab[s], dx, dy) == p)
-        return grow(out, int(round(CLOTH * self.size)))
+        return grow(out, int(round(CLOTH * self.u)))
 
     def compare(self, part, s, t):
         """(% da parte que muda do quadro s para o t, dx, dy), com a parte de s levada para o lugar dela em t."""
@@ -291,7 +293,7 @@ def step(S, s, t, head=False):
 
 def colors(S, p, t):
     """As cores do desenho em cima da parte p do manequim, no quadro t: {cor: fração}."""
-    m = grow(S.lab[t] == p, round(S.size)) & (S.near[t] == p) & (S.fr[t][..., 3] > 0)
+    m = grow(S.lab[t] == p, round(S.u)) & (S.near[t] == p) & (S.fr[t][..., 3] > 0)
     c, n = np.unique(S.fr[t][m][:, :3] // 40, axis=0, return_counts=True)
     return {tuple(x): k / max(n.sum(), 1) for x, k in zip(c.tolist(), n)}
 
@@ -310,7 +312,7 @@ def object_colors(S, p):
         if not core.any():
             continue
         ink = S.fr[t][..., 3] > 0
-        for m, d in ((core & ink, on), (ink & ~grow(core, round(5 * S.size)), off)):
+        for m, d in ((core & ink, on), (ink & ~grow(core, round(5 * S.u)), off)):
             for c, k in zip(*[x.tolist() for x in np.unique(S.fr[t][m][:, :3] // 40, axis=0, return_counts=True)]):
                 d[tuple(c)] = d.get(tuple(c), 0) + k
     a, b = max(sum(on.values()), 1), max(sum(off.values()), 1)
@@ -319,7 +321,7 @@ def object_colors(S, p):
 
 def left_over(S, p, f, m, cols):
     """Quanto do objeto do quadro f fica de fora do pedaço m, em relação ao que m cobre: um segundo objeto, se passar."""
-    near = grow(m, round(5 * S.size)) & (f[..., 3] > 0)
+    near = grow(m, round(5 * S.u)) & (f[..., 3] > 0)
     is_obj = np.zeros(f.shape[:2], bool)
     for c in cols:
         is_obj |= (f[..., :3] // 40 == np.array(c)).all(-1)
@@ -329,7 +331,7 @@ def left_over(S, p, f, m, cols):
 def object_fit(S, part, t, frames, cur):
     """O objeto da mão do quadro t visto na outra metade: [(discordância da divisa, % diferente, quadro, máscara, desenho)]."""
     out = []
-    k = S.size
+    k = S.u
     for s in frames:
         mv = S.move(part, s, t)
         if mv is None or not (S.lab[s] == part).any() or not (S.lab[t] == part).any():
@@ -410,15 +412,15 @@ def _join(S, base, head, skip):
         for p in (RLEG, LLEG, WAIST, CHEST, RARM, LARM, HEAD):
             if (t, p) in found:
                 groups.setdefault(max(found[t, p], key=lambda o: (votes[key(t, p, o)], -o[0]))[1:], []).append(p)
-        r = int(round(2 * S.size))
+        r = int(round(2 * S.u))
         jobs = [(g, ps) for g, ps in groups.items()]
         for (s, dx, dy), ps in jobs:
             src, ns = shift(orig[s], dx, dy), shift(S.near[s], dx, dy)
             zone = np.isin(S.near[t], ps) & (np.isin(ns, ps) | (ns == 0))
-            keep = S.others(np.array([dx, dy]), s, t) | ~grow(zone, int(round(EDGE * S.size)))
+            keep = S.others(np.array([dx, dy]), s, t) | ~grow(zone, int(round(EDGE * S.u)))
             m, q, seen = best_cut(pixel_cost(src, cur), ~grow(~zone, r) & ~keep, keep)
             out = np.where(m[..., None], src, cur)
-            if q <= CLEAN and seen <= CUT * S.size and pieces(out) <= n0:
+            if q <= CLEAN and seen <= CUT * S.u and pieces(out) <= n0:
                 cur = out
                 for p in ps:
                     note("igualado", p, t)
@@ -458,7 +460,7 @@ def _join(S, base, head, skip):
             rep["voltou"], rep["igualado"] = rep["igualado"], {}
     rep["cor"] = {}
     for p in NAMES:                                     # o que se move não se copia, mas dá para ver se mudou de cor
-        big = [t for t in range(S.n) if (S.lab[t] == p).sum() > 4 * S.size ** 2]
+        big = [t for t in range(S.n) if (S.lab[t] == p).sum() > 4 * S.u ** 2]
         for t in new:
             if t not in big or t + 1 in rep["igualado"].get(p, []):
                 continue

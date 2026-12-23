@@ -16,6 +16,16 @@ TAIL = """- 100% flat solid pure magenta (#FF00FF) background.
 - ZERO ground shadow, ZERO anti-aliasing, ZERO blur, ZERO text or labels, crisp square pixel blocks."""
 
 
+def _fine(text, arch):
+    """No heroic_128 o pixel do desenho é o menor que o site faz: o pedido troca "coarse chunky" por blocos pequenos."""
+    if arch != "heroic_128":
+        return text
+    text = text.replace("Coarse chunky virtual pixel blocks: each virtual pixel is a crisp solid square block",
+                        "Small, crisp virtual pixel blocks, about 5x5 image pixels each, so about 256 blocks fit across the image: "
+                        "each virtual\n  pixel is one solid square block")
+    return text.replace("EXACT coarse virtual pixel grid", "EXACT virtual pixel grid")
+
+
 def check_sheet(sheet, view, d=None, style=None):
     need = list(REQUIRED)
     if ES.has_palette_text(style):
@@ -23,8 +33,6 @@ def check_sheet(sheet, view, d=None, style=None):
     families = [F.DIRS[x][0] for x in ([d] if d else F.VIEWS[view]["dirs"])]
     for fam in families:
         need += NEEDED_BY.get(fam, ())
-    if view == "side2":
-        need += ["face_side"]
     missing = [k for k in dict.fromkeys(need) if not str(sheet.get(k, "")).strip()]
     if missing:
         raise SystemExit("a ficha não tem: " + ", ".join(missing))
@@ -57,18 +65,12 @@ def _size_lock(arch):
 def ref1(sheet, arch, view, start, style=None):
     """start: A = sprite do jogo, B = desenho ou foto do usuário, C = só a descrição.
     Com estilo do projeto: contorno, sombra, paleta e luz vêm dele, e a imagem âncora entra no lugar da de acabamento."""
-    check_sheet(sheet, view, "R" if view == "side2" else "S", style)
+    check_sheet(sheet, view, "S", style)
     f = F.fmt(arch)
-    if view == "side2":
-        pose = ("Camera & Pose: flat 2D side-scroller view, character in side profile facing RIGHT, "
-                "standing exactly in the pose of the greyscale mannequin")
-        face = sheet["face_side"]
-        outline = ES.outline_text(style, "1px PURE BLACK (#000000) outer outline all around hair, head, hands, body and shoes")
-    else:
-        pose = ("Camera & Pose: classic 3/4 top-down view facing South (towards camera), neutral standing pose,\n"
-                "  arms relaxed at the sides, compact readable silhouette")
-        face = sheet["face_front"]
-        outline = ES.outline_text(style, "1px closed dark colored outline")
+    pose = ("Camera & Pose: classic 3/4 top-down view facing South (towards camera), neutral standing pose,\n"
+            "  arms relaxed at the sides, compact readable silhouette")
+    face = sheet["face_front"]
+    outline = ES.outline_text(style, "1px closed dark colored outline")
     shading = ES.shading_text(style)
     craft = f"its virtual pixel block size; the body proportions of a {f['body']}; {outline}; {shading}"
     anchor = bool(style and style.get("anchor"))
@@ -80,28 +82,7 @@ def ref1(sheet, arch, view, start, style=None):
         style_what = "a imagem de acabamento (só o tamanho do pixel, o contorno e o sombreado)"
         ref_for = f"pixel craftsmanship: {craft}"
         dont = "character, clothes, colors, accessories or face"
-    if view == "side2":
-        if start == "C":
-            head = (f"Create a brand-new original pixel-art game character as a detailed {f['cell']}x{f['cell']} sprite,\n"
-                    f"standing exactly in the pose of the greyscale mannequin in Image 1, with the mannequin's\n"
-                    f"proportions: {f['body']}. Use {outline}, {shading}.\n"
-                    "Do NOT draw the mannequin's grey colors: only its pose, size and proportions.")
-            images = [("pose", "o boneco cinza parado de lado (pose e proporções)")]
-        else:
-            what = "simple pixel-art character" if start == "A" else "character drawn or photographed"
-            head = (f"Redraw the {what} in Image 1 as a detailed {f['cell']}x{f['cell']} side-scroller pixel-art sprite,\n"
-                    f"standing exactly in the pose of the greyscale mannequin in Image 2, with the mannequin's\n"
-                    f"proportions: {f['body']}. Use {outline}, {shading}.\n"
-                    "Do NOT draw the mannequin's grey colors: only its pose, size and proportions.")
-            images = [("source", "o desenho do usuário"), ("pose", "o boneco cinza parado de lado (pose e proporções)")]
-        if anchor or os.path.exists(F.style_image(arch)):
-            k = len(images) + 1
-            look_for = (f"the project's look: its virtual pixel block size, {outline}, {shading}; its light direction and color mood"
-                        if anchor else f"pixel craftsmanship: its virtual pixel block size, {outline}, {shading}")
-            head += (f"\nUse Image {k} ONLY as the reference for {look_for}.\n"
-                     f"Do NOT copy Image {k}'s {dont}, size or body proportions: those come from the mannequin.")
-            images.append(("style", style_what))
-    elif start == "C":
+    if start == "C":
         head = (f"Create a brand-new original pixel-art game character as a detailed {f['cell']}x{f['cell']} studio-quality sprite,\n"
                 f"using Image 1 ONLY as the reference for {ref_for}.\n"
                 f"Do NOT copy Image 1's {dont}.")
@@ -207,7 +188,10 @@ CHARACTER:
 - Diagonal (Slot 1) face: seen in 3/4, both eyes visible, shifted toward the right side of the face.
 - Side (Slot 4): profile facing RIGHT, ONE eye; {sheet['face_side'].strip().rstrip('.')}. Outfit from the side: {sheet['outfit_side']}.
 - Back (Slot 3): ZERO eyes, ZERO face, ZERO nose; back of the hair and back of the outfit: {sheet['outfit_back'].strip().rstrip('.')}.
-- Arms relaxed at the sides, feet planted, a neutral standing pose in all 4 slots.
+- Legs: standing upright on fully STRAIGHT legs in all 4 slots, knees locked, thigh and shin in one vertical line,
+  feet flat on the ground side by side. ZERO bent knees, ZERO crouch, especially in Slots 1 and 4.
+- Arms relaxed at the sides, a neutral standing pose in all 4 slots.
+- Draw ONLY the clothes and items listed here; add nothing else.
 
 SIZE & GRID LOCK:
 - The whole image is ONE {gw}x{gh} virtual pixel grid, the same grid as Image {k_card}. Each character is exactly
@@ -219,12 +203,39 @@ SIZE & GRID LOCK:
 - {outline}; {shading}.
 {TAIL}
 - Clean magenta gap between the 4 characters; nothing else in the image."""
-    return images, aspect, text
+    return images, aspect, _fine(text, arch)
+
+
+def _sheet_role(d, pose):
+    """A Imagem 1 é a folha de 4 poses inteira: diz qual pose vale para a direção e que as outras são só identidade."""
+    k = F.POSE_ORDER.index(pose) + 1
+    where = {1: "the FIRST figure from the left", 2: "the SECOND figure from the left",
+             3: "the THIRD figure from the left", 4: "the LAST figure, on the right"}[k]
+    others = ", ".join(f"{i + 1} {n}" for i, n in enumerate(("diagonal", "front", "back", "side")) if i + 1 != k)
+    face = (f"Every new frame shows the character from that SAME angle: {F.POSE_WORD[pose]}." if d != "NE" else
+            "Every new frame shows the character from the back, turned a little to a 3/4 BACK view facing UP-RIGHT (North-East).")
+    return (f"Image 1 is the approved character sheet: ONE character standing still in 4 poses (1 diagonal, 2 front, 3 back, 4 side),\n"
+            f"  drawn at the exact virtual pixel size to use. For this animation use POSE {k}, {where}.\n"
+            f"  {face}\n"
+            f"  The other three figures ({others}) are there ONLY to show the same person and outfit from other sides:\n"
+            f"  do NOT draw them.")
+
+
+def _sheet_no_copy(n, cycle):
+    moment = ("each one is its mannequin's moment of the breathing" if cycle == "idle"
+              else "each one is a different moment of the movement")
+    return (f"Do NOT copy the layout or the standing poses of Image 1: the result is NOT a turnaround sheet. All {n} frames have the SAME\n"
+            f"  facing, and {moment}.")
+
+WALK_LEGS = {None: "", "h0": """- Legs: in Frame 1 the leading RIGHT leg is straight; in Frame 3 the supporting RIGHT leg is fully straight and vertical while
+  the LEFT knee lifts; in Frame 4 both legs are almost straight. Bend a knee ONLY where its mannequin bends it. ZERO crouching walk.""",
+             "h1": """- Legs: in Frame 5 the leading LEFT leg is straight; in Frame 7 the supporting LEFT leg is fully straight and vertical while
+  the RIGHT knee lifts; in Frame 8 both legs are almost straight. Bend a knee ONLY where its mannequin bends it. ZERO crouching walk."""}
 
 
 def _turned(d, pose):
     """O que dizer da Imagem 1 quando ela é o recorte da folha de poses: já virada, ou a um passo da direção."""
-    if pose == "SE" and d == "SE" or pose == "S" and d == "S" or pose == "N" and d == "N" or pose == "E" and d in ("E", "R"):
+    if pose == "SE" and d == "SE" or pose == "S" and d == "S" or pose == "N" and d == "N" or pose == "E" and d == "E":
         return (f"Image 1 shows the character standing still, already in this direction ({F.POSE_WORD[pose]}),\n"
                 "  drawn at the exact virtual pixel size to use. Keep that facing.")
     if pose == "N" and d == "NE":
@@ -233,19 +244,10 @@ def _turned(d, pose):
     raise SystemExit(f"a pose {pose} não serve para a direção {d}")
 
 
-def _role_and_look(sheet, view, d, cycle, n, style=None, pose=None):
+def _role_and_look(sheet, view, d, cycle, n, style=None, pose=None, whole=False):
     fam = F.DIRS[d][0]
     moving = F.CYCLE_WORD[cycle]
-    side_outline = ES.outline_text(style, "1px PURE BLACK (#000000) outer outline around hair, body, hands and shoes")
-    if view == "side2":
-        turn = "Image 1 shows the character standing still in side profile facing RIGHT."
-        go = f"Its {n} mannequins are {moving}, facing RIGHT"
-        look = f"""SIDE-SCROLLER LOOK:
-- Face and hair exactly as in Image 1: {sheet['face_side']}
-- Head, face and hair stay identical in every frame; they only move up and down with the body.
-- Both hands stay clearly visible outside the hair and the clothes on every frame.
-- {side_outline}."""
-    elif fam == "front":
+    if fam == "front":
         turn = "Image 1 shows the character standing still."
         go = f"Its {n} mannequins are {moving}, facing the camera"
         look = f"""FRONT-VIEW LOOK:
@@ -286,7 +288,11 @@ def _role_and_look(sheet, view, d, cycle, n, style=None, pose=None):
     keep_pose = ("Draw every frame in its mannequin's pose, not in the pose of Image 1." if cycle == "idle"
                  else "Do NOT draw the standing pose of Image 1.")
     if pose:
-        turn = _turned(d, pose)
+        turn = _sheet_role(d, pose) if whole else _turned(d, pose)
+    if whole:
+        keep_pose = _sheet_no_copy(n, cycle)
+        if sheet.get("outfit_ref") and fam in ("front", "front3q"):
+            look += f"\n- Outfit exactly as in Image 1: {sheet['outfit_ref']}"
     role = f"""ROLE OF EACH IMAGE:
 - {turn}
   Use Image 1 ONLY for the look: face, hair, outfit, colors, pixel style and height.
@@ -298,7 +304,7 @@ def _role_and_look(sheet, view, d, cycle, n, style=None, pose=None):
 
 def _legend(view, d):
     fam = F.DIRS[d][0]
-    if view == "side2" or fam == "side":
+    if fam == "side":
         return ("side profile facing RIGHT; Bright Silver = the character's RIGHT leg and arm, the near side, closest to the "
                 "viewer;\nDeep Slate = the LEFT leg and arm, the far side")
     if fam in ("front", "front3q"):
@@ -309,9 +315,9 @@ def _legend(view, d):
             "forward goes AWAY from the camera, so its shoe is HIGHER on the image")
 
 
-def generation(sheet, arch, view, cycle, d, half, style=None, pose=None):
-    """Prompt de uma geração de quadros: imagens, formato e texto. pose: a pose da folha de poses que vai como
-    Imagem 1 (None = o ref1)."""
+def generation(sheet, arch, view, cycle, d, half, style=None, pose=None, whole=False):
+    """Prompt de uma geração de quadros: imagens, formato e texto. pose: a pose da folha de poses que vale para a
+    direção (None = o ref1). whole: a Imagem 1 é a folha inteira; senão, é o recorte da pose."""
     check_sheet(sheet, view, d, style)
     f = F.fmt(arch)
     card = F.card(arch, view, cycle, d, half)
@@ -326,21 +332,30 @@ def generation(sheet, arch, view, cycle, d, half, style=None, pose=None):
     head = (f"Create a NEW {F.aspect(arch)} image: {strip}, the character {F.CYCLE_WORD[cycle]}. Draw the pixel-art character\n"
             f"from Image 1 {n} times, once on each greyscale mannequin of Image 2, copying each mannequin's\n"
             "pose, position and size exactly.")
-    role, look = _role_and_look(sheet, view, d, cycle, n, style, pose)
+    whole = bool(pose and whole)
+    fine = arch == "heroic_128"
+    if whole:
+        k = F.POSE_ORDER.index(pose) + 1
+        head = (f"Create a NEW {F.aspect(arch)} image: {strip} of ONE character {F.CYCLE_WORD[cycle]}. The character is the one on the\n"
+                f"sheet of Image 1, seen as in its POSE {k} ({F.POSE_NAME_EN[pose]}). Draw it {n} times, once on each greyscale mannequin\n"
+                "of Image 2, copying each mannequin's pose, position and size exactly.")
+    role, look = _role_and_look(sheet, view, d, cycle, n, style, pose, whole)
     poses = F.describe_poses(arch, view, cycle, d, card, first)
+    if fine and cycle == "walk":
+        poses = poses.replace("- Arms: copy", WALK_LEGS[half] + "\n- Arms: copy", 1)
     gw, gh = f["grid"]
     if style and style.get("outline"):
         style_extra = f"- Outline: {ES.outline_text(style, '')}, the same on every frame as in Image 1."
         if style.get("shading"):
             style_extra += f"\n- {ES.shading_text(style)}."
-        if view != "side2":
-            style_extra += ("\n- Keep clear brightness contrast between the coat or shirt, the trousers and the shoes so the\n"
-                            "  legs read on every frame; a long coat or robe gets a hem that parts over the leading knee.")
-    elif view == "side2":
-        style_extra = "- Pure black 1px outer outline on every frame, same as Image 1."
+        style_extra += ("\n- Keep clear brightness contrast between the coat or shirt, the trousers and the shoes so the\n"
+                        "  legs read on every frame; a long coat or robe gets a hem that parts over the leading knee.")
     else:
         style_extra = ("- Keep clear brightness contrast between the coat or shirt, the trousers and the shoes so the\n"
                        "  legs read on every frame; a long coat or robe gets a hem that parts over the leading knee.")
+    if fine and not (style and style.get("outline")):
+        style_extra = ("- Shoes have the same 1px closed DARK outline as the rest of the figure on every frame.\n"
+                       "- Keep clear brightness contrast between the top, the trousers and the shoes so the legs read on every frame.")
     text = f"""{head}
 
 {role}
@@ -360,7 +375,8 @@ STRICT GRID & STYLE LOCK:
 - {_look(sheet, style)}
 - 100% flat solid #FF00FF magenta background, crisp square pixel blocks, ZERO blur, ZERO anti-aliasing,
   ZERO ground shadow, ZERO text or labels, clean magenta gap between all {n} frames."""
-    img1 = (f"a pose de {F.POSE_NAME[pose]} da folha de poses aprovada (só a aparência)" if pose
+    img1 = (f"a folha aprovada, com as 4 poses (o prompt usa a pose {F.POSE_NAME[pose]})" if whole else
+            f"a pose de {F.POSE_NAME[pose]} da folha de poses aprovada (só a aparência)" if pose
              else "o ref1 aprovado (só a aparência)")
     return [("ref1", img1), ("card", f"os bonecos cinza ({d}, {half or 'quadros 1-' + str(n)})")], \
-        F.aspect(arch), text, card
+        F.aspect(arch), _fine(text, arch), card

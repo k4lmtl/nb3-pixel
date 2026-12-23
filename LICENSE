@@ -1,15 +1,25 @@
 nb3-pixel
 
-Cada skill tem a sua licença, que vale para os arquivos da pasta dela:
+Cada skill tem a sua licença, que vale para os arquivos da pasta dela e diz de onde veio cada parte:
 
+- skills/nb3-bible/LICENSE
+- skills/nb3-complement/LICENSE
 - skills/nb3-humanoid/LICENSE
-- skills/nb3-objects/LICENSE
+- skills/nb3-light/LICENSE
+- skills/nb3-non-humanoid/LICENSE
+- skills/nb3-objects-beta/LICENSE
+- skills/nb3-particle/LICENSE
+- skills/nb3-scene/LICENSE
 
-Os bonecos de referência e as imagens de acabamento em cards/ vêm da skill
-nb3-pixel-character-craft, em CC0 1.0 (domínio público). As ferramentas de extração
-adaptadas dela (skills/nb3-humanoid/tools/nb3/ e skills/nb3-objects/tools/grade.py) têm
-licença MIT, com o aviso completo em skills/nb3-humanoid/tools/nb3/LICENSE e
-skills/nb3-objects/tools/LICENSE-nb3, que deve acompanhar as cópias.
+O que veio de fora:
 
-O resto (SKILL.md, PROMPTS.md, as demais ferramentas e scripts/build_zips.py) foi
-escrito para este conjunto.
+- da skill nb3-pixel-character-craft (https://github.com/cayden970207/nb3-pixel-character-craft): os bonecos de
+  referência de skills/nb3-humanoid/cards/, em CC0 1.0 (domínio público), e as ferramentas adaptadas dela, em licença
+  MIT. O aviso completo está em skills/nb3-humanoid/tools/nb3/LICENSE e nos arquivos tools/LICENSE-nb3 das outras
+  skills, e deve acompanhar as cópias;
+- do Sprite Fusion Pixel Snapper (https://github.com/Hugo-Dz/spritefusion-pixel-snapper), de Hugo Duprez: tools/snap.py,
+  em licença MIT, com o aviso completo nos arquivos tools/LICENSE-pixel-snapper, que deve acompanhar as cópias.
+
+As imagens de acabamento em cards/style/ são originais do autor destas skills, geradas no site do Gemini; o LICENSE de
+cada skill diz quais. O resto (SKILL.md, PROMPTS.md, as demais ferramentas e scripts/build_zips.py) foi escrito para
+este conjunto.

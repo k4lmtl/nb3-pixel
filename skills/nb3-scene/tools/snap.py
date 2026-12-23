@@ -15,6 +15,8 @@ da borda também), para o fundo não entrar nas cores nem nos cortes, e o contor
 magenta volta à cor escura do vizinho. clean_image devolve a imagem limpa no mesmo tamanho e no mesmo lugar,
 para a extração de sempre (a grade da ficha, os quadros) ler cores limpas sem mudar o tamanho de nada. O que pode vir depois, opcional:
 prioridade para pixels escuros no voto (dark), que segura contorno e linhas finas escuras.
+Depois do voto, keep_edge devolve ao desenho o pixel de borda que a mistura com o magenta tinha dado ao fundo; lost_edge
+confere se algum ainda falta.
 """
 
 import numpy as np
@@ -333,6 +335,85 @@ def resample(q, idx, cols, rows, dark=0.0):
     return out
 
 
+# ---------------------------------------------------------------- 5. o contorno que o fundo levou
+CORE = (0.25, 0.75)         # o miolo da célula, longe da mistura com as vizinhas
+MIXED = 0.38                # até quanto de magenta no miolo o pixel ainda é do desenho
+
+
+def magenta_part(rgb):
+    """Quanto de magenta há em cada cor (0 = nada, 1 = o fundo puro): o que o vermelho e o azul têm a mais que o verde."""
+    x = np.asarray(rgb).astype(np.int16)
+    return np.clip(np.minimum(x[..., 0], x[..., 2]) - x[..., 1], 0, 255) / 255.0
+
+
+def core_colors(rgba, cols, rows, cells):
+    """A cor do miolo de cada célula (linha, coluna) na imagem crua."""
+    out = []
+    for yi, xi in cells:
+        y0, y1, x0, x1 = rows[yi], rows[yi + 1], cols[xi], cols[xi + 1]
+        ya, yb = y0 + int((y1 - y0) * CORE[0]), max(y0 + int((y1 - y0) * CORE[0]) + 1, y0 + int(np.ceil((y1 - y0) * CORE[1])))
+        xa, xb = x0 + int((x1 - x0) * CORE[0]), max(x0 + int((x1 - x0) * CORE[0]) + 1, x0 + int(np.ceil((x1 - x0) * CORE[1])))
+        out.append(np.median(rgba[ya:yb, xa:xb, :3].reshape(-1, 3), 0))
+    return np.array(out).reshape(-1, 3)
+
+
+def keep_edge(out, rgba, idx, cents, cols, rows, outline=None, dark_lum=80):
+    """O pixel da borda do desenho mistura com o magenta dos dois lados: a franja sai, os escuros que sobram se dividem
+    entre cores parecidas, e o transparente ganhava o voto da célula. Aqui, a célula transparente encostada no desenho cujo
+    miolo, na imagem crua, não é fundo volta a ser do desenho. Devolve (imagem, quantos pixels voltaram)."""
+    out = out.copy()
+    total = 0
+    for _ in range(2):                                  # a segunda volta pega a quina que só encosta em outro contorno
+        op = out[..., 3] > 0
+        edge = np.zeros_like(op)
+        edge[1:] |= op[:-1]
+        edge[:-1] |= op[1:]
+        edge[:, 1:] |= op[:, :-1]
+        edge[:, :-1] |= op[:, 1:]
+        cells = np.argwhere(edge & ~op)
+        if not len(cells):
+            break
+        core = core_colors(rgba, cols, rows, cells)
+        m = magenta_part(core)
+        back = 0
+        for (yi, xi), c, k in zip(cells, core, m):
+            if k > MIXED:
+                continue
+            pure = np.clip((c - k * np.array([255.0, 0, 255.0])) / max(1e-6, 1 - k), 0, 255)     # a cor sem o magenta
+            lum = 0.299 * pure[0] + 0.587 * pure[1] + 0.114 * pure[2]
+            votes = idx[rows[yi]:rows[yi + 1], cols[xi]:cols[xi + 1]]
+            votes = votes[votes >= 0]
+            if k > 0.05 and lum < dark_lum and outline is not None:
+                pure = np.asarray(outline[:3], float)
+            elif len(votes):
+                pure = np.asarray(cents[np.bincount(votes).argmax()], float)
+            if len(cents):
+                pure = cents[int(((np.asarray(cents, float)[:, :3] - pure[:3]) ** 2).sum(1).argmin())]
+            out[yi, xi] = (*np.round(np.asarray(pure[:3], float)).astype(np.uint8), 255)
+            back += 1
+        total += back
+        if not back:
+            break
+    return out, total
+
+
+def lost_edge(raw, clean, gw, gh, limit=0.30, cuts=None):
+    """Conferência: os pixels do desenho que estão na imagem crua e faltam na limpa, encostados na figura, lidos no meio de
+    cada bloco da grade gw x gh, ou das células do snapper em cuts (cols, rows). clean: a imagem limpa, do mesmo tamanho,
+    com o fundo em magenta. Devolve a máscara dos blocos."""
+    H, W = raw.shape[:2]
+    gh, gw = max(1, gh), max(1, gw)
+    ys = np.clip(((np.arange(gh) + 0.5) * H / gh).astype(int), 1, H - 2)
+    xs = np.clip(((np.arange(gw) + 0.5) * W / gw).astype(int), 1, W - 2)
+    if cuts is not None:
+        cols, rows = (np.asarray(c) for c in cuts)
+        ys, xs = np.clip((rows[:-1] + rows[1:]) // 2, 1, H - 2), np.clip((cols[:-1] + cols[1:]) // 2, 1, W - 2)
+    pts = np.stack([raw[ys + dy][:, xs + dx, :3] for dy in (-1, 0, 1) for dx in (-1, 0, 1)])
+    c = clean[ys][:, xs, :3].astype(int)
+    gone = (c[..., 0] > 200) & (c[..., 1] < 60) & (c[..., 2] > 200)
+    return gone & _grow(~gone) & (magenta_part(np.median(pts, 0)) < limit)
+
+
 # ---------------------------------------------------------------- tudo junto
 def snap(rgba, k=K_COLORS, pixel=None, palette=None, dark=0.0, background=True, steps=None, outline=None, max_pixel=None):
     """rgba: HxWx4 uint8. Devolve (imagem limpa, info). steps: dict onde guardar as imagens de cada passo."""
@@ -351,9 +432,12 @@ def snap(rgba, k=K_COLORS, pixel=None, palette=None, dark=0.0, background=True, 
     cx, cy = walk(px, sx, w), walk(py, sy, h)
     cols, rows = stabilize_both(px, py, cx, cy, w, h)
     out = resample(q, idx, cols, rows, dark)
+    back = 0
+    if background:
+        out, back = keep_edge(out, rgba, idx, cents, cols, rows, outline)
     if steps is not None:
         steps.update(sem_fundo=img, cores=q, perfil_x=px, perfil_y=py, cortes=(cols, rows))
-    info = {"pixel": sx, "cols": cols, "rows": rows, "colors": len(cents), "size": (out.shape[1], out.shape[0])}
+    info = {"pixel": sx, "cols": cols, "rows": rows, "colors": len(cents), "size": (out.shape[1], out.shape[0]), "edge_back": back}
     return out, info
 
 
@@ -376,4 +460,15 @@ def clean_image(rgba, k=K_COLORS, palette=None, dark=DARK["media"], outline=None
     img = out[yi][:, xi].copy()
     img[img[..., 3] == 0] = MAGENTA
     img[..., 3] = 255
+    info["edge_lost"] = int(lost_edge(rgba, img, 0, 0, cuts=(info["cols"], info["rows"])).sum())
     return img, info
+
+
+def edge_note(info):
+    """A linha sobre o contorno que o extract imprime, ou "" quando não há nada a dizer."""
+    out = []
+    if info.get("edge_back"):
+        out.append(f"{info['edge_back']} pixels da borda, misturados com o magenta, ficaram no desenho")
+    if info.get("edge_lost", 0) > 20:
+        out.append(f"{info['edge_lost']} ainda faltam   <- compare a borda com a imagem do site")
+    return "contorno: " + "; ".join(out) if out else ""

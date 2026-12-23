@@ -165,8 +165,36 @@ def _img1_line(kind, gen):
             "  draw only the creature described below.")
 
 
-def cycle(sheet, style, gen, poses, man_sizes):
-    """Os quadros de um ciclo: uma direção (quebrando em fileiras) ou várias, uma fileira por direção."""
+SIDE_WORD = {"SE": "diagonal", "S": "front", "N": "back", "E": "right side"}
+PLACE = {4: ("the FIRST figure from the left", "the SECOND figure from the left", "the THIRD figure from the left",
+             "the LAST figure, on the right"),
+         3: ("the FIRST figure from the left", "the MIDDLE figure", "the LAST figure, on the right")}
+
+
+def sheet_role(sides, dirs, n):
+    """A Imagem 1 é a folha aprovada inteira: diz qual figura vale para a direção, e que as outras só mostram a mesma
+    criatura de outros lados. sides: as direções da folha, da esquerda para a direita."""
+    listed = ", ".join(f"{k} {SIDE_WORD[d]}" for k, d in enumerate(sides, 1))
+    head = (f"- Image 1 is the approved creature sheet: ONE creature at rest, seen from {len(sides)} sides ({listed}).\n")
+    keep = ("  Draw that SAME creature in every frame: same design, colors, proportions, outline and pixel size.\n"
+            "  Use Image 1 ONLY for the look. The pose, the place and the size of every frame come ONLY from Image 2.\n")
+    no_copy = "  Do NOT copy the layout or the resting poses of Image 1: the result is NOT a turnaround sheet."
+    if len(dirs) == 1:
+        k = sides.index(dirs[0])
+        others = ", ".join(f"{i} {SIDE_WORD[d]}" for i, d in enumerate(sides, 1) if i != k + 1)
+        return (head + f"  For this animation use FIGURE {k + 1}, {PLACE[len(sides)][k]}: {rig.FACING[dirs[0]]}.\n"
+                f"  The other figures ({others}) are there ONLY to show the same creature from other sides: do NOT draw them.\n"
+                + keep + no_copy + f" All {n} frames\n  have the SAME facing, and each one is a different moment of the movement.")
+    rows = "; ".join(f"row {r} uses FIGURE {sides.index(d) + 1} ({SIDE_WORD[d]})" for r, d in enumerate(dirs, 1))
+    unused = [f"{i} {SIDE_WORD[d]}" for i, d in enumerate(sides, 1) if d not in dirs]
+    return (head + f"  Each row of the result has one facing: {rows}.\n"
+            + (f"  Do NOT draw figure {', '.join(unused)}.\n" if unused else "") + keep + no_copy
+            + "\n  In a row, every frame has the SAME facing and is a different moment of the movement.")
+
+
+def cycle(sheet, style, gen, poses, man_sizes, sides=None):
+    """Os quadros de um ciclo: uma direção (quebrando em fileiras) ou várias, uma fileira por direção. sides: as direções
+    da folha aprovada, quando ela vai inteira como Imagem 1; None = o recorte da direção."""
     cyc = gen["cycle"]
     n = len(gen["boxes"])
     dirs = gen["dirs"]
@@ -191,6 +219,8 @@ def cycle(sheet, style, gen, poses, man_sizes):
         frame_lines = ("\n".join(parts) + "\nIn every row, the same frames, left to right:\n"
                        + "\n".join(f"- Frame {k}: {t.strip().rstrip('.')}." for k, (_, t) in enumerate(poses, 1)))
         frames_head = f"THE {per_dir} FRAMES OF EACH ROW ({CYCLE_TEXT[cyc]}):"
+    if sides:
+        img1 = sheet_role(sides, dirs, n)
     size_lock = _size_lock(gen, man_sizes)
     rc = gen.get("recorte")
     where = "over each grey mannequin" if rc else "inside each grey box"

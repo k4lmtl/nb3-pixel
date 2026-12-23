@@ -1,0 +1,21 @@
+nb3-objects-beta
+
+SKILL.md, PROMPTS.md, tools/obj.py, tools/prompts.py, tools/layout.py, tools/estilo.py e
+tools/palette.py: escritos para esta skill e para a nb3-humanoid.
+
+cards/style/*.png (as imagens de acabamento: objetos, ícones e o personagem de lado): geradas para este
+projeto no site do Gemini e limpas na grade de pixels para esta skill (lado.png é o personagem de 48 px da nb3-humanoid, de
+perfil, e pixel_certo.png o mesmo personagem nas 4 poses, 1 pixel por bloco). cards/style/objetos_de_frente.png: objetos
+originais gerados no site do Gemini pelo autor destas skills (23/12/2026), guardados como o site desenhou.
+cards/style/objetos_exemplo.png: objetos
+originais gerados no site do Gemini pelo autor destas skills (21/12/2026), guardados como o site desenhou.
+
+tools/grade.py adapta funções de tools/nb3/extract_nb3_strip.py da skill nb3-pixel-character-craft
+(achar a grade virtual, amostrar os blocos, tirar o fundo magenta): licença MIT,
+com o aviso completo em tools/LICENSE-nb3, que deve acompanhar as cópias.
+
+tools/snap.py é uma porta em Python do Sprite Fusion Pixel Snapper
+(https://github.com/Hugo-Dz/spritefusion-pixel-snapper, src/lib.rs), de Hugo Duprez: licença MIT,
+com o aviso completo em tools/LICENSE-pixel-snapper, que deve acompanhar as cópias. A retirada do fundo
+magenta, a franja roxa, a prioridade para pixels escuros e a imagem limpa no mesmo tamanho foram
+acrescentadas para estas skills.

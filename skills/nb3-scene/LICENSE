@@ -1,7 +1,7 @@
 nb3-scene
 
 SKILL.md, PROMPTS.md, FUNDO.md, tools/cena.py, tools/fundo.py, tools/prompts.py, tools/layout.py, tools/estilo.py, tools/palette.py e
-tools/doctor.py: escritos para esta skill, para a nb3-humanoid e para a nb3-objects.
+tools/doctor.py: escritos para esta skill, para a nb3-humanoid e para a nb3-objects-beta.
 
 As ideias de deixar a luz e o clima para o motor do jogo (textura com luz chapada), de continuar o que já foi
 desenhado para não ter junta (a emenda) e de conferir a escala com um personagem no cenário, e a grade de 256x144 blocos para pintar uma cena
@@ -10,7 +10,8 @@ nb3-pixel-scene-craft (https://github.com/cayden970207/nb3-pixel-scene-craft); n
 dela foi copiado.
 
 cards/style/*.png (as imagens de acabamento: objetos de exemplo e o personagem de lado): geradas para este
-projeto no site do Gemini e limpas na grade de pixels, as mesmas da nb3-objects.
+projeto no site do Gemini e limpas na grade de pixels, as mesmas da nb3-objects-beta
+(heroic_128.png: 23/12/2026; lado.png: o personagem de 48 px da nb3-humanoid, de perfil).
 
 tools/grade.py adapta funções de tools/nb3/extract_nb3_strip.py da skill nb3-pixel-character-craft
 (achar a grade virtual, amostrar os blocos, tirar o fundo magenta): licença MIT,

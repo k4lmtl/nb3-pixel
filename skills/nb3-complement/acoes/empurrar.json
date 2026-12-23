@@ -2,6 +2,7 @@
   "nome": "empurrar",
   "titulo": "Empurrar algo pesado",
   "en": "pushing something heavy and INVISIBLE: both hands forward, leaning in, small steps",
+  "maos_en": "Both hands are OPEN, palms flat against an invisible surface in front, fingers up. They are NOT fists",
   "quadros": 8, "quadros_4": [1, 3, 5, 7],
   "ms": 130,
   "repete": true,

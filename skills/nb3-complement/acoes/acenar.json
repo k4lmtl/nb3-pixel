@@ -2,6 +2,7 @@
   "nome": "acenar",
   "titulo": "Acenar e chamar",
   "en": "waving hello: one arm up, the hand swings from side to side",
+  "maos_en": "The raised RIGHT hand is an OPEN hand with the palm toward the viewer: four straight fingers side by side pointing away from the forearm and the thumb out to the side, about 7 blocks long from wrist to fingertips. It is NOT a fist, in any frame",
   "quadros": 8, "quadros_4": [1, 3, 5, 7],
   "ms": 130,
   "repete": true,

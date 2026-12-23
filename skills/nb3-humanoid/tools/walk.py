@@ -12,14 +12,16 @@ montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
     python walk.py refs    --char pixel_chars/x --sheet art/x.png --frames 3 [--rows 2] --names S,N,E[,...]
     python walk.py prompt  --char pixel_chars/x --poses A --source refs/current_S.png   (folha de 4 poses)
     python walk.py check   --char pixel_chars/x --poses                                 (confere e recorta as poses)
-    python walk.py prompt  --char pixel_chars/x --ref1 A --source refs/current_S.png   (side2, ou personagem antigo)
+    python walk.py prompt  --char pixel_chars/x --ref1 A --source refs/current_S.png   (personagem começado antes da folha)
     python walk.py check   --char pixel_chars/x --ref1
+    python walk.py approve --char pixel_chars/x [--aprovada]     (a folha de 4 poses final; o sim libera a animação)
     python walk.py palette --char pixel_chars/x [--colors 20]
     python walk.py prompt  --char pixel_chars/x --cycle walk --step S_h0
     python walk.py status  --char pixel_chars/x --cycle walk
     python walk.py check   --char pixel_chars/x --cycle walk --step S_h1 --extract   (confere e, se passar, já extrai)
     python walk.py extract --char pixel_chars/x --cycle walk --step S_h1
     python walk.py join    --char pixel_chars/x --cycle walk --dir S --head h1
+    python walk.py detalhe --char pixel_chars/x --cycle walk --step SE_h0 --de 1 --caixa 62,59,73,66 --para 3,4
     python walk.py mirror  --char pixel_chars/x --cycle walk --dir S
     python walk.py sheet   --char pixel_chars/x --cycle walk [--lock-head]
     python walk.py gifs    --char pixel_chars/x --cycle walk
@@ -108,6 +110,7 @@ from PIL import Image, ImageOps, ImageSequence  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import conserto as CO  # noqa: E402
 import estilo as ES  # noqa: E402
 import formats as F  # noqa: E402
 import palette as PAL  # noqa: E402
@@ -117,11 +120,12 @@ NB3_TOOLS = os.path.join(HERE, "nb3")
 OUTLINE = (26, 24, 32, 255)          # cor que substitui a franja roxa na borda, sem paleta
 HEAD_ROWS = 10                       # linhas do alto que dão a largura da cabeça no join e no mirror
 HEAD_HALF = "h0"                     # de que metade vem a cabeça no join
+HEAD_NECK = {"heroic_128": 23}        # até quantas linhas abaixo do topo vai a cabeça copiada no join (padrão: 20)
+FIX_ARCH = ("heroic_128",)           # formatos com os consertos automáticos (conserto.py)
 HEAD_FRAME = 3                       # de que quadro dessa metade; 0 = cada quadro com o quadro igual da metade
 SHEET_ROWS = {"topdown4": ["S", "E", "N", "W"], "iso8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"],
-              "topdown8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"], "side2": ["R", "L"]}
+              "topdown8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]}
 SHEET_PERSPECTIVE = {"topdown8": "iso8"}   # a montagem de 8 linhas é a mesma do iso8
-GIF_MS = {"side2": {"walk": 180, "run": 120, "idle": 200, "jump": 150}}
 
 
 # ---------------------------------------------------------------- personagem
@@ -136,17 +140,17 @@ class Char:
         self.arch = self.sheet["arch"]
         self.view = self.sheet["view"]
         self.f = F.fmt(self.arch)
+        F.check_view(self.view)
         self.cell = self.f["cell"]
         self.style = ES.find_and_load(self.dir, self.sheet.get("style"))
 
     def outline(self):
         """Cor do contorno: preto se o estilo pede; senão a mais escura da paleta (a da ficha, ou a do projeto);
-        sem paleta, preto puro no side2 e quase preto nas outras."""
-        fallback = (0, 0, 0, 255) if self.view == "side2" else OUTLINE
-        return ES.outline_rgba(self.style, fallback, self.sheet.get("palette_hex"))
+        sem paleta, quase preto."""
+        return ES.outline_rgba(self.style, OUTLINE, self.sheet.get("palette_hex"))
 
     def frame_ms(self, cycle):
-        return GIF_MS.get(self.view, {}).get(cycle) or F.FRAME_MS[cycle]
+        return F.FRAME_MS[cycle]
 
     def save_sheet_choice(self, key, value):
         fp = self.p("ficha.json")
@@ -170,15 +174,33 @@ class Char:
     def out(self, cycle):
         return self.p("out", f"{self.prefix(cycle)}.png")
 
-    def pose_ref(self, d):
-        """A Imagem 1 de uma direção dos ciclos: o recorte da pose dela na folha de poses aprovada, se houver;
-        senão o ref1. Devolve (caminho, pose ou None)."""
+    def pose_ref(self, d, crop=False):
+        """A Imagem 1 de uma direção dos ciclos: a folha de 4 poses aprovada, inteira. Com crop, só o recorte da pose
+        dela (o plano B); sem folha (personagem antigo), o ref1.
+        Devolve (caminho, pose ou None, folha inteira?)."""
         pose = F.POSE_FOR.get(d)
-        if pose and self.view != "side2":
-            path = self.p("refs", f"pose_{pose}.png")
-            if os.path.exists(path):
-                return path, pose
-        return self.p("raw", "ref1.png"), None
+        src = self.p("raw", "poses.png")
+        if not (os.path.exists(src) or self.has_poses()):
+            return self.p("raw", "ref1.png"), None, False
+        part = self.p("refs", f"pose_{pose}.png")
+        if crop or not os.path.exists(src):      # sem a imagem da folha só há os recortes
+            if not os.path.exists(part):
+                raise SystemExit(f"sem o recorte {part}: rode walk.py check --char <pasta> --poses")
+            return part, pose, False
+        final = self.final_sheet()
+        if not self.sheet.get("folha_aprovada") or not os.path.exists(final):
+            raise SystemExit("a animação parte da folha de 4 poses final, e ela ainda não foi aprovada.\n"
+                             "  1. walk.py approve --char <pasta> monta entrega/folha_4_poses.png: entregue essa imagem pronta ao usuário\n"
+                             "  2. com o sim dele, walk.py approve --char <pasta> --aprovada libera a animação\n"
+                             "  (personagem começado antes desta regra, com a folha já aprovada: só o passo 2)")
+        if os.path.exists(src) and not same_image(src, final):
+            raise SystemExit("raw/poses.png mudou depois da aprovação: rode walk.py approve --char <pasta>, entregue a folha nova "
+                             "ao usuário e, com o sim dele, approve --aprovada")
+        return final, pose, True
+
+    def final_sheet(self):
+        """A folha de 4 poses final, a que o usuário recebe pronta e de onde parte toda animação."""
+        return self.p("entrega", "folha_4_poses.png")
 
     def has_poses(self):
         return all(os.path.exists(self.p("refs", f"pose_{d}.png")) for d in F.POSE_ORDER)
@@ -189,6 +211,11 @@ class Char:
                 return d, h
         raise SystemExit(f"passo {step} não existe em {self.arch}/{self.view}. Há: "
                          + ", ".join(s for s, _, _ in F.steps(self.arch, self.view, cycle)))
+
+
+def same_image(a, b):
+    x, y = Image.open(a).convert("RGB"), Image.open(b).convert("RGB")
+    return x.size == y.size and x.tobytes() == y.tobytes()
 
 
 def rgba(path):
@@ -388,7 +415,7 @@ def cmd_new(a):
     if not (a.arch and a.view):
         raise SystemExit("diga --arch e --view (ou crie o estilo do projeto com walk.py style --new)")
     f = F.fmt(a.arch)
-    if a.view not in f["views"]:
+    if F.check_view(a.view) not in f["views"]:
         raise SystemExit(f"{a.arch} só tem as vistas {', '.join(f['views'])}")
     for sub in ("refs", "raw", "strips", "out"):
         os.makedirs(os.path.join(a.char, sub), exist_ok=True)
@@ -406,6 +433,8 @@ def cmd_new(a):
         sheet["outfit_back"] = ""
     json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     print(fp)
+    for what, path in F.reference_images(a.arch):
+        print(f"REFERÊNCIA do {a.arch} ({what}; mostre ao usuário antes de desenhar o dele): {path}")
 
 
 # ---------------------------------------------------------------- refs
@@ -487,8 +516,6 @@ def cmd_prompt(a):
                 if not a.source:
                     raise SystemExit("--source <imagem do usuário> é obrigatório em A e B")
                 paths.append((os.path.abspath(a.source), what))
-            elif kind == "pose":
-                paths.append((F.card_file(c.arch, c.view, "ref_pose_idle_R.png"), what))
             else:
                 anchor = ES.anchor_path(c.style) if c.style else None
                 paths.append((anchor or F.style_image(c.arch), what))
@@ -499,11 +526,31 @@ def cmd_prompt(a):
     if not (a.cycle and a.step):
         raise SystemExit("use --poses A|B|C (ou --ref1 A|B|C), ou --cycle e --step")
     d, h = c.step(a.cycle, a.step)
-    img1, pose = c.pose_ref(d)
-    imgs, aspect, text, card = P.generation(c.sheet, c.arch, c.view, a.cycle, d, h, c.style, pose)
+    img1, pose, whole = c.pose_ref(d, a.imagem1 == "recorte")
+    imgs, aspect, text, card = P.generation(c.sheet, c.arch, c.view, a.cycle, d, h, c.style, pose, whole)
     if c.style:
         print("ESTILO DO PROJETO:", c.style["_path"])
     show_generation([(img1, imgs[0][1]), (card, imgs[1][1])], aspect, text, c.raw(a.cycle, a.step))
+
+
+def cmd_approve(a):
+    """Fecha a folha de 4 poses: confere, monta a imagem final em entrega/ e só com --aprovada libera a animação."""
+    c = Char(a.char)
+    src = c.p("raw", "poses.png")
+    if not os.path.exists(src):
+        raise SystemExit(f"sem folha de poses: {src}")
+    if not cmd_check_poses(c, src):
+        raise SystemExit("a folha não passou na conferência")
+    os.makedirs(c.p("entrega"), exist_ok=True)
+    same = os.path.exists(c.final_sheet()) and same_image(src, c.final_sheet())
+    Image.open(src).convert("RGB").save(c.final_sheet())
+    if a.aprovada:
+        c.save_sheet_choice("folha_aprovada", True)
+        print("folha aprovada:", c.final_sheet(), "- agora a animação pode começar (prompt --cycle)")
+    else:
+        if not same:
+            c.save_sheet_choice("folha_aprovada", False)
+        print("folha montada:", c.final_sheet(), "- entregue como imagem pronta e espere o sim; depois rode de novo com --aprovada")
 
 
 def cmd_palette(a):
@@ -547,11 +594,14 @@ def cmd_palette(a):
 def cmd_status(a):
     c = Char(a.char)
     print("estilo do projeto:", c.style["_path"] if c.style else "nenhum")
-    if c.view != "side2":
+    old = os.path.exists(c.p("raw", "ref1.png")) and not (c.has_poses() or os.path.exists(c.p("raw", "poses.png")))
+    if old:
+        print("ref1: ok (personagem começado antes da folha de poses; os ciclos continuam com ele)")
+    else:
         print("folha de poses:", "ok (poses recortadas em refs/)" if c.has_poses() else
               ("imagem em raw/, falta conferir (check --poses)" if os.path.exists(c.p("raw", "poses.png")) else "falta"))
-    if c.view == "side2" or os.path.exists(c.p("raw", "ref1.png")):
-        print("ref1:", "ok" if os.path.exists(c.p("raw", "ref1.png")) else "falta")
+        print("folha final:", "aprovada" if c.sheet.get("folha_aprovada") and os.path.exists(c.final_sheet()) else
+              ("montada, falta o sim do usuário (approve --aprovada)" if os.path.exists(c.final_sheet()) else "falta (walk.py approve)"))
     print("paleta:", f"{len(c.sheet['palette_hex'])} cores" if c.sheet.get("palette_hex") else "falta (walk.py palette)")
     for s, d, h in F.steps(c.arch, c.view, a.cycle):
         r = "imagem ok" if os.path.exists(c.raw(a.cycle, s)) else "imagem falta"
@@ -903,6 +953,14 @@ def cmd_check(a):
         if same > 0.99 and pix < 4:
             print("CÓPIA: a imagem repete a outra; o site devolveu a anterior.")
             problems.append("cópia")
+    if os.path.exists(c.final_sheet()):
+        same = iou(x, mask_of(c.final_sheet(), (W, H)))
+        pix = np.abs(np.asarray(im.convert("RGB")).astype(int)
+                     - np.asarray(Image.open(c.final_sheet()).convert("RGB").resize((W, H), Image.NEAREST)).astype(int)).mean()
+        if same > 0.95 and pix < 8:
+            print("CÓPIA DA FOLHA: o site devolveu a folha de 4 poses parada; gere de novo numa conversa nova e, se repetir, "
+                  "entregue com prompt --imagem1 recorte")
+            problems.append("cópia da folha")
     if problems:
         print("CHECK: GERAR DE NOVO (" + ", ".join(problems) + ")")
         return False
@@ -984,7 +1042,7 @@ def _extract_info(stdout):
 
 def snap_clean(c, image, measured, pitch=None):
     """A imagem limpa pelo snapper (snap.clean_image) no mesmo tamanho, para a extração de sempre ler cores limpas.
-    measured: a extração vai medir o pixel do desenho (--auto-pitch, side_chibi_64), então o snapper acha o dele;
+    measured: a extração vai medir o pixel do desenho (--auto-pitch), então o snapper acha o dele;
     com pitch (o que ela mediu na imagem como veio), a célula do snapper é esse pixel; senão, o pixel do formato,
     o mesmo que a extração lê. Devolve o caminho em out/limpa/."""
     import snap as SN
@@ -1004,7 +1062,63 @@ def snap_clean(c, image, measured, pitch=None):
     path = c.p("out", "limpa", os.path.basename(image))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     Image.fromarray(img).save(path)
+    if SN.edge_note(info):
+        print(SN.edge_note(info))
     return path, info
+
+
+def hair_offset(c, d):
+    """Quanto o personagem parado é mais alto que o boneco (cabelo alto, chapéu), medido na folha de poses."""
+    src = c.p("raw", "poses.png")
+    if not os.path.exists(src) or d not in F.POSE_FOR:
+        return 0
+    k = F.POSE_ORDER.index(F.POSE_FOR[d])
+    high = []
+    for path in (src, F.poses_card(c.arch, c.view)):
+        g = CO.sample(np.asarray(Image.open(path).convert("RGB")), c.f["grid"])
+        w = g.shape[1] // 4
+        s = CO.span(~CO.magenta(g[:, k * w:(k + 1) * w]))
+        if s is None:
+            return 0
+        high.append(s[1] - s[0])
+    return high[0] - high[1]
+
+
+def fix_strip(c, s, cycle, d, h, shoes):
+    """Os consertos automáticos de uma metade já extraída (conserto.py): a cabeça na altura da do boneco e na mesma coluna."""
+    fs = frames(s, c.cell)
+    card = CO.sample(np.asarray(Image.open(F.card(c.arch, c.view, cycle, d, h)).convert("RGB")), c.f["grid"])
+    w = card.shape[1] // 4
+    moved, big = CO.bob(fs, [card[:, k * w:(k + 1) * w] for k in range(4)], hair_offset(c, d))
+    CO.align_heads(fs)
+    print("CONSERTO: contorno do sapato devolvido em " + ", ".join(map(str, shoes or [0] * 4)) + " px por quadro; cabeça abaixada em "
+          + ", ".join(map(str, moved)) + " px (a altura dos bonecos); --sem-conserto deixa como veio")
+    for k, n in big:
+        print(f"  quadro {k}: a cabeça está {abs(n)} px fora da altura do boneco; é tamanho errado, não balanço: gere de novo")
+    for k, col, n, best in CO.detail_gaps(fs):
+        print(f"  DETALHE: no quadro {k} a cor {col} tem {n} px e nos outros {best}; se é estampa ou adereço que sumiu,"
+              " veja walk.py detalhe")
+
+
+def cmd_detalhe(a):
+    """Copia um detalhe da roupa de um quadro bom para os quadros em que ele sumiu. Quem escolhe a caixa é quem olha."""
+    c = Char(a.char)
+    path = c.strip(a.cycle, a.step)
+    try:
+        box = [int(v) for v in a.caixa.split(",")]
+        dst = [int(v) for v in a.para.split(",")]
+        assert len(box) == 4 and box[0] < box[2] and box[1] < box[3]
+    except (ValueError, AssertionError):
+        raise SystemExit("--caixa x0,y0,x1,y1 (dentro do quadro, x1 e y1 de fora) e --para 3,4")
+    s = rgba(path).copy()
+    fs = frames(s, c.cell)
+    if not all(1 <= k <= len(fs) for k in dst + [a.de]):
+        raise SystemExit(f"os quadros vão de 1 a {len(fs)}")
+    shutil.copy(path, c.p("out", os.path.basename(path)[:-4] + "_antes_do_detalhe.png"))
+    for k, dy, dx, n in CO.copy_detail(fs, a.de, box, dst):
+        print(f"quadro {k}: caixa em dy={dy} dx={dx}, {n} pixels mudaram")
+    Image.fromarray(s).save(path)
+    print(path, "- amplie e olhe: a caixa não pode passar por cima de braço ou de mão")
 
 
 def cmd_extract(a):
@@ -1018,12 +1132,10 @@ def cmd_extract(a):
     lay = {"halves": "1x4"}.get(c.f["layout"], c.f["layout"])
     auto = getattr(a, "auto_pitch", False)
     if auto and lay == "2x4":
-        raise SystemExit("--auto-pitch é para as tiras de 4 quadros em 16:9 (studio_64 e side_chibi_64), como no original;"
+        raise SystemExit("--auto-pitch é para as tiras de 4 quadros em 16:9 (studio_64 e heroic_128), como no original;"
                          " na imagem de 8 quadros, gere de novo (PROMPTS.md, \"Quando der errado\")")
     if auto and c.f["layout"] == "halves":
         print("--auto-pitch: use nas duas metades desta direção, para os pés ficarem na mesma linha no join")
-    if auto and c.arch == "side_chibi_64":
-        print("--auto-pitch: no side_chibi_64 a extração já mede o pixel do desenho sempre")
     cmd = [sys.executable, os.path.join(NB3_TOOLS, "extract_nb3_strip.py"), "--input", image,
            "--archetype", c.arch, "--layout", lay, "--ref2", F.card(c.arch, c.view, a.cycle, d, h), "--output", out]
     res = subprocess.run(cmd + (["--auto-pitch"] if auto else []), capture_output=True, text=True)
@@ -1031,10 +1143,16 @@ def cmd_extract(a):
         sys.exit(res.stderr)
     info = _extract_info(res.stdout)
     snap_on = not getattr(a, "sem_snap", False)
+    fix = c.arch in FIX_ARCH and snap_on and not auto and not getattr(a, "sem_conserto", False)
+    shoes = []
     if snap_on:
-        measured = auto or c.arch == "side_chibi_64"
+        measured = auto
         np_ = info.get("nativePitch")
         limpa, sinfo = snap_clean(c, image, measured, (sum(np_) / 2) if (measured and np_) else None)
+        if fix:
+            pal_ = c.sheet.get("palette_hex")
+            img, shoes = CO.shoe_outline(rgba(image), rgba(limpa), c.f["grid"], PAL.from_hex(pal_) if pal_ else None)
+            Image.fromarray(img).save(limpa)
         res = subprocess.run([x if x != image else limpa for x in cmd] + (["--auto-pitch"] if auto else []),
                              capture_output=True, text=True)
         if res.returncode:
@@ -1052,7 +1170,7 @@ def cmd_extract(a):
     if fina:
         print(f"  o site desenhou com pixel mais fino que o do formato ({fina[1]:.2f} px): a tira sem reduzir, com o detalhe, está em")
         print(f"  {fina[0]} (quadros de {rgba(fina[0]).shape[0]} px); mostre as duas. O join e a folha usam a do formato")
-    elif mixel and lay == "1x4" and not auto and c.arch != "side_chibi_64":
+    elif mixel and lay == "1x4" and not auto:
         alt = out[:-4] + "_autopitch.png"
         alt_cmd = cmd[:-1] + [alt, "--auto-pitch"]
         if snap_on:
@@ -1072,6 +1190,8 @@ def cmd_extract(a):
     snapped = None
     if pal and not a.no_palette:
         s, snapped = PAL.snap(s, pal)
+    if fix:
+        fix_strip(c, s, a.cycle, d, h, shoes)
     Image.fromarray(s).save(out)
     lo, hi = c.f["height"]
     bad = 0
@@ -1082,7 +1202,7 @@ def cmd_extract(a):
             bad += 1
             continue
         hgt = ys.max() - ys.min() + 1
-        ok = lo - 2 <= hgt <= hi + 2 or a.cycle == "jump"
+        ok = lo - 2 <= hgt <= hi + 2
         bad += not ok
         print(f"quadro {i + 1}: altura {hgt} px (linhas {ys.min()}-{ys.max()}), x {xs.min()}-{xs.max()}" + ("" if ok else "   <- FORA"))
     print(f"franja roxa trocada pelo contorno: {fringe} px")
@@ -1108,6 +1228,11 @@ def cmd_join(a):
     c = Char(a.char)
     need_halves(c)
     h0, h1 = rgba(c.strip(a.cycle, f"{a.dir}_h0")), rgba(c.strip(a.cycle, f"{a.dir}_h1"))
+    if a.neck is None:
+        a.neck = HEAD_NECK.get(c.arch, 20)
+    if c.arch in FIX_ARCH:
+        h0, h1 = h0.copy(), h1.copy()
+        CO.align_heads(frames(h1, c.cell), CO.align_heads(frames(h0, c.cell)))
     if a.head is None:
         a.head = c.sheet.get("head_half", HEAD_HALF)
         print(f"cabeça: {a.head}" + (" (a escolha guardada na ficha)" if "head_half" in c.sheet else " (o padrão)"))
@@ -1150,6 +1275,8 @@ def cmd_mirror(a):
     need_halves(c)
     if F.DIRS[a.dir][0] not in ("front", "back"):
         raise SystemExit("o espelho só serve de frente ou de costas: de lado ou na diagonal ele anda para o lado oposto")
+    if a.neck is None:
+        a.neck = HEAD_NECK.get(c.arch, 21)
     h0 = rgba(c.strip(a.cycle, f"{a.dir}_h0"))
     out = []
     for f in frames(h0, c.cell):
@@ -1296,15 +1423,15 @@ def main():
         if cycle:
             p.add_argument("--cycle", required=cycle == "req", default=None if cycle == "req" else None, choices=cycles)
         if step:
-            p.add_argument("--step", required=step == "req", help="S_h0, S_h1, E_h0... ou S, SE, R... (veja status)")
+            p.add_argument("--step", required=step == "req", help="S_h0, S_h1, E_h0... ou S, SE, E... (veja status)")
         return p
 
     sub.add_parser("doctor", help="confere Python, pillow, numpy, bonecos e imagens; primeiro passo numa sessão nova")
     add("formats", cmd_formats)
     ES.add_command(sub, ES.cmd_style)
     p = add("new", cmd_new)
-    p.add_argument("--arch", choices=list(F.FORMATS), help="padrão: o do estilo do projeto")
-    p.add_argument("--view", choices=list(F.VIEWS), help="padrão: a do estilo do projeto")
+    p.add_argument("--arch", help=f"{', '.join(F.FORMATS)}; padrão: o do estilo do projeto")
+    p.add_argument("--view", help=f"{', '.join(F.VIEWS)}; padrão: a do estilo do projeto")
     p = add("refs", cmd_refs)
     p.add_argument("--sheet", required=True); p.add_argument("--frames", type=int, required=True, help="desenhos por linha")
     p.add_argument("--rows", type=int, default=1, help="linhas da folha"); p.add_argument("--names", required=True, help="nomes linha por linha; - pula")
@@ -1312,8 +1439,11 @@ def main():
     p.add_argument("--poses", choices=["A", "B", "C"], help="a folha de 4 poses (diagonal, frente, costas, lado)")
     p.add_argument("--acabamento", choices=["folha", "frente"], default="folha",
                    help="com --poses: a folha de acabamento inteira (padrão) ou só a pose de frente dela")
-    p.add_argument("--ref1", choices=["A", "B", "C"], help="o ref1 de um personagem só (side2 e personagens antigos)")
+    p.add_argument("--ref1", choices=["A", "B", "C"], help="o ref1 de frente (só personagens começados antes da folha)")
     p.add_argument("--source", help="a imagem do usuário, em A e B")
+    p.add_argument("--imagem1", choices=["folha", "recorte"], default="folha",
+                   help="com --cycle: a folha de 4 poses aprovada, inteira (padrão), ou só o recorte da pose da direção"
+                        " (plano B, se o site devolver a folha parada ou misturar as direções)")
     add("status", cmd_status, cycle="req")
     p = add("check", cmd_check_cmd, cycle="opt", step="opt")
     p.add_argument("--poses", action="store_true", help="confere a folha de poses e, se passar, recorta as poses")
@@ -1323,11 +1453,15 @@ def main():
     p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta da ficha")
     p.add_argument("--auto-pitch", action="store_true", help="com --extract: extrai no pixel medido do desenho (tiras 16:9)")
     p.add_argument("--sem-snap", action="store_true", help="com --extract: extração antiga, da imagem como veio, sem o snapper")
+    p.add_argument("--sem-conserto", action="store_true", help="com --extract, no heroic_128: sem os consertos automáticos")
     p = add("extract", cmd_extract, cycle="req", step="req")
     p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png")
     p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta da ficha")
     p.add_argument("--auto-pitch", action="store_true", help="extrai no pixel medido do desenho, como o original (tiras 16:9)")
     p.add_argument("--sem-snap", action="store_true", help="extração antiga, da imagem como veio, sem o snapper")
+    p.add_argument("--sem-conserto", action="store_true", help="heroic_128: sem os consertos automáticos (cabeça e contorno do sapato)")
+    p = add("approve", cmd_approve)
+    p.add_argument("--aprovada", action="store_true", help="o usuário já viu a folha pronta e disse sim: libera a animação")
     p = add("palette", cmd_palette)
     p.add_argument("--image", help="padrão: raw/poses.png, senão raw/ref1.png")
     p.add_argument("--colors", type=int, help="padrão: 16 a 24 pelo formato")
@@ -1339,9 +1473,13 @@ def main():
     p.add_argument("--head-frame", type=int, help="de que quadro dessa metade vem a cabeça para os 8 quadros;"
                    " padrão: o da ficha (head_frame), senão 3; 0 = cada quadro com o quadro igual da metade")
     p.add_argument("--head-rows", type=int, default=HEAD_ROWS, help="linhas do alto que dão a largura da cabeça")
-    p.add_argument("--neck", type=int, default=20, help="até quantas linhas abaixo do topo vai a cabeça copiada")
+    p.add_argument("--neck", type=int, help="até quantas linhas abaixo do topo vai a cabeça copiada; padrão: 20 (23 no heroic_128)")
+    p = add("detalhe", cmd_detalhe, cycle="req", step="req")
+    p.add_argument("--de", type=int, required=True, help="o quadro bom, de 1 a 4")
+    p.add_argument("--caixa", required=True, help="x0,y0,x1,y1 do detalhe no quadro bom, em pixels do desenho")
+    p.add_argument("--para", required=True, help="os quadros a consertar, como 3,4")
     p = add("mirror", cmd_mirror, cycle="req")
-    p.add_argument("--dir", required=True); p.add_argument("--neck", type=int, default=21)
+    p.add_argument("--dir", required=True); p.add_argument("--neck", type=int, help="padrão: 21 (23 no heroic_128)")
     p = add("sheet", cmd_sheet, cycle="req")
     p.add_argument("--lock-head", action="store_true")
     p = add("adopt", cmd_adopt, cycle="req")

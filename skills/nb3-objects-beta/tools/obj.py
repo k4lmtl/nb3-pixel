@@ -1,0 +1,1439 @@
+"""Ferramentas da skill nb3-objects-beta: objetos e itens em pixel art no site grátis do Gemini (Nano Banana).
+
+Um grupo de objetos mora numa pasta (pixel_objetos/<grupo>/) com ficha.json, plan.json, cards/, raw/, items/,
+anims/ e out/. Os objetos parados saem vários por imagem, cada um numa caixa cinza do tamanho dele; as animações
+curtas (baú abrindo, tocha) saem com um quadro por caixa. O estilo do projeto (pixel_estilo.json), quando existe,
+dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-humanoid.
+
+    python obj.py doctor                                    (confere o ambiente; primeiro passo numa sessão nova)
+    python obj.py style     --from pixel_objetos/x          (mostra o estilo do projeto; --new cria)
+    python obj.py new       --set pixel_objetos/x [--kind objeto|icone] [--view topdown4] [--arch chibi_32]
+    python obj.py templates
+    python obj.py plan      --set pixel_objetos/x [--redo f1] [--plain]
+    python obj.py prompt    --set pixel_objetos/x --gen f1
+    python obj.py check     --set pixel_objetos/x --gen f1 --extract   (confere e, se passar, já extrai)
+    python obj.py extract   --set pixel_objetos/x --gen f1
+    python obj.py extract   --set pixel_objetos/x --gen f1 --snap   (pelo snapper; já é o padrão com pixel fino)
+    python obj.py pick      --set pixel_objetos/x --gen f1 --item bau --from 2   (o item da tentativa 2; sem --from lista)
+    python obj.py approve   --set pixel_objetos/x --gen f1 [--aprovada]   (a folha final; o sim libera a animação dos itens dela)
+    python obj.py palette   --set pixel_objetos/x --gen f1 [--add]
+    python obj.py status    --set pixel_objetos/x
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+
+
+def _doctor():
+    """obj.py doctor: roda antes de importar numpy e pillow, para mostrar o que falta mesmo sem eles."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, here)
+    import doctor
+
+    def style_images():
+        from PIL import Image
+        folder = os.path.join(os.path.dirname(here), "cards", "style")
+        want = ("chibi_32", "cozy_48", "studio_64", "lado", "icones", "pixel_certo", "objetos_de_frente")
+        gone = [w for w in want if not os.path.exists(os.path.join(folder, f"{w}.png"))]
+        if gone:
+            return False, "faltam " + ", ".join(f"{w}.png" for w in gone), "baixe a skill de novo"
+        for w in want:
+            with Image.open(os.path.join(folder, f"{w}.png")) as im:
+                im.verify()
+        extra = os.path.join(folder, "objetos_exemplo.png")   # a folha de acabamento no pixel do desenho (opcional)
+        if os.path.exists(extra):
+            with Image.open(extra) as im:
+                im.verify()
+            return True, f"{len(want) + 1} em cards/style (com objetos_exemplo.png)", ""
+        return True, f"{len(want)} em cards/style", ""
+
+    def tools():
+        import grade  # noqa: F401
+        import layout  # noqa: F401
+        import palette  # noqa: F401
+        import prompts  # noqa: F401
+        import snap  # noqa: F401
+        return True, "grade, layout, palette, prompts, snap", ""
+
+    doctor.run("nb3-objects-beta", [("imagens de acabamento", style_images), ("ferramentas", tools),
+                                ("estilo do projeto", doctor.style_check)])
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["doctor"]:
+    _doctor()
+    sys.exit(0)
+
+import numpy as np  # noqa: E402
+from PIL import Image, ImageSequence  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import estilo as ES  # noqa: E402
+import grade as G  # noqa: E402
+import layout as L  # noqa: E402
+import palette as PAL  # noqa: E402
+import prompts as P  # noqa: E402
+
+SKILL = os.path.dirname(HERE)
+STYLE_CARDS = os.path.join(SKILL, "cards", "style")
+OUTLINE = (26, 24, 32, 255)
+KINDS = ("objeto", "icone")
+VIEWS = ("topdown4", "iso8", "side2")
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+AUTO_COLORS = 32
+
+
+# ---------------------------------------------------------------- grupo
+class Group:
+    def __init__(self, path):
+        self.dir = os.path.abspath(path)
+        fp = os.path.join(self.dir, "ficha.json")
+        if not os.path.exists(fp):
+            raise SystemExit(f"sem ficha: {fp}. Crie com: obj.py new --set {path}")
+        self.sheet = json.load(open(fp, encoding="utf-8"))
+        self.name = self.sheet.get("name") or os.path.basename(self.dir)
+        self.kind = self.sheet.get("kind", "objeto")
+        self.view = self.sheet.get("view")
+        self.style = ES.find_and_load(self.dir, self.sheet.get("style"))
+        if self.kind not in KINDS:
+            raise SystemExit(f"kind '{self.kind}' não existe: {', '.join(KINDS)}")
+        if self.kind == "objeto" and self.view not in VIEWS:
+            raise SystemExit(f"a ficha precisa de view ({', '.join(VIEWS)})")
+
+    def p(self, *parts):
+        return os.path.join(self.dir, *parts)
+
+    def items(self):
+        out = {}
+        for it in self.sheet.get("items", []):
+            iid = str(it.get("id", "")).strip()
+            if not iid and not str(it.get("what", "")).strip():
+                continue    # linha vazia do modelo
+            if not ID_RE.match(iid):
+                raise SystemExit(f"id '{iid}': use só letras minúsculas, números, _ e - (vira o nome do arquivo)")
+            if iid in out:
+                raise SystemExit(f"id repetido: {iid}")
+            if not str(it.get("what", "")).strip():
+                raise SystemExit(f"o item {iid} não tem 'what' (a descrição)")
+            w, h = it.get("w"), it.get("h")
+            if not (isinstance(w, int) and isinstance(h, int) and 4 <= w <= 96 and 4 <= h <= 96):
+                raise SystemExit(f"o item {iid} precisa de w e h inteiros, de 4 a 96 pixels do jogo")
+            if not L.fits([(w, h)]):
+                raise SystemExit(f"o item {iid} ({w}x{h}) não cabe numa imagem do site")
+            if it.get("anchor") not in (None, "", "chao", "centro"):
+                raise SystemExit(f"o item {iid} tem anchor '{it['anchor']}'; use chao ou centro")
+            out[iid] = dict(it, id=iid)
+        return out
+
+    def anims(self):
+        out = {}
+        items = None
+        for an in self.sheet.get("anims", []):
+            aid = str(an.get("id", "")).strip()
+            if not aid:
+                continue
+            if not ID_RE.match(aid) or re.match(r"^f\d+$", aid):
+                raise SystemExit(f"id de animação '{aid}': letras minúsculas, números, _ e -, e não no formato f1, f2")
+            if aid in out:
+                raise SystemExit(f"id repetido: {aid}")
+            an = dict(an, id=aid)
+            if an.get("template") and an["template"] not in P.ANIMS:
+                raise SystemExit(f"template '{an['template']}' não existe: {', '.join(P.ANIMS)}")
+            if an.get("item"):
+                items = items if items is not None else self.items()
+                if an["item"] not in items:
+                    raise SystemExit(f"a animação {aid} aponta o item {an['item']}, que não está na ficha")
+                base = items[an["item"]]
+                an.setdefault("what", base["what"])
+                an.setdefault("w", base["w"])
+                an.setdefault("h", base["h"])
+            if not str(an.get("what", "")).strip():
+                raise SystemExit(f"a animação {aid} precisa de 'what' ou de 'item'")
+            frames, _ = P.anim_frames(an)
+            if not 2 <= len(frames) <= L.MAX_FRAMES:
+                raise SystemExit(f"a animação {aid} tem {len(frames)} quadros; use de 2 a {L.MAX_FRAMES}")
+            w, h = an.get("w"), an.get("h")
+            if not (isinstance(w, int) and isinstance(h, int) and 4 <= w <= 96 and 4 <= h <= 96):
+                raise SystemExit(f"a animação {aid} precisa de w e h inteiros, de 4 a 96 (ou de um item)")
+            if an.get("anchor") not in (None, "", "chao", "centro"):
+                raise SystemExit(f"a animação {aid} tem anchor '{an['anchor']}'; use chao ou centro")
+            out[aid] = an
+        return out
+
+    def item_anchor(self, it):
+        return it.get("anchor") or ("centro" if self.kind == "icone" else "chao")
+
+    def anim_anchor(self, an):
+        t = P.ANIMS.get(an.get("template") or "", {})
+        return an.get("anchor") or t.get("anchor") or ("centro" if self.kind == "icone" else "chao")
+
+    def anim_ms(self, an):
+        return an.get("ms") or P.ANIMS.get(an.get("template") or "", {}).get("ms") or 120
+
+    def anim_loop(self, an):
+        if "loop" in an:
+            return bool(an["loop"])
+        return P.ANIMS.get(an.get("template") or "", {}).get("loop", True)
+
+    def look_image(self, gen=None):
+        a = ES.anchor_path(self.style) if self.style else None
+        if a:
+            return a, "a imagem âncora do projeto (só o visual: pixel, contorno, sombra, luz e cores)"
+        sheet = os.path.join(STYLE_CARDS, "objetos_exemplo.png")
+        if gen is not None and self.kind != "icone" and self.view != "side2" and not self.fine():
+            return self.right_pixel(gen), ("a imagem de acabamento no pixel da grade: um personagem de exemplo (só o tamanho do pixel,"
+                                           " o contorno e os poucos tons; o personagem não vai para a folha)")
+        if gen is not None and self.kind != "icone" and self.view != "side2" and os.path.exists(sheet):
+            # grupo começado com a folha de pixel fino (itens extraídos na escala 2): segue com ela, para os itens combinarem
+            return sheet, ("a folha de acabamento no mesmo pixel das cartas, com objetos de exemplo (só o tamanho do pixel,"
+                           " o contorno e o sombreado; os objetos dela não vão para a folha)")
+        if self.kind == "icone":
+            return (os.path.join(STYLE_CARDS, "icones.png"),
+                    "a imagem de acabamento, com ícones de exemplo (só o tamanho do pixel, o contorno e o sombreado; os ícones dela não vão para a folha)")
+        arch = self.sheet.get("arch") or (self.style or {}).get("arch") or "cozy_48"
+        p = os.path.join(STYLE_CARDS, "lado.png" if arch == "side_chibi_64" else f"{arch}.png")
+        if not os.path.exists(p):
+            p = os.path.join(STYLE_CARDS, "studio_64.png" if arch == "heroic_128" else "cozy_48.png")
+        if os.path.basename(p) == "lado.png":
+            return p, "a imagem de acabamento, um personagem de lado (só o tamanho do pixel, o contorno e o sombreado; o personagem não vai para a folha)"
+        return p, "a imagem de acabamento, com objetos de exemplo (só o tamanho do pixel, o contorno e o sombreado; os objetos dela não vão para a folha)"
+
+    def fine(self):
+        """O grupo já tem folha extraída no pixel fino do site (escala 2 ou mais)?"""
+        fp = self.p("plan.json")
+        gens = json.load(open(fp, encoding="utf-8"))["gens"] if os.path.exists(fp) else []
+        return any(g["type"] == "itens" and g.get("extracted") and g.get("escala", 1) > 1 for g in gens)
+
+    def right_pixel(self, gen):
+        """O personagem de exemplo desenhado na grade desta carta: 1 pixel dele = 1 quadrado do xadrez. Com a folha de
+        exemplo de pixel fino como Imagem 1, o site copiava o pixel dela e desenhava 2x mais fino que o pedido."""
+        gw, gh = gen["grid"]
+        fig = Image.open(os.path.join(STYLE_CARDS, "pixel_certo.png")).convert("RGB")
+        im = Image.new("RGB", (gw, gh), (255, 0, 255))
+        im.paste(fig, ((gw - fig.width) // 2, (gh - fig.height) // 2))
+        out = self.p("cards", f"acabamento_{gw}x{gh}.png")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        im.resize((1152, 864) if gen["aspect"] == "4:3" else (1344, 756), Image.NEAREST).save(out)
+        return out
+
+    def palette(self):
+        own = self.sheet.get("palette_hex")
+        if own:
+            return own, "da ficha"
+        return None, None
+
+    def outline(self):
+        return ES.outline_rgba(self.style, (0, 0, 0, 255) if self.view == "side2" else OUTLINE, self.sheet.get("palette_hex"))
+
+    # plano
+    def load_plan(self):
+        fp = self.p("plan.json")
+        return json.load(open(fp, encoding="utf-8")) if os.path.exists(fp) else {"gens": []}
+
+    def save_plan(self, plan):
+        json.dump(plan, open(self.p("plan.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+
+    def raw(self, gid):
+        return self.p("raw", f"{gid}.png")
+
+    def card(self, gid):
+        return self.p("cards", f"{gid}.png")
+
+
+def rgba(path):
+    return np.asarray(Image.open(path).convert("RGBA")).copy()
+
+
+def pixel_of(what):
+    """O que a Imagem 1 diz do pixel: 'grid' (o da carta), True (o que o site costuma desenhar, mais fino) ou nada."""
+    return "grid" if "pixel da grade" in what else "mesmo pixel" in what
+
+
+# ---------------------------------------------------------------- new / templates
+def reference_image(kind, view, arch):
+    """O exemplo a mostrar ao usuário antes de ele escolher os objetos: objetos de frente no top-down, com a quina para a
+    frente no isométrico, ícones, ou o personagem de perfil na vista de lado."""
+    if kind == "icone":
+        name = "icones.png"
+    elif view == "side2":
+        name = "lado.png"
+    elif view == "iso8":
+        name = f"{arch}.png" if arch in ("chibi_32", "cozy_48", "studio_64") else "studio_64.png"
+    else:
+        name = "objetos_de_frente.png"
+    return os.path.join(STYLE_CARDS, name)
+
+
+def cmd_new(a):
+    st = ES.find_and_load(os.path.dirname(os.path.abspath(a.set)))
+    if st:
+        print("estilo do projeto:", st["_path"])
+        if a.view is None:
+            a.view = st.get("view") or None
+        if a.arch is None:
+            a.arch = st.get("arch") or None
+    if a.kind == "objeto" and not a.view:
+        raise SystemExit("diga --view (topdown4, iso8 ou side2), ou crie o estilo do projeto com obj.py style --new")
+    for sub in ("cards", "raw", "items", "anims", "out", "refs"):
+        os.makedirs(os.path.join(a.set, sub), exist_ok=True)
+    fp = os.path.join(a.set, "ficha.json")
+    if os.path.exists(fp):
+        raise SystemExit(f"já existe: {fp}")
+    sheet = {"name": os.path.basename(os.path.abspath(a.set)), "kind": a.kind, "view": a.view or "",
+             "arch": a.arch or "", "palette": "",
+             "items": [{"id": "", "what": "", "w": 0, "h": 0}], "anims": []}
+    if st and ES.has_palette_text(st):
+        print("palette: opcional, porque o estilo do projeto já diz a paleta e a luz; escreva só o que é deste grupo")
+    json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    print(fp)
+    print("REFERÊNCIA (uma folha pronta; mostre ao usuário antes de desenhar a dele):", reference_image(a.kind, a.view, a.arch))
+    if st and st.get("tile"):
+        print(f"tile do projeto: {st['tile']} px (um objeto de chão de 1 tile = {st['tile']}x{st['tile']})")
+
+
+def cmd_templates(a):
+    for k, t in P.ANIMS.items():
+        print(f"{k}: {len(t['frames'])} quadros, {t['ms']} ms, {'repete' if t['loop'] else 'uma vez'}, "
+              f"apoio {t['anchor']}; {t['hint']}")
+
+
+# ---------------------------------------------------------------- plan
+def make_gen(gid, gtype, members, sizes, one_row, plain, **extra):
+    res = L.best_grid(sizes, one_row) or (L.best_grid(sizes) if one_row else None)
+    if not res:
+        raise SystemExit(f"{gid}: não cabe numa imagem do site")
+    aspect, grid, pos = res
+    boxes = [{"id": m, "x": x, "y": y, "w": w, "h": h, "row": row} for m, (w, h), (x, y, row) in zip(members, sizes, pos)]
+    boxes.sort(key=lambda b: (b["row"], b["x"]))
+    g = {"id": gid, "type": gtype, "aspect": aspect, "grid": list(grid), "boxes": boxes, "plain": bool(plain)}
+    g.update(extra)
+    return g
+
+
+def attempt_number(path):
+    m = re.search(r"_tentativa(\d+)\.png$", path)
+    return int(m.group(1)) if m else None
+
+
+def attempts(g, gid):
+    """As imagens desta geração em raw/: as tentativas guardadas (<id>_tentativa<N>.png), a antiga e a atual."""
+    raw = g.p("raw")
+    if not os.path.isdir(raw):
+        return []
+    found = [f for f in os.listdir(raw) if re.fullmatch(rf"{re.escape(gid)}_tentativa\d+\.png", f)]
+    found.sort(key=lambda f: attempt_number(f))
+    for f in (f"{gid}_old.png", f"{gid}.png"):
+        if os.path.exists(os.path.join(raw, f)):
+            found.append(f)
+    return found
+
+
+def next_attempt(g, gid):
+    used = [attempt_number(f) for f in attempts(g, gid) if attempt_number(f)]
+    return g.p("raw", f"{gid}_tentativa{max(used, default=0) + 1}.png")
+
+
+def update_plan(g, redo=(), plain=None, quiet=False):
+    items = g.items()
+    anims = g.anims()
+    old = g.load_plan()
+    keep, msgs = [], []
+    for gen in old["gens"]:
+        generated = os.path.exists(g.raw(gen["id"]))
+        if gen["id"] in redo:
+            if generated:
+                kept = next_attempt(g, gen["id"])
+                shutil.move(g.raw(gen["id"]), kept)
+                msgs.append(f"{gen['id']}: a imagem gerada foi guardada como {os.path.basename(kept)} e a folha será refeita;"
+                            f" um item dela volta com: pick --gen {gen['id']} --item <id> --from {attempt_number(kept)}")
+            continue
+        if not generated:
+            continue
+        if gen["type"] == "itens":
+            for b in gen["boxes"]:
+                it = items.get(b["id"])
+                if it is None:
+                    msgs.append(f"{gen['id']}: o item {b['id']} saiu da ficha, mas a folha já foi gerada com ele")
+                elif (it["w"], it["h"]) != (b["w"], b["h"]):
+                    msgs.append(f"{gen['id']}: o item {b['id']} mudou de tamanho depois da imagem; para refazer: plan --redo {gen['id']}")
+        else:
+            an = anims.get(gen["anim"])
+            if an and (an["w"], an["h"], len(P.anim_frames(an)[0])) != (gen["boxes"][0]["w"], gen["boxes"][0]["h"], len(gen["boxes"])):
+                msgs.append(f"{gen['id']}: a animação mudou depois da imagem; para refazer: plan --redo {gen['id']}")
+        keep.append(gen)
+    use_plain = plain if plain is not None else old.get("plain", False)
+    placed = {b["id"] for gen in keep if gen["type"] == "itens" for b in gen["boxes"]}
+    used_ids = {gen["id"] for gen in keep}
+    numbers = (f"f{k}" for k in range(1, 1000) if f"f{k}" not in used_ids)
+    pending = [it for iid, it in items.items() if iid not in placed]
+    groups, cur = [], []
+    for it in pending:
+        trial = cur + [it]
+        if cur and (len(trial) > L.MAX_ITEMS or not L.fits(sorted([(x["w"], x["h"]) for x in trial], key=lambda s: -s[1]))):
+            groups.append(cur)
+            cur = [it]
+        else:
+            cur = trial
+    if cur:
+        groups.append(cur)
+    new = []
+    for grp in groups:
+        grp = sorted(grp, key=lambda x: -x["h"])
+        new.append(make_gen(next(numbers), "itens", [x["id"] for x in grp], [(x["w"], x["h"]) for x in grp], False, use_plain))
+    anim_done = {gen["anim"] for gen in keep if gen["type"] == "anim"}
+    for aid, an in anims.items():
+        if aid in anim_done:
+            continue
+        n = len(P.anim_frames(an)[0])
+        new.append(make_gen(aid, "anim", [f"{aid}_{k}" for k in range(1, n + 1)], [(an["w"], an["h"])] * n, True, use_plain,
+                            anim=aid, anchor=g.anim_anchor(an)))
+    gens = keep + new
+    gens.sort(key=lambda x: (x["type"] != "itens", int(x["id"][1:]) if x["type"] == "itens" else 0, x["id"]))
+    plan = {"plain": use_plain, "gens": gens}
+    os.makedirs(g.p("cards"), exist_ok=True)
+    for gen in plan["gens"]:
+        L.draw_card(gen, g.card(gen["id"]))
+    g.save_plan(plan)
+    if not quiet:
+        for m in msgs:
+            print("AVISO:", m)
+    return plan
+
+
+def print_plan(g, plan):
+    for gen in plan["gens"]:
+        state = "gerada" if os.path.exists(g.raw(gen["id"])) else "a gerar"
+        what = (", ".join(b["id"] for b in gen["boxes"]) if gen["type"] == "itens"
+                else f"animação {gen['anim']}, {len(gen['boxes'])} quadros de {gen['boxes'][0]['w']}x{gen['boxes'][0]['h']}")
+        print(f"{gen['id']} ({state}): {gen['aspect']}, grade {gen['grid'][0]}x{gen['grid'][1]}, "
+              f"~{L.px_per_block(gen['aspect'], gen['grid']):.1f} px por pixel do desenho; {what}")
+        print(f"  carta: {g.card(gen['id'])}")
+
+
+def cmd_plan(a):
+    g = Group(a.set)
+    plan = update_plan(g, redo=set(a.redo or []), plain=True if a.plain else (False if a.checker else None))
+    print_plan(g, plan)
+
+
+def get_gen(g, gid):
+    plan = update_plan(g, quiet=True)
+    for gen in plan["gens"]:
+        if gen["id"] == gid:
+            return gen
+    raise SystemExit(f"geração {gid} não existe. Há: " + ", ".join(x["id"] for x in plan["gens"]))
+
+
+# ---------------------------------------------------------------- prompt
+def item_ref(g, iid):
+    """O item aprovado ampliado sobre magenta, para ser a Imagem 1 das animações dele."""
+    src = g.p("items", f"{iid}.png")
+    if not os.path.exists(src):
+        return None
+    im = Image.open(src).convert("RGBA")
+    k = max(1, min(700 // im.width, 700 // im.height))
+    im = im.resize((im.width * k, im.height * k), Image.NEAREST)
+    canvas = Image.new("RGBA", (1024, 1024), (255, 0, 255, 255))
+    canvas.alpha_composite(im, ((1024 - im.width) // 2, (1024 - im.height) // 2))
+    out = g.p("refs", f"{iid}_ref.png")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    canvas.convert("RGB").save(out)
+    return out
+
+
+def same_image(a, b):
+    x, y = Image.open(a).convert("RGB"), Image.open(b).convert("RGB")
+    return x.size == y.size and x.tobytes() == y.tobytes()
+
+
+def sheet_of(g, iid):
+    """A folha de objetos em que o item saiu, já extraída, ou None (item posto à mão em items/)."""
+    for gen in g.load_plan()["gens"]:
+        if gen["type"] == "itens" and gen.get("extracted") and any(b["id"] == iid for b in gen["boxes"]):
+            return gen if os.path.exists(g.raw(gen["id"])) else None
+    return None
+
+
+def final_sheet(g, gen):
+    return g.p("entrega", f"folha_{gen['id']}.png")
+
+
+def compose_sheet(g, gen):
+    """A folha de objetos final: a imagem do site; se algum item veio de outra tentativa (pick), a folha é montada com os
+    itens de items/, cada um na caixa dele, no tamanho do site."""
+    if not gen.get("picked"):
+        return Image.open(g.raw(gen["id"])).convert("RGB")
+    k = gen.get("escala", 1)
+    gw, gh = gen["grid"][0] * k, gen["grid"][1] * k
+    base = Image.new("RGBA", (gw, gh), (255, 0, 255, 255))
+    items = g.items()
+    for b in gen["boxes"]:
+        path = g.p("items", f"{b['id']}.png")
+        if not os.path.exists(path):
+            raise SystemExit(f"falta {path}: extraia a folha antes")
+        im = Image.open(path).convert("RGBA")
+        x = b["x"] * k + (b["w"] * k - im.width) // 2
+        y = b["y"] * k + ((b["h"] * k - im.height) // 2 if g.item_anchor(items.get(b["id"], {})) == "centro" else b["h"] * k - im.height)
+        base.paste(im, (x, y), im)
+    W, H = L.SITE[gen["aspect"]]
+    a = np.asarray(base.convert("RGB"))
+    return Image.fromarray(a[(np.arange(H) * gh // H)][:, (np.arange(W) * gw // W)])
+
+
+def build_final(g, gen):
+    """Monta entrega/folha_<geração>.png e diz se ela ficou igual à que já estava lá."""
+    path = final_sheet(g, gen)
+    os.makedirs(g.p("entrega"), exist_ok=True)
+    tmp = path[:-4] + "_nova.png"
+    compose_sheet(g, gen).save(tmp)
+    same = os.path.exists(path) and same_image(tmp, path)
+    os.replace(tmp, path)
+    return same
+
+
+def set_approved(g, gid, value):
+    plan = g.load_plan()
+    for gen in plan["gens"]:
+        if gen["id"] == gid:
+            gen["aprovada"] = value
+    g.save_plan(plan)
+
+
+def approved_sheet(g, gen):
+    """A folha aprovada, inteira, para a Imagem 1 de uma animação. Para se ela ainda não foi aprovada."""
+    started = any(x["type"] == "anim" and os.path.exists(g.raw(x["id"])) for x in g.load_plan()["gens"])
+    if "aprovada" not in gen and started:       # grupo começado antes da trava: a folha dele já valia
+        build_final(g, gen)
+        set_approved(g, gen["id"], True)
+        print(f"grupo começado antes da folha inteira: a folha {gen['id']} já estava aprovada e passa a ir inteira")
+        return final_sheet(g, gen)
+    if not gen.get("aprovada") or not os.path.exists(final_sheet(g, gen)):
+        raise SystemExit(f"a animação parte da folha de objetos final, e a {gen['id']} ainda não foi aprovada.\n"
+                         f"  1. obj.py approve --set <pasta> --gen {gen['id']} monta entrega/folha_{gen['id']}.png: entregue essa imagem pronta ao usuário\n"
+                         f"  2. com o sim dele, obj.py approve --set <pasta> --gen {gen['id']} --aprovada libera a animação")
+    if not build_final(g, gen):
+        set_approved(g, gen["id"], False)
+        raise SystemExit(f"a folha {gen['id']} mudou depois da aprovação: entregue a nova ({final_sheet(g, gen)}) ao usuário e, com o "
+                         f"sim dele, obj.py approve --gen {gen['id']} --aprovada")
+    return final_sheet(g, gen)
+
+
+def cmd_approve(a):
+    """Monta a folha de objetos final em entrega/; só com --aprovada libera as animações dos itens dela."""
+    g = Group(a.set)
+    gen = get_gen(g, a.gen)
+    if gen["type"] != "itens":
+        raise SystemExit("approve é para folhas de objetos (f1, f2...)")
+    if not gen.get("extracted") or not os.path.exists(g.raw(gen["id"])):
+        raise SystemExit(f"a folha {gen['id']} ainda não foi conferida e extraída: obj.py check --gen {gen['id']} --extract")
+    same = build_final(g, gen)
+    if a.aprovada:
+        set_approved(g, gen["id"], True)
+        print("folha aprovada:", final_sheet(g, gen), "- agora os itens dela podem ser animados")
+    else:
+        if not same or "aprovada" not in gen:
+            set_approved(g, gen["id"], False)
+        print("folha montada:", final_sheet(g, gen), "- entregue como imagem pronta e espere o sim; depois rode de novo com --aprovada")
+
+
+def cmd_prompt(a):
+    g = Group(a.set)
+    gen = get_gen(g, a.gen)
+    if g.style:
+        print("ESTILO DO PROJETO:", g.style["_path"])
+    if gen["type"] == "itens":
+        items = g.items()
+        img1 = g.look_image(gen)
+        text = P.item_sheet(g.sheet, g.style, gen, items, native=pixel_of(img1[1]))
+        img2 = (g.card(gen["id"]), f"as caixas cinza ({len(gen['boxes'])} objetos, o tamanho e o lugar de cada um)")
+    else:
+        an = g.anims()[gen["anim"]]
+        ref = item_ref(g, an["item"]) if an.get("item") else None
+        img1 = (ref, f"o item {an['item']} aprovado (a aparência)") if ref else g.look_image(gen)
+        role, src = None, sheet_of(g, an["item"]) if ref and a.imagem1 == "folha" else None
+        if src:                                         # a folha aprovada, inteira; sem folha, o item sozinho
+            img1 = (approved_sheet(g, src), f"a folha de objetos {src['id']} aprovada, inteira (o prompt anima só o item {an['item']})")
+            role = P.sheet_role(src, an["item"], len(gen["boxes"]))
+        img2 = (g.card(gen["id"]), f"as caixas cinza ({len(gen['boxes'])} quadros)")
+        text = P.anim_sheet(g.sheet, g.style, gen, an, an["what"], bool(ref), native=pixel_of(img1[1]), role=role)
+        t = P.ANIMS.get(an.get("template") or "")
+        if t and an.get("template") == "bau" and an.get("item"):
+            base = g.items()[an["item"]]
+            if an["h"] < base["h"] * 1.3:
+                print(f"AVISO: a caixa tem {an['h']} de altura e o baú fechado {base['h']}; {t['hint']} (h na animação)")
+    for i, (path, what) in enumerate((img1, img2), 1):
+        flag = "" if os.path.exists(path) else "   <- NÃO EXISTE AINDA"
+        print(f"IMAGEM {i}: {path}{flag}\n  legenda: Imagem {i}: {what}")
+    print(f"FORMATO: {gen['aspect']}")
+    print(f"SALVAR COMO: {g.raw(gen['id'])}")
+    print("PROMPT:")
+    print(text)
+
+
+# ---------------------------------------------------------------- leitura de uma imagem gerada
+def read_gen(g, gen, image):
+    gw, gh = gen["grid"]
+    grid_rgb, mad = G.sample(image, gw, gh, centered=gen.get("_k", 1) != 1)
+    a = G.remove_magenta(grid_rgb)
+    fg = a[..., 3] > 0
+    grey = L.box_grey(grid_rgb)
+    boxes = []
+    for b in gen["boxes"]:
+        x0, y0, x1, y1 = L.slot(b, gen["grid"])
+        sub = fg[y0:y1, x0:x1]
+        inbox = np.zeros_like(sub)
+        bx0, by0 = b["x"] - x0, b["y"] - y0
+        inbox[max(0, by0 - 1):by0 + b["h"] + 1, max(0, bx0 - 1):bx0 + b["w"] + 1] = True
+        lab, sizes = G.components(sub)
+        keep = np.zeros_like(sub)
+        for k in range(1, len(sizes)):
+            m = lab == k
+            if (m & inbox).any() and sizes[k] >= 2:
+                keep |= m
+        n = int(keep.sum())
+        outside = int((keep & ~inbox).sum())
+        gw, gh = gen["grid"]
+        cut = bool((x0 > 0 and keep[:, 0].any()) or (x1 < gw and keep[:, -1].any())
+                   or (y0 > 0 and keep[0].any()) or (y1 < gh and keep[-1].any()))
+        ys, xs = np.nonzero(keep)
+        bbox = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1) if n else None
+        gsub = grey[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"]]
+        if gen.get("plain"):
+            grey_frac = float(gsub.mean())
+        else:
+            alt = gsub[:, :-1] & gsub[:, 1:] & (np.abs(grid_rgb[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"] - 1].astype(int)
+                                                       - grid_rgb[b["y"]:b["y"] + b["h"], b["x"] + 1:b["x"] + b["w"]].astype(int)).max(-1) >= 8)
+            grey_frac = float(alt.mean()) * 2
+        boxes.append({"box": b, "slot": (x0, y0, x1, y1), "mask": keep, "n": n, "outside": outside, "cut": cut, "bbox": bbox,
+                      "grey": grey_frac, "pixels": a[y0:y1, x0:x1]})
+    return a, grid_rgb, boxes, fg
+
+
+def content_image(r):
+    px = r["pixels"].copy()
+    px[~r["mask"]] = 0
+    x0, y0, x1, y1 = r["bbox"]
+    return px[y0:y1, x0:x1]
+
+
+FINE_MAX = 20      # % do miolo com detalhe menor que o pixel acima do qual a grade não serve
+SCALES = (1, 2, 3)
+
+
+def scale_gen(gen, k):
+    """A mesma geração lida numa grade k vezes mais fina: grade e caixas multiplicadas por k."""
+    if k == 1:
+        return gen
+    s = dict(gen, grid=[gen["grid"][0] * k, gen["grid"][1] * k], _k=k)
+    s["boxes"] = [dict(b, x=b["x"] * k, y=b["y"] * k, w=b["w"] * k, h=b["h"] * k) for b in gen["boxes"]]
+    return s
+
+
+def fine_at(g, gen, image, k):
+    s = scale_gen(gen, k)
+    _, _, _, fg = read_gen(g, s, image)
+    return G.fine_detail(image, s["grid"][0], s["grid"][1], fg)
+
+
+def choose_scale(g, gen, image, asked):
+    """Em que grade extrair: a da folha (1) ou a do pixel que o site desenhou (2), pelo detalhe que cabe em cada bloco.
+    Como no extract_nb3_strip.py --auto-pitch do original: extrai no pixel que o site desenhou, não no pedido.
+    asked: "auto" ou 1, 2, 3. Devolve (k, {k: % de detalhe fino})."""
+    fines = {1: fine_at(g, gen, image, 1)}
+    if asked != "auto":
+        k = int(asked)
+        if k != 1:
+            fines[k] = fine_at(g, gen, image, k)
+        return k, fines
+    if fines[1] <= FINE_MAX:
+        return 1, fines
+    fines[2] = fine_at(g, gen, image, 2)
+    return 2, fines
+
+
+def anim_bases(rs, anchor):
+    """Onde cada quadro se apoia, em coordenadas da caixa: a base (fundo e centro do quarto de baixo) ou o centro."""
+    out = []
+    for r in rs:
+        b = r["box"]
+        sx, sy = r["slot"][0] - b["x"], r["slot"][1] - b["y"]
+        ys, xs = np.nonzero(r["mask"])
+        if anchor == "chao":
+            bot = ys.max()
+            low = ys >= bot - max(1, (bot - ys.min() + 1) // 4)
+            out.append((float(xs[low].mean()) + sx, float(bot) + sy))
+        else:
+            out.append(((xs.min() + xs.max()) / 2 + sx, (ys.min() + ys.max()) / 2 + sy))
+    return out
+
+
+# ---------------------------------------------------------------- check
+def cmd_check(a):
+    g = Group(a.set)
+    gen = get_gen(g, a.gen)
+    image = a.image or g.raw(gen["id"])
+    if not os.path.exists(image):
+        raise SystemExit(f"sem imagem: {image}")
+    im = Image.open(image).convert("RGB")
+    W, H = im.size
+    asp = gen["aspect"]
+    want = L.SITE[asp]
+    problems, notes = [], []
+    print(f"tamanho {W}x{H} (o site grátis dá {want[0]}x{want[1]} em {asp})")
+    if abs(W / H - want[0] / want[1]) > 0.03:
+        print(f"TAMANHO: a proporção não é {asp}   <- o formato escolhido no site não foi o {asp}")
+        print("CHECK: GERAR DE NOVO (formato errado)")
+        return False
+    if abs(W - want[0]) / want[0] > 0.05:
+        print("TAMANHO: largura diferente da do site   <- se for print de tela ou imagem reduzida, peça a imagem baixada")
+        notes.append("tamanho")
+    arr = np.asarray(im).astype(int)
+    border = np.concatenate([arr[:4].reshape(-1, 3), arr[-4:].reshape(-1, 3), arr[:, :4].reshape(-1, 3), arr[:, -4:].reshape(-1, 3)])
+    pure = (np.abs(border - [255, 0, 255]).max(1) <= 40).mean() * 100
+    print(f"fundo: {pure:.0f}% da borda é magenta puro")
+    if pure < 95:
+        print("FUNDO: a borda não é magenta liso (chão, cenário, degradê ou outra cor)   <- a extração precisa de #FF00FF chapado")
+        problems.append("fundo")
+    block = W / gen["grid"][0]
+    fig = ~PAL.is_magenta(arr)
+    ys, xs = np.nonzero(fig)
+    k = 1
+    if len(ys):
+        k, fines = choose_scale(g, gen, image, a.escala)
+        print(f"detalhe menor que o pixel da folha ({block:.1f} px na imagem): {fines[1]:.0f}% do miolo"
+              + (f"; no pixel {k}x mais fino ({block / k:.1f} px): {fines[k]:.0f}%" if k != 1 else ""))
+        if k == 1 and fines[1] > FINE_MAX:
+            print("GRADE: detalhe mais fino que o pixel da folha   <- extraindo na grade da folha (--escala 1), esse detalhe borra")
+            problems.append("grade")
+        elif k != 1:
+            how = "o site desenhou com pixel menor que o da folha" if a.escala == "auto" else f"--escala {k}"
+            print(f"GRADE (pixel fino): {how}; o extract tira no pixel do desenho ({block / k:.1f} px), como o --auto-pitch do original:"
+                  f" os itens saem {k}x maiores que a ficha, com o detalhe")
+            print("  para itens no tamanho da ficha: gere de novo (PROMPTS.md, \"Quando der errado\"), ou force com --escala 1, com borrão")
+            if a.escala == "auto":
+                print("  o extract usa o snapper nesse caso (os passos do Pixel Snapper, sem o fundo); --sem-snap volta à extração anterior")
+            notes.append(f"pixel fino: itens {k}x maiores que a ficha")
+        else:
+            p = G.native_period(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1], block * 0.5, block * 2.0)
+            if p > block * 1.2:
+                print("GRADE GROSSA: o pixel do desenho parece maior que o da folha   <- olhe se os objetos saíram com pouco detalhe")
+                notes.append("pixel grosso")
+    gen = scale_gen(gen, k)
+    full, grid_rgb, rs, fgmask = read_gen(g, gen, image)
+    names = [b["id"] for b in gen["boxes"]]
+    for i, r in enumerate(rs, 1):
+        b = r["box"]
+        label = f"caixa {i} ({b['id']}, {b['w']}x{b['h']})"
+        if r["n"] < 0.05 * b["w"] * b["h"]:
+            print(f"{label}: VAZIO")
+            problems.append("caixa vazia")
+            continue
+        x0, y0, x1, y1 = r["bbox"]
+        msg = f"{label}: desenho de {x1 - x0}x{y1 - y0}"
+        bad = []
+        if r["grey"] > 0.25:
+            bad.append("CAIXA CINZA: o site deixou a caixa da carta no desenho")
+            problems.append("caixa cinza")
+        if r["cut"]:
+            bad.append("SAIU DA CAIXA: o desenho passa do espaço da caixa e foi cortado")
+            problems.append("fora da caixa")
+        elif r["outside"] > 0.10 * r["n"]:
+            bad.append(f"SAIU DA CAIXA: {r['outside']} px fora da caixa")
+            problems.append("fora da caixa")
+        if (x1 - x0) < 0.6 * b["w"] and (y1 - y0) < 0.6 * b["h"]:
+            bad.append("PEQUENO: bem menor que a caixa")
+            notes.append("pequeno")
+        print(msg + ("   <- " + "; ".join(bad) if bad else ""))
+    if gen["type"] == "anim" and all(r["n"] for r in rs):
+        bases = anim_bases(rs, gen.get("anchor", "chao"))
+        imgs = [content_image(r) for r in rs]
+        same = 0
+        for i in range(len(imgs) - 1):
+            x, y = imgs[i], imgs[i + 1]
+            if x.shape == y.shape:
+                diff = ((x[..., 3] > 0) != (y[..., 3] > 0)) | (np.abs(x[..., :3].astype(int) - y[..., :3].astype(int)).sum(-1) > 40)
+                same += diff.mean() < 0.02
+        if same == len(imgs) - 1:
+            print("QUADROS IGUAIS: os quadros não mudam   <- o site repetiu o mesmo desenho")
+            problems.append("quadros iguais")
+        bx = [round(x) for x, _ in bases]
+        by = [round(y) for _, y in bases]
+        print(f"apoio dos quadros na caixa: x {bx}, y {by} (o extract alinha todos pelo do meio)")
+    for other in os.listdir(g.p("raw")):
+        op = g.p("raw", other)
+        if op == os.path.abspath(image) or not other.endswith(".png") or other == os.path.basename(image):
+            continue
+        try:
+            o = Image.open(op).convert("RGB")
+        except OSError:
+            continue
+        if o.size == im.size and (np.abs(np.asarray(o).astype(int) - arr).sum(-1) > 60).mean() < 0.005:
+            print(f"CÓPIA: a imagem repete {other}; o site devolveu a anterior (use uma conversa nova"
+                  + ("; se repetir, prompt --imagem1 recorte)" if gen["type"] == "anim" else ")"))
+            problems.append("cópia")
+    del names
+    if problems:
+        print("CHECK: GERAR DE NOVO (" + ", ".join(dict.fromkeys(problems)) + ")")
+        return False
+    print("CHECK OK" + (f", mas olhe a imagem ({', '.join(dict.fromkeys(notes))})" if notes else ""))
+    return True
+
+
+def cmd_check_cmd(a):
+    """check; com --extract, extrai na mesma hora se a conferência passar."""
+    ok = cmd_check(a)
+    if a.extract:
+        if ok:
+            print("---- extract")
+            cmd_extract(a)
+        else:
+            print("EXTRACT: não rodou, porque a conferência pediu para gerar de novo")
+
+
+# ---------------------------------------------------------------- extract
+def purple_fringe(a):
+    x = a.astype(int)
+    return (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
+
+
+def finish(img, outline, pal):
+    img = img.copy()
+    img[purple_fringe(img)] = outline
+    img[..., 3] = np.where(img[..., 3] > 0, 255, 0)
+    img[img[..., 3] == 0] = 0
+    info = None
+    if pal:
+        img, info = PAL.snap(img, pal)
+    return img, info
+
+
+def resolve_palette(g, image, no_palette):
+    if no_palette:
+        return None, "nenhuma (--no-palette)"
+    own, how = g.palette()
+    if own:
+        return own, how
+    hexes, _ = PAL.build(image, AUTO_COLORS)
+    project = (g.style or {}).get("palette_hex")
+    if project:
+        hexes, k = ES.merge_palette(hexes, project)
+        return hexes, f"automática desta imagem ({len(hexes)} cores, {k} da paleta do projeto); trave com obj.py palette"
+    return hexes, f"automática desta imagem ({len(hexes)} cores); trave com obj.py palette"
+
+
+def place(content, w, h, anchor):
+    ch, cw = content.shape[:2]
+    W, H = max(w, cw), max(h, ch)
+    canvas = np.zeros((H, W, 4), np.uint8)
+    x = (W - cw) // 2
+    y = H - ch if anchor == "chao" else (H - ch) // 2
+    canvas[y:y + ch, x:x + cw] = content
+    return canvas
+
+
+def preview(imgs, path, scale=None, gap=2):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    scale = scale or max(2, 192 // max(max(i.shape[:2]) for i in imgs))
+    H = max(i.shape[0] for i in imgs)
+    W = sum(i.shape[1] for i in imgs) + gap * (len(imgs) + 1)
+    canvas = Image.new("RGBA", (W, H + 2 * gap), (30, 30, 36, 255))
+    x = gap
+    for i in imgs:
+        canvas.alpha_composite(Image.fromarray(i), (x, gap + H - i.shape[0]))
+        x += i.shape[1] + gap
+    canvas = canvas.resize((canvas.width * scale, canvas.height * scale), Image.NEAREST)
+    canvas.save(path)
+    return path
+
+
+def save_gif(frames, path, ms, loop, scale):
+    qs = []
+    for f in frames:
+        im = Image.fromarray(f).resize((f.shape[1] * scale, f.shape[0] * scale), Image.NEAREST)
+        bg = Image.new("RGBA", im.size, (255, 0, 255, 255))
+        bg.alpha_composite(im)
+        qs.append(bg.convert("RGB").quantize(colors=255, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE))
+    pal = qs[0].getpalette()
+    key = next((i for i in range(len(pal) // 3) if pal[i * 3:i * 3 + 3] == [255, 0, 255]), None)
+    kw = {"transparency": key} if key is not None else {}
+    qs[0].save(path, save_all=True, append_images=qs[1:], duration=ms, loop=0 if loop else 1, disposal=2, **kw)
+    leak = 0
+    for fr in ImageSequence.Iterator(Image.open(path)):
+        x = np.asarray(fr.convert("RGBA")).astype(int)
+        leak += int(((x[..., 3] > 0) & (x[..., 0] > 240) & (x[..., 1] < 20) & (x[..., 2] > 240)).sum())
+    return leak
+
+
+# ---------------------------------------------------------------- snapper (--snap)
+def snap_items(g, gen, image, a, palette=None):
+    """--snap: os quatro passos do Pixel Snapper (snap.py) na folha inteira, sem o fundo, e cada item recortado
+    pela caixa dele. Devolve ({id: {img, n, cut, box}}, info, k), com k = quantos pixels do desenho cabem num
+    pixel da folha (2 quando o site desenhou fino)."""
+    import snap as SN
+    src = rgba(image)
+    steps = {} if getattr(a, "passos", False) else None
+    out, info = SN.snap(src, k=a.cores, dark=SN.DARK[a.escuros], steps=steps, outline=g.outline(), palette=palette)
+    own, _ = g.palette()
+    if own:
+        out, _ = PAL.snap(out, own)
+    os.makedirs(g.p("out"), exist_ok=True)
+    Image.fromarray(out).save(g.p("out", f"{gen['id']}_snap.png"))
+    H, W = src.shape[:2]
+    gw, gh = gen["grid"]
+    bx, by = W / gw, H / gh
+    cols, rows = info["cols"], info["rows"]
+    k = max(1, round(bx / info["pixel"]))
+    res = {}
+    for b in gen["boxes"]:
+        x0, y0, x1, y1 = L.slot(b, gen["grid"])
+        c0, c1 = SN.cell_of(cols, x0 * bx), SN.cell_of(cols, x1 * bx - 1) + 1
+        r0, r1 = SN.cell_of(rows, y0 * by), SN.cell_of(rows, y1 * by - 1) + 1
+        sub = out[r0:r1, c0:c1]
+        inbox = np.zeros(sub.shape[:2], bool)
+        ic0, ic1 = SN.cell_of(cols, b["x"] * bx) - c0, SN.cell_of(cols, (b["x"] + b["w"]) * bx - 1) + 1 - c0
+        ir0, ir1 = SN.cell_of(rows, b["y"] * by) - r0, SN.cell_of(rows, (b["y"] + b["h"]) * by - 1) + 1 - r0
+        inbox[max(0, ir0 - 1):ir1 + 1, max(0, ic0 - 1):ic1 + 1] = True
+        lab, sizes = G.components(sub[..., 3] > 0)
+        keep = np.zeros_like(inbox)
+        for i in range(1, len(sizes)):
+            m = lab == i
+            if (m & inbox).any() and sizes[i] >= 2:
+                keep |= m
+        n = int(keep.sum())
+        cut = bool((x0 > 0 and keep[:, 0].any()) or (x1 < gw and keep[:, -1].any())
+                   or (y0 > 0 and keep[0].any()) or (y1 < gh and keep[-1].any()))
+        img = None
+        if n:
+            ys, xs = np.nonzero(keep)
+            px = sub.copy()
+            px[~keep] = 0
+            img = px[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        res[b["id"]] = {"img": img, "n": n, "cut": cut, "box": b}
+    if steps is not None:
+        print("passos do snapper:", snap_steps(gen, steps, out, info, g.p("out", f"{gen['id']}_snap_passos.png"), bx, by))
+    return res, info, k
+
+
+def clean_for_extract(g, gen, image, k, a):
+    """A imagem limpa pelo snapper (snap.clean_image) no mesmo tamanho, com a célula do snapper no pixel da grade
+    que a extração vai ler (a da ficha, ou k vezes mais fina). Devolve o caminho dela em out/."""
+    import snap as SN
+    src = rgba(image)
+    W = src.shape[1]
+    own, _ = g.palette()
+    cents = PAL.from_hex(own) if own else None
+    img, info = SN.clean_image(src, k=getattr(a, "cores", 16), palette=cents, dark=SN.DARK[getattr(a, "escuros", "nenhuma")],
+                               outline=g.outline(), pixel=W / gen["grid"][0] / k)
+    os.makedirs(g.p("out"), exist_ok=True)
+    base = os.path.splitext(os.path.basename(image))[0]
+    path = g.p("out", f"{gen['id']}_limpa.png" if base == gen["id"] else f"{gen['id']}_limpa_{base}.png")
+    Image.fromarray(img).save(path)
+    if SN.edge_note(info):
+        print(SN.edge_note(info))
+    print(f"snapper: imagem limpa no pixel da grade ({info['pixel']:.1f} px, {info['colors']} cores) -> {path};"
+          " --sem-snap usa a imagem como veio")
+    return path
+
+
+def snap_steps(gen, st, out, info, path, bx, by):
+    """Uma imagem com os quatro passos em volta do primeiro item: cores, perfis de borda, cortes e o resultado."""
+    from PIL import ImageDraw
+    b = gen["boxes"][0]
+    x0, y0, x1, y1 = L.slot(b, gen["grid"])
+    X0, Y0, X1, Y1 = int(x0 * bx), int(y0 * by), int(x1 * bx), int(y1 * by)
+    z = max(2, 360 // max(X1 - X0, Y1 - Y0))
+    bgc = (40, 40, 48, 255)
+
+    def panel(arr):
+        im = Image.fromarray(arr[Y0:Y1, X0:X1])
+        base = Image.new("RGBA", im.size, bgc)
+        base.alpha_composite(im)
+        return base.resize((base.width * z, base.height * z), Image.NEAREST)
+
+    p1 = panel(st["cores"])
+    p2 = p1.copy()
+    d = ImageDraw.Draw(p2)
+    px, py = st["perfil_x"][X0:X1], st["perfil_y"][Y0:Y1]
+    for i, v in enumerate(px):
+        hgt = int(v / (px.max() or 1) * p2.height * 0.4)
+        d.line([(i * z + z // 2, p2.height), (i * z + z // 2, p2.height - hgt)], fill=(170, 220, 190, 200))
+    for i, v in enumerate(py):
+        wid = int(v / (py.max() or 1) * p2.width * 0.4)
+        d.line([(0, i * z + z // 2), (wid, i * z + z // 2)], fill=(170, 200, 230, 200))
+    p3 = p1.copy()
+    d = ImageDraw.Draw(p3)
+    cols, rows = info["cols"], info["rows"]
+    for c in cols:
+        if X0 <= c <= X1:
+            d.line([((c - X0) * z, 0), ((c - X0) * z, p3.height)], fill=(120, 230, 160, 255))
+    for r in rows:
+        if Y0 <= r <= Y1:
+            d.line([(0, (r - Y0) * z), (p3.width, (r - Y0) * z)], fill=(120, 230, 160, 255))
+    import snap as SN
+    c0, c1 = SN.cell_of(cols, X0), SN.cell_of(cols, X1 - 1) + 1
+    r0, r1 = SN.cell_of(rows, Y0), SN.cell_of(rows, Y1 - 1) + 1
+    res = Image.fromarray(out[r0:r1, c0:c1])
+    base = Image.new("RGBA", res.size, bgc)
+    base.alpha_composite(res)
+    p4 = base.resize(p1.size, Image.NEAREST)
+    names = ["1. cores", "2. perfis de borda", "3. cortes", "4. reamostragem"]
+    gap = 10
+    sheet = Image.new("RGBA", (p1.width * 4 + gap * 5, p1.height + 30 + gap), (20, 20, 24, 255))
+    d = ImageDraw.Draw(sheet)
+    for i, (pn, nm) in enumerate(zip((p1, p2, p3, p4), names)):
+        x = gap + i * (p1.width + gap)
+        sheet.paste(pn, (x, 30))
+        d.text((x, 8), nm, fill=(230, 230, 230, 255))
+    sheet.save(path)
+    return path
+
+
+def cmd_extract(a):
+    g = Group(a.set)
+    gen = get_gen(g, a.gen)
+    image = a.image or g.raw(gen["id"])
+    if not os.path.exists(image):
+        raise SystemExit(f"sem imagem: {image}")
+    snapped = None
+    auto_snap = False
+    if not getattr(a, "snap", False) and not getattr(a, "sem_snap", False) and a.escala == "auto" and gen["type"] == "itens":
+        k0, fines0 = choose_scale(g, gen, image, "auto")
+        if k0 != 1:
+            auto_snap = True
+            print(f"pixel fino ({fines0[1]:.0f}% de detalhe mais fino que o pixel da folha): extraindo pelo snapper;"
+                  " --sem-snap volta à extração anterior")
+    if getattr(a, "snap", False) or auto_snap:
+        if gen["type"] != "itens":
+            raise SystemExit("--snap é para folhas de itens; uma animação sai pelo extract normal")
+        snapped, sinfo, k = snap_items(g, gen, image, a)
+        print(f"snapper: pixel do desenho de {sinfo['pixel']:.1f} px, folha limpa de {sinfo['size'][0]}x{sinfo['size'][1]}"
+              f" com {sinfo['colors']} cores ({g.p('out', gen['id'] + '_snap.png')}); prioridade para escuros: {a.escuros}")
+        if k != 1:
+            print(f"escala {k}: os itens saem {k}x maiores que a ficha")
+    else:
+        k, fines = choose_scale(g, gen, image, a.escala)
+        if k != 1:
+            print(f"escala {k}: extraindo no pixel que o site desenhou ({fines[1]:.0f}% de detalhe mais fino que o pixel da folha);"
+                  f" os itens saem {k}x maiores que a ficha")
+        elif fines[1] > FINE_MAX:
+            print(f"escala 1: {fines[1]:.0f}% de detalhe mais fino que o pixel da folha vai borrar")
+    plan = g.load_plan()
+    other = {x["id"]: x.get("escala", 1) for x in plan["gens"] if x["id"] != gen["id"] and x.get("extracted")}
+    diff = [i for i, e in other.items() if e != k]
+    if diff:
+        print(f"AVISO: {', '.join(diff)} foi extraída em outra escala; os itens do grupo ficam com tamanhos de pixel diferentes")
+    for x in plan["gens"]:
+        if x["id"] == gen["id"]:
+            x["escala"], x["extracted"] = k, True
+            if snapped is not None:
+                x["snap"] = True
+            else:
+                x.pop("snap", None)
+            x["limpa"] = snapped is None and not getattr(a, "sem_snap", False)
+            for iid, src in (x.pop("picked", None) or {}).items():
+                print(f"AVISO: {iid} tinha vindo de {src} e volta a ser desta imagem; para voltar: pick --item {iid} --from {src}")
+    g.save_plan(plan)
+    if snapped is not None:
+        extract_snapped(g, gen, snapped, k)
+        return
+    if not getattr(a, "sem_snap", False):
+        image = clean_for_extract(g, gen, image, k, a)
+    gen = scale_gen(gen, k)
+    _, _, rs, _ = read_gen(g, gen, image)
+    pal, how = resolve_palette(g, image, a.no_palette)
+    outline = g.outline()
+    print(f"paleta: {how}")
+    stats = []
+    if gen["type"] == "itens":
+        items = g.items()
+        done = []
+        os.makedirs(g.p("items"), exist_ok=True)
+        for r in rs:
+            b = r["box"]
+            if not r["n"]:
+                print(f"{b['id']}: VAZIO, pulado")
+                continue
+            img = place(content_image(r), b["w"], b["h"], g.item_anchor(items[b["id"]]))
+            img, info = finish(img, outline, pal)
+            if info:
+                stats.append(info)
+            path = g.p("items", f"{b['id']}.png")
+            Image.fromarray(img).save(path)
+            ch, cw = img.shape[:2]
+            grew = "" if (cw, ch) == (b["w"], b["h"]) else f"   <- MAIOR QUE A CAIXA ({b['w']}x{b['h']}): veja se é o desenho ou sobra"
+            ficha = f" (ficha {b['w'] // k}x{b['h'] // k})" if k != 1 else ""
+            print(f"{b['id']}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}{grew}")
+            done.append(img)
+        if done:
+            print("prévia:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
+        if k != 1:
+            print(f"no jogo: para ocuparem o mesmo espaço que os itens no tamanho da ficha, desenhe estes com escala 1/{k}")
+    else:
+        an = g.anims()[gen["anim"]]
+        anchor = gen.get("anchor", "chao")
+        if any(not r["n"] for r in rs):
+            raise SystemExit("há quadro vazio: gere de novo (veja obj.py check)")
+        bases = anim_bases(rs, anchor)
+        mx = float(np.median([x for x, _ in bases]))
+        my = float(np.median([y for _, y in bases]))
+        w, h = rs[0]["box"]["w"], rs[0]["box"]["h"]
+        placed = []
+        for k, (r, (bx, by)) in enumerate(zip(rs, bases), 1):
+            dx, dy = round(mx - bx), round(my - by)
+            if abs(dx) or abs(dy):
+                print(f"quadro {k}: realinhado {dx:+d}, {dy:+d}")
+            b = r["box"]
+            sx, sy = r["slot"][0] - b["x"] + dx, r["slot"][1] - b["y"] + dy
+            px = r["pixels"].copy()
+            px[~r["mask"]] = 0
+            placed.append((px, sx, sy))
+        # área ocupada por todos os quadros, em coordenadas da caixa
+        occ = [(sx + np.nonzero(px[..., 3])[1].min(), sy + np.nonzero(px[..., 3])[0].min(),
+                sx + np.nonzero(px[..., 3])[1].max() + 1, sy + np.nonzero(px[..., 3])[0].max() + 1) for px, sx, sy in placed]
+        x0 = min(0, min(o[0] for o in occ))
+        y0 = min(0, min(o[1] for o in occ))
+        x1 = max(w, max(o[2] for o in occ))
+        y1 = max(h, max(o[3] for o in occ))
+        FW, FH = x1 - x0, y1 - y0
+        if (FW, FH) != (w, h):
+            print(f"o desenho passa da caixa: quadro de {FW}x{FH} em vez de {w}x{h}")
+        frames = []
+        for px, sx, sy in placed:
+            f = np.zeros((FH, FW, 4), np.uint8)
+            ys, xs = np.nonzero(px[..., 3])
+            f[ys + sy - y0, xs + sx - x0] = px[ys, xs]
+            f, info = finish(f, outline, pal)
+            if info:
+                stats.append(info)
+            frames.append(f)
+        os.makedirs(g.p("anims"), exist_ok=True)
+        strip = np.concatenate(frames, 1)
+        sp = g.p("anims", f"{an['id']}.png")
+        Image.fromarray(strip).save(sp)
+        ms, loop = g.anim_ms(an), g.anim_loop(an)
+        scale = max(2, 256 // max(FW, FH))
+        gp = g.p("anims", f"{an['id']}.gif")
+        leak = save_gif(frames, gp, ms, loop, scale)
+        meta = {"image": os.path.basename(sp), "frameWidth": FW, "frameHeight": FH, "frames": len(frames),
+                "frameDurationMs": ms, "loop": loop, "anchor": anchor}
+        json.dump(meta, open(g.p("anims", f"{an['id']}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        print(f"tira: {sp} ({len(frames)} quadros de {FW}x{FH}, {ms} ms, {'repete' if loop else 'uma vez'})")
+        print(f"gif: {gp} (magenta visível: {leak})")
+        print("prévia:", preview(frames, g.p("out", f"{gen['id']}_preview.png")))
+    if stats:
+        far = max(s["far_pct"] for s in stats)
+        print(f"PALETA: até {max(s['before'] for s in stats)} cores por desenho viraram até {max(s['after'] for s in stats)}"
+              + (f"   <- até {far}% dos pixels têm cor longe da paleta: veja se a cor do objeto mudou" if far > PAL.FAR_WARN_PCT else ""))
+    print("EXTRACT OK")
+
+
+# ---------------------------------------------------------------- pick
+def resolve_attempt(g, gid, src):
+    """--from: um caminho, o número da tentativa (2), ou o nome de um arquivo em raw/ (f1_tentativa2, atual)."""
+    if os.path.exists(src):
+        return src
+    names = [f"{gid}_tentativa{src}.png"] if src.isdigit() else []
+    if src in ("atual", "current"):
+        names.append(f"{gid}.png")
+    names += [src, f"{src}.png", f"{gid}_{src}.png"]
+    for n in names:
+        fp = g.p("raw", n)
+        if os.path.exists(fp):
+            return fp
+    have = attempts(g, gid)
+    raise SystemExit(f"não achei a imagem {src}. Em raw/ há: " + (", ".join(have) if have else "nada desta geração"))
+
+
+def box_problem(r):
+    b = r["box"]
+    if r["n"] < 0.05 * b["w"] * b["h"]:
+        return "VAZIO"
+    if r["grey"] > 0.25:
+        return "CAIXA CINZA: o site deixou a caixa da carta no desenho"
+    if r["cut"] or r["outside"] > 0.10 * r["n"]:
+        return "SAIU DA CAIXA"
+    return None
+
+
+def cmd_pick(a):
+    """Troca só alguns itens de uma folha pelos de outra tentativa da mesma folha; os outros itens ficam como estão."""
+    g = Group(a.set)
+    gen = get_gen(g, a.gen)
+    if gen["type"] != "itens":
+        raise SystemExit("pick é para folhas de itens; uma animação sai inteira de uma imagem só")
+    names = [b["id"] for b in gen["boxes"]]
+    if not a.from_:
+        have = attempts(g, gen["id"])
+        print(f"imagens de {gen['id']} em raw/: " + (", ".join(have) if have else "nenhuma"))
+        picked = gen.get("picked") or {}
+        for iid in names:
+            src = picked.get(iid)
+            print(f"  {iid}: " + (f"veio de {src}" if src else ("da imagem extraída" if os.path.exists(g.p("items", f"{iid}.png")) else "não extraído")))
+        print(f"para trocar: pick --gen {gen['id']} --item <id> --from <número da tentativa ou arquivo>")
+        return
+    want = a.item or []
+    bad = [i for i in want if i not in names]
+    if bad or not want:
+        raise SystemExit(f"diga --item com itens desta folha: {', '.join(names)}" + (f" (não são dela: {', '.join(bad)})" if bad else ""))
+    image = resolve_attempt(g, gen["id"], a.from_)
+    plan = g.load_plan()
+    pgen = next(x for x in plan["gens"] if x["id"] == gen["id"])
+    use_snap = a.snap or (pgen.get("snap") and not a.sem_snap)
+    if not use_snap and not pgen.get("extracted") and not a.sem_snap and a.escala == "auto":
+        use_snap = choose_scale(g, gen, image, "auto")[0] != 1   # pixel fino: snapper, como no extract
+    if use_snap:
+        import snap as SN
+        main_img = g.raw(gen["id"])
+        cents = None
+        if os.path.exists(main_img) and os.path.abspath(main_img) != os.path.abspath(image):
+            # as cores da imagem atual da folha, para o item trocado combinar com os outros
+            cents = SN.kmeans_palette(SN.remove_background(rgba(main_img), g.outline()), a.cores)
+        snapped, sinfo, k = snap_items(g, gen, image, a, palette=cents)
+        if pgen.get("extracted") and pgen.get("escala", 1) != k:
+            print(f"AVISO: nesta imagem o snapper achou escala {k}, e os outros itens da folha saíram em escala {pgen.get('escala', 1)}")
+        print(f"de {os.path.basename(image)}, pelo snapper (pixel de {sinfo['pixel']:.1f} px), escala {k}")
+        bad = [i for i in want if not snapped[i]["n"]]
+        for i in bad:
+            print(f"{i}: VAZIO   <- nesta imagem o item não serve; escolha outra tentativa")
+        if bad:
+            print("PICK: nada trocado")
+            return
+        items = g.items()
+        os.makedirs(g.p("items"), exist_ok=True)
+        picked = pgen.setdefault("picked", {})
+        for i in want:
+            save_snapped_item(g, items[i], snapped[i], k, g.outline())
+            if os.path.abspath(image) == os.path.abspath(g.raw(gen["id"])):
+                picked.pop(i, None)
+            else:
+                picked[i] = os.path.basename(image)
+        if not picked:
+            pgen.pop("picked")
+        if not pgen.get("extracted"):
+            pgen["escala"], pgen["extracted"], pgen["snap"] = k, True, True
+        g.save_plan(plan)
+        done = [rgba(g.p("items", f"{i}.png")) for i in names if os.path.exists(g.p("items", f"{i}.png"))]
+        print("prévia da folha:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
+        print("PICK OK")
+        return
+    if a.escala != "auto":
+        k = int(a.escala)
+    elif pgen.get("extracted"):
+        k = pgen.get("escala", 1)
+        auto, _ = choose_scale(g, gen, image, "auto")
+        if auto != k:
+            print(f"AVISO: esta imagem pediria escala {auto}, mas os outros itens da folha saíram em escala {k}; usando {k}"
+                  f" para o pixel ficar igual (force com --escala)")
+    else:
+        k, _ = choose_scale(g, gen, image, "auto")
+    print(f"de {os.path.basename(image)}, escala {k}" + (f" (itens {k}x maiores que a ficha)" if k != 1 else ""))
+    src_image = image
+    if not a.sem_snap:
+        image = clean_for_extract(g, gen, image, k, a)
+    sg = scale_gen(gen, k)
+    _, _, rs, _ = read_gen(g, sg, image)
+    rs = {r["box"]["id"]: r for r in rs}
+    probs = {i: box_problem(rs[i]) for i in want}
+    for i, pr in probs.items():
+        if pr:
+            print(f"{i}: {pr}   <- nesta imagem o item não serve; escolha outra tentativa")
+    if any(probs.values()):
+        print("PICK: nada trocado")
+        return
+    main_img = g.raw(gen["id"]) if os.path.exists(g.raw(gen["id"])) else image
+    pal, how = resolve_palette(g, main_img, a.no_palette)
+    print(f"paleta: {how}" + (f" (a de {os.path.basename(main_img)}, para combinar com os outros itens)" if "automática" in how else ""))
+    items = g.items()
+    outline = g.outline()
+    os.makedirs(g.p("items"), exist_ok=True)
+    picked = pgen.setdefault("picked", {})
+    for i in want:
+        r, b = rs[i], rs[i]["box"]
+        img = place(content_image(r), b["w"], b["h"], g.item_anchor(items[i]))
+        img, _ = finish(img, outline, pal)
+        path = g.p("items", f"{i}.png")
+        Image.fromarray(img).save(path)
+        ch, cw = img.shape[:2]
+        ficha = f" (ficha {b['w'] // k}x{b['h'] // k})" if k != 1 else ""
+        print(f"{i}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}")
+        if os.path.abspath(src_image) == os.path.abspath(g.raw(gen["id"])):
+            picked.pop(i, None)
+        else:
+            picked[i] = os.path.basename(src_image)
+    if not picked:
+        pgen.pop("picked")
+    if not pgen.get("extracted"):
+        pgen["escala"], pgen["extracted"] = k, True
+    g.save_plan(plan)
+    done = [rgba(g.p("items", f"{i}.png")) for i in names if os.path.exists(g.p("items", f"{i}.png"))]
+    print("prévia da folha:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
+    print("PICK OK")
+
+
+def save_snapped_item(g, it, r, k, outline):
+    b = r["box"]
+    img = place(r["img"], b["w"] * k, b["h"] * k, g.item_anchor(it))
+    img, _ = finish(img, outline, None)
+    path = g.p("items", f"{b['id']}.png")
+    Image.fromarray(img).save(path)
+    ch, cw = img.shape[:2]
+    grew = "" if (cw, ch) == (b["w"] * k, b["h"] * k) else f"   <- MAIOR QUE A CAIXA ({b['w'] * k}x{b['h'] * k}): veja se é o desenho ou sobra"
+    ficha = f" (ficha {b['w']}x{b['h']})" if k != 1 else ""
+    print(f"{b['id']}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}{grew}")
+    return img
+
+
+def extract_snapped(g, gen, snapped, k):
+    items = g.items()
+    outline = g.outline()
+    own, _ = g.palette()
+    print("paleta: " + ("a da ficha" if own else "as cores do snapper; trave com obj.py palette"))
+    os.makedirs(g.p("items"), exist_ok=True)
+    done = []
+    for b in gen["boxes"]:
+        r = snapped[b["id"]]
+        if not r["n"]:
+            print(f"{b['id']}: VAZIO, pulado")
+            continue
+        if r["cut"]:
+            print(f"{b['id']}: o desenho encosta na borda da área da caixa e pode ter sido cortado")
+        done.append(save_snapped_item(g, items[b["id"]], r, k, outline))
+    if done:
+        print("prévia:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
+    if k != 1:
+        print(f"no jogo: para ocuparem o mesmo espaço que os itens no tamanho da ficha, desenhe estes com escala 1/{k}")
+    print("EXTRACT OK")
+
+
+# ---------------------------------------------------------------- palette / status
+def cmd_palette(a):
+    g = Group(a.set)
+    gen = get_gen(g, a.gen)
+    src = a.image or g.raw(gen["id"])
+    if not os.path.exists(src):
+        raise SystemExit(f"sem imagem: {src}")
+    hexes, used = PAL.build(src, a.colors)
+    old = g.sheet.get("palette_hex") or []
+    if a.add and old:
+        merged, _ = ES.merge_palette(hexes, old, tol=PAL.MERGE_DIST + 4)
+        new = [h for h in merged if h not in old]
+        hexes = old + new
+        print(f"{len(new)} cores novas somadas às {len(old)} da ficha")
+    project = (g.style or {}).get("palette_hex") or []
+    if project and not a.own:
+        hexes, k = ES.merge_palette(hexes, project)
+        print(f"{k} das {len(hexes)} cores são da paleta do projeto")
+    fp = g.p("ficha.json")
+    sheet = json.load(open(fp, encoding="utf-8"))
+    sheet["palette_hex"] = hexes
+    json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    sw = g.p("out", "palette.png")
+    os.makedirs(os.path.dirname(sw), exist_ok=True)
+    PAL.swatch(hexes, sw)
+    print(f"{len(hexes)} cores (de {used} px lisos de {os.path.basename(src)}):")
+    print(" ".join(hexes))
+    if old and not a.add:
+        print("a paleta anterior foi trocada: refaça o extract das gerações já extraídas")
+    print("amostra:", sw)
+
+
+def cmd_status(a):
+    g = Group(a.set)
+    print("estilo do projeto:", g.style["_path"] if g.style else "nenhum")
+    print("paleta:", f"{len(g.sheet['palette_hex'])} cores" if g.sheet.get("palette_hex") else "falta (obj.py palette depois da primeira folha aprovada)")
+    plan = update_plan(g, quiet=True)
+    for gen in plan["gens"]:
+        raw = "imagem ok" if os.path.exists(g.raw(gen["id"])) else "imagem falta"
+        if gen["type"] == "itens":
+            got = sum(os.path.exists(g.p("items", f"{b['id']}.png")) for b in gen["boxes"])
+            print(f"{gen['id']}: {raw}, {got} de {len(gen['boxes'])} itens extraídos ({', '.join(b['id'] for b in gen['boxes'])})")
+            for iid, src in (gen.get("picked") or {}).items():
+                print(f"  {iid} veio de {src}")
+            if gen.get("extracted"):
+                print("  folha final: " + ("aprovada" if gen.get("aprovada") else "falta o sim do usuário (obj.py approve)"))
+        else:
+            ok = os.path.exists(g.p("anims", f"{gen['anim']}.png"))
+            print(f"{gen['id']}: {raw}, tira {'ok' if ok else 'falta'} (animação, {len(gen['boxes'])} quadros)")
+
+
+def snap_args(p):
+    p.add_argument("--snap", action="store_true",
+                   help="folhas de itens: recorta cada item da folha limpa pelo snapper, no pixel que ele achou; já é o"
+                        " padrão quando o site desenhou pixel fino (nos outros casos o snapper limpa a imagem na grade da ficha)")
+    p.add_argument("--cores", type=int, default=16, help="quantas cores o snapper usa (padrão 16, como o Pixel Snapper)")
+    p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="nenhuma",
+                   help="prioridade para pixels escuros no voto do snapper (padrão nenhuma: o contorno fica como o site"
+                        " desenhou, escolha do usuário em 21/12; media ou forte engrossam o contorno)")
+    p.add_argument("--passos", action="store_true", help="com --snap: grava out/<gen>_snap_passos.png com os quatro passos")
+    p.add_argument("--sem-snap", action="store_true",
+                   help="extração antiga: lê a imagem como veio, sem o snapper")
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def add(name, fn, gen=False):
+        p = sub.add_parser(name)
+        p.set_defaults(fn=fn)
+        if name != "templates":
+            p.add_argument("--set", required=True, help="pasta do grupo de objetos, com ficha.json")
+        if gen:
+            p.add_argument("--gen", required=True, help="f1, f2... (folhas de objetos) ou o id de uma animação (veja plan)")
+        return p
+
+    sub.add_parser("doctor", help="confere Python, pillow, numpy e as imagens de acabamento; primeiro passo numa sessão nova")
+    ES.add_command(sub, ES.cmd_style)
+    p = add("new", cmd_new)
+    p.add_argument("--kind", choices=KINDS, default="objeto", help="objeto (no mundo, na vista do jogo) ou icone (inventário)")
+    p.add_argument("--view", choices=VIEWS, help="padrão: a do estilo do projeto")
+    p.add_argument("--arch", help="formato dos personagens, para a imagem de acabamento (padrão: o do estilo)")
+    add("templates", cmd_templates)
+    p = add("plan", cmd_plan)
+    p.add_argument("--redo", action="append", help="refaz esta geração mesmo já gerada (a imagem vira <id>_tentativa<N>.png)")
+    p.add_argument("--plain", action="store_true", help="caixas lisas, sem o xadrez (se o site desenhar o xadrez)")
+    p.add_argument("--checker", action="store_true", help="volta às caixas com xadrez")
+    p = add("prompt", cmd_prompt, gen=True)
+    p.add_argument("--imagem1", choices=["folha", "recorte"], default="folha",
+                   help="na animação de um item: a folha de objetos aprovada, inteira (padrão), ou só o item dela (plano B)")
+    p = add("approve", cmd_approve, gen=True)
+    p.add_argument("--aprovada", action="store_true", help="o usuário já viu a folha pronta e disse sim: libera a animação")
+    p = add("check", cmd_check_cmd, gen=True)
+    p.add_argument("--image", help="padrão: raw/<gen>.png")
+    p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai os itens ou a animação")
+    p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta")
+    p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
+                   help="grade da extração: auto (a da folha, ou o pixel 2x mais fino que o site desenhou), ou 1, 2, 3")
+    snap_args(p)
+    p = add("extract", cmd_extract, gen=True)
+    p.add_argument("--image", help="padrão: raw/<gen>.png")
+    p.add_argument("--no-palette", action="store_true")
+    p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
+                   help="grade da extração: auto (a da folha, ou o pixel 2x mais fino que o site desenhou), ou 1, 2, 3")
+    snap_args(p)
+    p = add("pick", cmd_pick, gen=True)
+    p.add_argument("--item", action="append", help="o item a trocar (repita para mais de um)")
+    p.add_argument("--from", dest="from_", help="a tentativa: número (2), arquivo em raw/ ou caminho; sem --from, lista as imagens")
+    p.add_argument("--no-palette", action="store_true")
+    p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
+                   help="padrão: a mesma escala dos itens já extraídos desta folha")
+    snap_args(p)
+    p = add("palette", cmd_palette, gen=True)
+    p.add_argument("--image"); p.add_argument("--colors", type=int, default=AUTO_COLORS)
+    p.add_argument("--add", action="store_true", help="soma as cores desta folha às da ficha")
+    p.add_argument("--own", action="store_true", help="não junta com a paleta do projeto")
+    add("status", cmd_status)
+    # "style" não leva --set: procura a partir de --from
+    sub.choices["style"].set_defaults(fn=ES.cmd_style)
+
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

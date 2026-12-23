@@ -48,6 +48,7 @@ PROP_MID = (176, 180, 187, 255)     # a parte escura do objeto (o chá na xícar
 PROP_TONES = {"claro": PROP, "medio": PROP_MID, "escuro": LEFT}
 
 P_HEAD, P_CHEST, P_WAIST, P_RARM, P_LARM, P_RLEG, P_LLEG, P_PROP_R, P_PROP_L = 1, 2, 3, 4, 5, 6, 7, 20, 21
+P_NECK = 8                          # só no heroic_128, que tem pescoço à mostra
 
 # a câmera de cada vista e o giro do corpo em cada direção (os da nb3-humanoid)
 PITCH = {"iso8": 0.4472, "topdown4": 0.50}
@@ -80,6 +81,18 @@ BODIES = {
         "leg_rb": 3.3, "ankle_r": 2.7, "foot_r": 3.05, "toe_len": 3.1, "ankle_y0": 3.1, "idle_stagger": 2.1,
         "crease_dz": 2.5, "eye_h": 3, "eye_w": 2,
         "eye_rel": {0: [(-3, 1), (2, 1)], 1: [(1, 1), (5, 0)], 2: [(5, 0)], 6: [(-6, 0)], 7: [(-2, 1), (-6, 0)]},
+    },
+    # 3,7 cabeças, com pescoço e ombros caídos. "reta": de pé a perna fica reta, como nos bonecos deste formato na
+    # nb3-humanoid (dobrada de leve, o site desenhava o personagem agachado). "folga": quanto as medidas de roupa, cabelo
+    # e divisa crescem em relação ao studio_64 (emenda.py)
+    "heroic_128": {
+        "cell": 128, "foot_y": 110.0, "head_rx": 9.8, "head_ry": 11.0, "head_rz": 9.6, "head_y": 78.5, "neck_r": 3.8,
+        "chest_rx": 8.3, "chest_ry": 9.8, "chest_rz": 6.0, "chest_y": 57.5, "waist_rx": 6.6, "waist_ry": 5.4,
+        "waist_rz": 5.3, "waist_y": 44.5, "hip_y": 38.5, "hip_x": 4.7, "sh_y": 61.5, "sh_x": 9.0, "upper_arm": 12.6,
+        "fore_arm": 11.8, "arm_ra": 3.05, "arm_rb": 2.5, "hand_r": 2.7, "leg_ra": 4.25, "leg_rb": 3.25,
+        "ankle_r": 2.55, "foot_r": 3.05, "toe_len": 4.4, "ankle_y0": 3.4, "stance_x": 0.4, "idle_stagger": 0.0,
+        "crease_dz": 2.6, "eye_h": 3, "eye_w": 2, "reta": True, "folga": 1.5,
+        "eye_rel": {0: [(-4, 1), (2, 1)], 1: [(1, 1), (5, 0)], 2: [(6, 0)], 6: [(-7, 0)], 7: [(-2, 1), (-6, 0)]},
     },
 }
 
@@ -286,7 +299,8 @@ class Canvas:
             pn = roll(roll(pb, dy, 0), dx, 1)
             zn = roll(roll(zbuf, dy, 0), dx, 1)
             diff = mask & (pn > 0) & (pn != pb)
-            cw = ((pb == P_CHEST) & (pn == P_WAIST)) | ((pb == P_WAIST) & (pn == P_CHEST))
+            cw = ((pb == P_CHEST) & (pn == P_WAIST)) | ((pb == P_WAIST) & (pn == P_CHEST)) | \
+                ((pb == P_NECK) & (pn == P_CHEST)) | ((pb == P_CHEST) & (pn == P_NECK))
             chin = (pb != P_HEAD) & (pn == P_HEAD) & (dy == -1) & (zn > zbuf + 1.0)
             # o contorno do objeto fica no corpo, em volta dele (o objeto é pequeno demais para perder pixels)
             prop = (pb < 20) & (pn >= 20) & (zn > zbuf - 1.0)
@@ -330,6 +344,7 @@ class Canvas:
 # as medidas das pernas seguem a perna deles, e as das mãos, o braço deles.
 NEUTRAL = {
     "baixa": 0.0, "frente": 0.0, "lado": 0.0,                   # o quadril: desce, vai para a frente, vai para a esquerda
+    "folego": 0.0,                                              # o peito e a barriga cheios de ar: quanto crescem à frente
     "ar": 0.0,                                                  # quanto o corpo todo sai do chão (pulo)
     "giro": 0.0, "deita": 0.0, "rola": 0.0, "tomba": 0.0,       # o corpo inteiro: vira; deita (-90 de costas, 90 de
                                                                 # bruços); rola no próprio eixo; tomba para a esquerda
@@ -411,14 +426,19 @@ def solve(body, p):
     T = rx(lean) @ rz(tilt) @ ry(twist)                   # o tronco em volta do quadril
     Tn = rx(lean) @ rz(tilt)
     at = lambda x, y, z=0.0, M=T: hip + M @ np.array([x, y - body["hip_y"], z], float)
-    chest = at(0, body["chest_y"], 0, Tn)
-    waist = at(0, body["waist_y"], 0, Tn)
+    # respirar: a frente do peito e da barriga cresce, as costas ficam no lugar; menos de 1 px não se veria
+    air = _num(p, "folego") * max(ka, 0.85)
+    out.air = air
+    chest = at(0, body["chest_y"], air * 0.35, Tn)
+    waist = at(0, body["waist_y"], air * 0.5, Tn)
     # a cabeça sai do pescoço e só segue metade da inclinação do tronco; a própria soma por cima
     nod, roll, turn = _num(p, "cabeca"), _num(p, "cabeca_lado"), _num(p, "cabeca_gira")
     neck_y = body["head_y"] - body["head_ry"] * 0.92
     neck = at(0, neck_y, 0, Tn)
     Hd = ry(twist * 0.5 + turn) @ rx(lean * 0.45 + nod) @ rz(tilt * 0.5 + roll)
-    head = neck + Hd @ np.array([0, body["head_ry"] * 0.92, 0.0])
+    # deitado, a cabeça é mais grossa que o tronco: ela sobe um pouco no pescoço, para o corpo encostar no chão com ela
+    lay = max(-1.0, min(1.0, _num(p, "deita") / 90.0))
+    head = neck + Hd @ np.array([0, body["head_ry"] * 0.92, 0.0]) - Tn @ np.array([0, 0, lay * (body["head_rz"] - body["chest_rz"])])
     out.j.update(quadril=hip, peito=chest, cintura=waist, cabeca=head, pescoco=neck)
     out.Hd = Hd
     # pernas
@@ -428,8 +448,8 @@ def solve(body, p):
     for side, s, tag in (("d", -1.0, "R"), ("e", 1.0, "L")):
         hx = hip + ry(-twist * 0.45) @ np.array([s * body["hip_x"], 0, 0])
         off = _vec(p, f"pe_{side}")
-        stance = body["idle_stagger"] * (1 if side == "e" else -1)
-        ankle0 = (s * (body["hip_x"] + 0.3 * kc + off[0] * kl), body["ankle_y0"] + off[1] * kl, stance + off[2] * kl)
+        stance = body["idle_stagger"] * (1 if side == "e" else -1) * (1 - abs(lay))     # deitado, os pés ficam lado a lado
+        ankle0 = (s * (body["hip_x"] + body.get("stance_x", 0.3 * kc) + off[0] * kl), body["ankle_y0"] + off[1] * kl, stance + off[2] * kl)
         out_k = _num(p, f"joelho_{side}")
         if abs(ankle0[0] - hx[0]) < 1.5 * kl and abs(out_k) < 1:
             knee, ankle = leg_yz(hx, ankle0, l1, l2)
@@ -438,6 +458,10 @@ def solve(body, p):
             knee, ankle, miss = ik(hx, ankle0, l1, l2, (s * math.sin(r), 0.15, math.cos(r)))
             if miss > 1.5 * kl:
                 out.miss[f"pe_{side}"] = miss / kl
+        if body.get("reta"):                    # quase esticada, a perna é uma reta; o joelho só dobra quando o corpo desce
+            line = hx + (ankle - hx) * (l1 / (l1 + l2))
+            slack = 1.0 - float(np.linalg.norm(ankle - hx)) / rest
+            knee = line + (knee - line) * max(0.0, min(1.0, (slack - 0.015) / 0.125))
         tp = math.radians(_num(p, f"ponta_{side}"))
         yaw_foot = math.radians(out_k * 0.45) * s
         fwd = body["toe_len"] * math.cos(tp)
@@ -446,6 +470,7 @@ def solve(body, p):
             toe[1] = max(body["ankle_y0"] - 0.35, toe[1])
         legs[side] = (hx, knee, ankle, toe)
         out.j[f"joelho_{side}"], out.j[f"pe_{side}"] = knee, ankle
+    out.legs = legs
     # braços
     arms = {}
     done = {}
@@ -489,9 +514,14 @@ def solve(body, p):
     # as partes, na ordem do original
     e, c = "e", "c"
     out.parts += [
-        (e, chest, (body["chest_rx"], body["chest_ry"], body["chest_rz"]), Tn, P_CHEST, RIGHT, 0.0),
-        (e, waist, (body["waist_rx"], body["waist_ry"], body["waist_rz"]), Tn, P_WAIST, MID, 0.06),
+        (e, chest, (body["chest_rx"], body["chest_ry"], body["chest_rz"] + air * 0.35), Tn, P_CHEST, RIGHT, 0.0),
+        (e, waist, (body["waist_rx"], body["waist_ry"], body["waist_rz"] + air * 0.5), Tn, P_WAIST, MID, 0.06),
         (e, head, (body["head_rx"], body["head_ry"], body["head_rz"]), Hd, P_HEAD, MID, 0.45)]
+    if body["neck_r"] > 0:
+        trap = at(0, body["sh_y"] + 2.2, 0, Tn)
+        nk = at(0, body["head_y"] - body["head_ry"] + 0.4, 0, Tn)
+        out.parts += [(e, trap, (body["chest_rx"] * 0.88, 3.6, body["chest_rz"] * 0.85), Tn, P_CHEST, RIGHT, 0.04),
+                      (e, nk, (body["neck_r"], 3.4, body["neck_r"]), Tn, P_NECK, RIGHT, 0.08)]
     ar = body.get("ankle_r", body["foot_r"])
     for side, pid, col in (("d", P_RLEG, RIGHT), ("e", P_LLEG, LEFT)):
         h, k, a, t = legs[side]
@@ -547,10 +577,10 @@ def hand_point(body, out, p, side, t, sh, T, Tn, Hd, ka, kl, done):
             return out.j["cabeca"] + Hd @ (off * k) + more, pole
         if part == "peito":
             k = np.array([body["chest_rx"] / 7.45, body["chest_ry"] / 6.7, body["chest_rz"] / 6.15])
-            return out.j["peito"] + T @ (off * k) + more, T @ pole
+            return out.j["peito"] + T @ (off * k + np.array([0, 0, out.air * 0.35])) + more, T @ pole
         if part == "cintura":
             k = np.array([body["waist_rx"] / 7.1, body["waist_ry"] / 4.4, body["waist_rz"] / 5.95])
-            return out.j["cintura"] + T @ (off * k) + more, T @ pole
+            return out.j["cintura"] + T @ (off * k + np.array([0, 0, out.air * 0.5])) + more, T @ pole
         if part == "ombro":
             # o braço aponta no mundo, girado com o tronco mas sem inclinar com ele
             return sh + ry(_num(p, "tronco_gira")) @ (off * ka) + more, pole
@@ -789,6 +819,16 @@ def eyes(cv, out, body, pose, yaw):
             if n @ cam < 0.12:
                 continue
             x, y, _ = cv.project(c + H @ q)
+            if mode == "fechados":              # o traço do olho fechado gira com a cabeça: vai de um lado ao outro do rosto
+                ax = H[:, 0]
+                v = np.array([ax[0], -ax[1] * cv.pcos + ax[2] * cv.psin])
+                v = v / max(1e-6, float(np.abs(v).max()))
+                for i in range(ew + 1):
+                    k = i - ew / 2.0
+                    px, py = int(math.floor(x + k * v[0])), int(math.floor(y + k * v[1]))
+                    if 1 <= px < cv.w - 1 and 1 <= py < cv.h - 1 and cv.pbuf[py, px] == P_HEAD:
+                        out[py, px] = OUTLINE
+                continue
             spots.append((int(round(x - ew / 2)), int(round(y - eh / 2))))
     for x, y in spots:
         w, h, yy = (ew, eh, y) if mode != "fechados" else (ew + 1, 1, y + eh - 1)

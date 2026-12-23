@@ -3,7 +3,7 @@
 
 Uso:
     python scripts/build_zips.py                 # todas as skills, em dist/
-    python scripts/build_zips.py nb3-objects     # só uma
+    python scripts/build_zips.py nb3-objects-beta # só uma
     python scripts/build_zips.py --out ~/zips    # outra pasta de saída
 
 Cada zip tem a pasta da skill na raiz (nb3-humanoid/SKILL.md, nb3-humanoid/tools/...),

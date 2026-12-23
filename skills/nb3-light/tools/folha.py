@@ -50,7 +50,7 @@ def le_grade(folha, im, meta=None, quadro=None):
             w, h = d["cellSize"]
             ms = d.get("frameDurationMs", 120)
             g = Grade(w, h, d.get("cols", W // w), H // h, ms, d.get("loop", True), d.get("rows"))
-        elif "frameWidth" in d:                               # nb3-objects, nb3-non-humanoid, nb3-complement
+        elif "frameWidth" in d:                               # nb3-objects-beta, nb3-non-humanoid, nb3-complement
             w, h = d["frameWidth"], d["frameHeight"]
             nomes = d.get("rows") if isinstance(d.get("rows"), list) else None
             g = Grade(w, h, d.get("framesPerRow") or d.get("frames") or W // w, H // h, d.get("frameDurationMs", 120), d.get("loop", True), nomes)

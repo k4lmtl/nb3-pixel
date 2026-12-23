@@ -18,7 +18,7 @@ Um sprite é plano: a luz do jogo clareia o desenho inteiro por igual, e ele par
 ## Passos
 
 0. **Conferir o ambiente**, uma vez em cada sessão nova: `luz.py doctor`. Pronto quando sai `DOCTOR OK`.
-1. **Entender o pedido.** Qual folha, e onde o jogo a mostra: Godot 2D, sprite num mundo 3D ou outro motor. Leia o projeto antes de perguntar. A folha é a já extraída, com fundo transparente, e não a imagem do site.
+1. **Entender o pedido.** Qual folha, e onde o jogo a mostra: Godot 2D, sprite num mundo 3D ou outro motor. Leia o projeto antes de perguntar. Se o projeto tem `docs/art-bible.md` com a seção `Conjunto nb3`, leia essa seção e as Lições, e use o que já está decidido ali em vez de perguntar; sem ela, nada muda. A folha é a já extraída, com fundo transparente, e não a imagem do site.
 2. **Fazer o mapa.** `luz.py map --sheet <folha.png>`. A grade vem do `.meta.json` ao lado da folha, de qualquer skill nb3; sem ele, `--frame 64x64`; um PNG sozinho é um quadro só. Faça uma folha por animação (parado, andar, correr). Pronto quando sai `MAPA OK`. `FALTA` diz o que refazer; `AVISO` pede que você olhe a prévia.
 3. **Ver a luz.** `luz.py preview --sheet <folha.png> [--light fogo|luar|lampada|magia|#RRGGBB]` grava em `pixel_luz/<folha>/`:
    - `<folha>_quadros.png`: o desenho, o mapa e a luz de quatro lados. Abra e olhe primeiro: o lado aceso é o da luz, e nenhum material fica com vinco onde devia ser liso.

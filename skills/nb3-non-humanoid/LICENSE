@@ -2,10 +2,10 @@ nb3-non-humanoid
 
 SKILL.md, PROMPTS.md, tools/cria.py, tools/rig.py, tools/bonecos.py,
 tools/prompts.py, tools/layout.py, tools/bonecos3d.py (os corpos e as animações), tools/estilo.py, tools/palette.py e tools/doctor.py: escritos para esta skill
-e para as skills nb3-humanoid, nb3-objects e nb3-scene.
+e para as skills nb3-humanoid, nb3-objects-beta e nb3-scene.
 
-cards/style/*.png (as imagens de acabamento: personagens de exemplo em cada tamanho e de perfil): as mesmas da
-nb3-humanoid, com as licenças descritas lá (a de studio_64 é uma personagem original do autor destas skills).
+cards/style/*.png (as imagens de acabamento: um personagem de exemplo em cada tamanho; lado.png é o de 48 px de perfil):
+personagens originais do autor destas skills, gerados no site do Gemini, os mesmos da nb3-humanoid.
 
 tools/grade.py adapta funções de tools/nb3/extract_nb3_strip.py da skill nb3-pixel-character-craft
 (achar a grade virtual, amostrar os blocos, tirar o fundo magenta): licença MIT,

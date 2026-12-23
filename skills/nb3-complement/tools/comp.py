@@ -13,6 +13,7 @@ refs/pose_*.png); a ação dele fica em acoes/<ação>/ dentro dela, com plan.js
     python comp.py refs      --char pixel_chars/x --sheet art/x.png --frames 3 --names S,N,E
     python comp.py prompt    --char pixel_chars/x --poses C            (a folha de 4 poses do personagem)
     python comp.py check     --char pixel_chars/x --poses
+    python comp.py approve   --char pixel_chars/x [--aprovada]         (a folha de 4 poses final; o sim libera a animação)
     python comp.py palette   --char pixel_chars/x
     python comp.py plan      --char pixel_chars/x --action pixel_acoes/x [--dirs SE] [--redo SE_h0]
     python comp.py prompt    --char pixel_chars/x --action x --gen SE_h0
@@ -80,15 +81,15 @@ def _doctor():
         return True, f"{n} em cards/style", ""
 
     def tools():
-        import emenda, grade, palette, prompts, snap  # noqa: F401,E401
-        return True, "emenda, grade, palette, prompts, snap", ""
+        import conserto, emenda, grade, palette, prompts, snap  # noqa: F401,E401
+        return True, "conserto, emenda, grade, palette, prompts, snap", ""
 
     doctor.run("nb3-complement", [("manequim", body), ("biblioteca de ações", lib), ("imagens de acabamento", style_images),
                                     ("ferramentas", tools), ("estilo do projeto", doctor.style_check)])
 
 
 # a assinatura do manequim parado de cada formato (conferido pixel por pixel com o da nb3-humanoid)
-STANDING = {"chibi_32": "f1a1af226c71", "cozy_48": "7ed2688bf0a6", "studio_64": "c6d7a4a0fda9"}
+STANDING = {"chibi_32": "f1a1af226c71", "cozy_48": "7ed2688bf0a6", "studio_64": "c6d7a4a0fda9", "heroic_128": "052d2b464369"}
 
 
 if __name__ == "__main__" and sys.argv[1:2] == ["doctor"]:
@@ -100,6 +101,7 @@ from PIL import Image, ImageDraw, ImageSequence  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import acoes as A  # noqa: E402
+import conserto as CO  # noqa: E402
 import emenda as E  # noqa: E402
 import estilo as ES  # noqa: E402
 import formats as F  # noqa: E402
@@ -114,7 +116,8 @@ POSE_TOL = 0.15         # altura da figura na folha de poses até 15% fora da do
 SCALE_TOL = 0.10        # o site desenhou até 10% maior ou menor que o manequim (o cabelo já muda isso): fica como está
 FINE = 0.80             # pixel do desenho abaixo de 80% do da grade: sai também a tira no pixel do desenho
 PANEL = (232, 226, 210)
-BIG = (176, 136)        # a tela em que os quadros são medidos, folgada
+BIG = (176, 136)        # a tela em que os quadros são medidos, folgada, e quanto o chão sobe nela
+BIG_UP = 24
 TEMPLATE = {
     "nome": "", "titulo": "", "en": "", "quadros": 8, "ms": 150, "repete": True, "direcoes": ["SE"],
     "base": {"postura": "em_pe"},
@@ -125,6 +128,11 @@ TEMPLATE = {
 # ---------------------------------------------------------------- personagem e ação
 def rgba(path):
     return np.asarray(Image.open(path).convert("RGBA")).copy()
+
+
+def same_image(a, b):
+    x, y = Image.open(a).convert("RGB"), Image.open(b).convert("RGB")
+    return x.size == y.size and x.tobytes() == y.tobytes()
 
 
 class Char:
@@ -151,6 +159,50 @@ class Char:
 
     def has_poses(self):
         return all(os.path.exists(self.p("refs", f"pose_{d}.png")) for d in F.POSE_ORDER)
+
+    def final_sheet(self):
+        """A folha de 4 poses final, a mesma da nb3-humanoid: o usuário a recebe pronta e dela parte toda animação."""
+        return self.p("entrega", "folha_4_poses.png")
+
+    def save_sheet_choice(self, key, value):
+        fp = self.p("ficha.json")
+        sheet = json.load(open(fp, encoding="utf-8"))
+        sheet[key] = value
+        json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        self.sheet[key] = value
+
+    def started(self):
+        """Já tem tira extraída, de uma ação daqui ou de um ciclo da nb3-humanoid: a folha dele já tinha sido aprovada."""
+        where = [self.p("strips")]
+        if os.path.isdir(self.p("acoes")):
+            where += [self.p("acoes", n, "strips") for n in os.listdir(self.p("acoes"))]
+        return any(f.endswith(".png") for w in where if os.path.isdir(w) for f in os.listdir(w))
+
+    def pose_ref(self, d, crop=False):
+        """A Imagem 1 de uma direção: a folha de 4 poses aprovada, inteira. Com crop, só o recorte da pose (o plano B).
+        Devolve (caminho, folha inteira?)."""
+        pose = F.POSE_FOR[d]
+        src, part, final = self.p("raw", "poses.png"), self.p("refs", f"pose_{pose}.png"), self.final_sheet()
+        if not (os.path.exists(part) or os.path.exists(src)):
+            raise SystemExit(f"falta {part}: o personagem precisa da folha de 4 poses aprovada (comp.py prompt --char ... --poses"
+                             " A|B|C, depois comp.py check --char ... --poses)")
+        if crop or not os.path.exists(src):      # sem a imagem da folha só há os recortes
+            if not os.path.exists(part):
+                raise SystemExit(f"sem o recorte {part}: rode comp.py check --char <pasta> --poses")
+            return part, False
+        if "folha_aprovada" not in self.sheet and self.started():
+            os.makedirs(self.p("entrega"), exist_ok=True)
+            Image.open(src).convert("RGB").save(final)
+            self.save_sheet_choice("folha_aprovada", True)
+            print("personagem começado antes da folha inteira: a folha dele já estava aprovada e passa a ir inteira")
+        if not self.sheet.get("folha_aprovada") or not os.path.exists(final):
+            raise SystemExit("a animação parte da folha de 4 poses final, e ela ainda não foi aprovada.\n"
+                             "  1. comp.py approve --char <pasta> monta entrega/folha_4_poses.png: entregue essa imagem pronta ao usuário\n"
+                             "  2. com o sim dele, comp.py approve --char <pasta> --aprovada libera a animação")
+        if not same_image(src, final):
+            raise SystemExit("raw/poses.png mudou depois da aprovação: rode comp.py approve --char <pasta>, entregue a folha nova "
+                             "ao usuário e, com o sim dele, approve --aprovada")
+        return final, True
 
 
 def action_path(where, char=None):
@@ -208,11 +260,16 @@ class Dressed:
 
 
 # ---------------------------------------------------------------- o manequim
+def big_size(body):
+    """A tela de medir de cada formato: (largura, altura, quanto o chão sobe)."""
+    return (360, 290, 54) if body["cell"] > 64 else BIG + (BIG_UP,)
+
+
 def big_frames(body, poses, d, view):
-    w, h = BIG
+    w, h, up = big_size(body)
     out, cut = [], []
     for i, p in enumerate(poses, 1):
-        im, c = M.render(body, p, d, F.cam(view, d), w, h, dy=-24)
+        im, c = M.render(body, p, d, F.cam(view, d), w, h, dy=-up)
         out.append(im)
         if c:
             cut.append(i)
@@ -222,7 +279,8 @@ def big_frames(body, poses, d, view):
 
 
 def big_origin(body):
-    return BIG[0] // 2, int(round(body["foot_y"])) + BIG[1] - body["cell"] - 24
+    w, h, up = big_size(body)
+    return w // 2, int(round(body["foot_y"])) + h - body["cell"] - up
 
 
 def frame_size(body, boxes):
@@ -237,6 +295,23 @@ def frame_size(body, boxes):
     h = max(cell, up + down)
     h += h % 2
     return (w, h), h - down
+
+
+def split(frames, cap):
+    """Os quadros de uma direção divididos em imagens de até cap. Uma imagem em que todos os quadros são iguais a outros já
+    pedidos não precisa ser gerada: a animação passa duas vezes pelo mesmo gesto. Devolve (partes, {quadro: de qual copia})."""
+    n = len(frames)
+    parts, copies = [], {}
+    raw = [im.tobytes() for im in frames]
+    for i in range(0, n, cap):
+        ks = list(range(i, min(n, i + cap)))
+        have = [k for p in parts for k in p]
+        src = {k: min((j for j in have if raw[j] == raw[k]), key=lambda j: ((k - j) % cap != 0, j), default=None) for k in ks}
+        if None in src.values():
+            parts.append(ks)
+        else:
+            copies.update(src)
+    return parts, copies
 
 
 def check_dirs(text, default):
@@ -266,6 +341,11 @@ def save_flat_gif(images, path, ms, loop=True):
     if not loop:
         dur[-1] = max(ms, 900)
     qs[0].save(path, save_all=True, append_images=qs[1:], duration=dur, loop=0, disposal=1, optimize=False)
+
+
+def zoom(body, k):
+    """Quantas vezes ampliar: no quadro de 128, metade do que se amplia nos outros."""
+    return k if body["cell"] <= 64 else (k + 1) // 2
 
 
 def contact(rows, labels, path, scale=4, cols=None):
@@ -417,27 +497,28 @@ def draw_mannequin(a, fp, act, n):
         print(x)
     for x in warn:
         print("OLHE:", x)
-    print("quadro a quadro:", contact([fr[d] for d in dirs], dirs, os.path.join(out, "quadros.png")))
+    print("quadro a quadro:", contact([fr[d] for d in dirs], dirs, os.path.join(out, "quadros.png"), scale=zoom(body, 4)))
     gap = 6
     ims = []
     for k in range(n):
         im = Image.new("RGB", ((w + gap) * len(dirs) - gap, h), PANEL)
         for i, d in enumerate(dirs):
             im.paste(fr[d][k], (i * (w + gap), 0), fr[d][k])
-        ims.append(im.resize((im.width * 5, im.height * 5), Image.NEAREST))
+        ims.append(im.resize((im.width * zoom(body, 5), im.height * zoom(body, 5)), Image.NEAREST))
     gp = os.path.join(out, "previa.gif")
     save_flat_gif(ims, gp, act["ms"], act["repete"])
     print("prévia:", gp)
     print("folha:", sp)
-    imgs = {}
+    imgs, twice = {}, False
     for d in dirs:
         x0, y0, x1, y1 = boxes[d]
         asp, grid, per, rows = F.plan_grid(a.arch, x1 - x0, y1 - y0, n)
-        cap = per * rows
-        imgs[d] = -(-n // cap)
+        parts, copies = split(raw[d], per * rows)
+        imgs[d] = len(parts)
+        twice |= bool(copies)
     tot = sum(imgs.values())
     print(f"para vestir um personagem: {tot} {'imagem' if tot == 1 else 'imagens'} no site ("
-          + ", ".join(f"{d} {v}" for d, v in imgs.items()) + ")")
+          + ", ".join(f"{d} {v}" for d, v in imgs.items()) + ")" + ("; a segunda metade repete a primeira e sai por cópia" if twice else ""))
     print("MANEQUIM OK" + (f", com {len(warn)} coisa(s) para olhar" if warn else ""))
     return ims, act, out
 
@@ -465,6 +546,8 @@ def cmd_new(a):
         print("palette: opcional, porque o estilo do projeto já diz a paleta e a luz; escreva só o que é deste personagem")
     json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     print(fp)
+    for what, path in F.reference_images(a.arch):
+        print(f"REFERÊNCIA do {a.arch} ({what}; mostre ao usuário antes de desenhar o dele): {path}")
 
 
 def cmd_refs(a):
@@ -500,6 +583,26 @@ def show_generation(images, aspect, text, save_as):
     print(f"SALVAR COMO: {save_as}")
     print("PROMPT:")
     print(text)
+
+
+def cmd_approve(a):
+    """Fecha a folha de 4 poses: confere, monta a imagem final em entrega/ e só com --aprovada libera a animação."""
+    c = Char(a.char)
+    src = c.p("raw", "poses.png")
+    if not os.path.exists(src):
+        raise SystemExit(f"sem folha de poses: {src}")
+    if not cmd_check_poses(c, src):
+        raise SystemExit("a folha não passou na conferência")
+    os.makedirs(c.p("entrega"), exist_ok=True)
+    same = os.path.exists(c.final_sheet()) and same_image(src, c.final_sheet())
+    Image.open(src).convert("RGB").save(c.final_sheet())
+    if a.aprovada:
+        c.save_sheet_choice("folha_aprovada", True)
+        print("folha aprovada:", c.final_sheet(), "- agora a animação pode começar")
+    else:
+        if not same:
+            c.save_sheet_choice("folha_aprovada", False)
+        print("folha montada:", c.final_sheet(), "- entregue como imagem pronta e espere o sim; depois rode de novo com --aprovada")
 
 
 def cmd_palette(a):
@@ -730,18 +833,22 @@ def cmd_plan(a):
     cell, foot = frame_size(body, list(boxes.values()))
     fp = os.path.join(dest, "plan.json")
     before = {g["id"]: g for g in json.load(open(fp, encoding="utf-8"))["gens"]} if os.path.exists(fp) else {}
-    gens = []
+    gens, copied = [], {}
     for d in dirs:
         x0, y0, x1, y1 = boxes[d]
         w, h = x1 - x0, y1 - y0
         aspect, grid, per, rows = F.plan_grid(c.arch, w, h, n)
-        cap = per * rows
-        parts = [list(range(i, min(n, i + cap))) for i in range(0, n, cap)]
+        parts, copies = split(big[d], per * rows)
+        halves = len(parts) > 1 or bool(copies)
+        if copies:
+            copied[d] = {str(k): j for k, j in copies.items()}
         for pi, ks in enumerate(parts):
             pos = F.slots(c.arch, grid, per, rows, boxes[d], len(ks))
-            g = {"id": f"{d}_h{pi}" if len(parts) > 1 else d, "dir": d, "aspect": aspect, "grid": list(grid), "per": per,
+            g = {"id": f"{d}_h{pi}" if halves else d, "dir": d, "aspect": aspect, "grid": list(grid), "per": per,
                  "boxes": [{"x": x, "y": y, "w": w, "h": h, "ox": x0, "oy": y0, "frame": k, "row": r}
                            for (x, y, r), k in zip(pos, ks)]}
+            if copies and len(parts) == 1:
+                g["repete"] = True
             gens.append(g)
             card = np.zeros((grid[1], grid[0], 3), np.uint8)
             card[:] = F.MAGENTA
@@ -749,7 +856,7 @@ def cmd_plan(a):
                 s = np.array(big[d][b["frame"]].crop((ox + x0, oy + y0, ox + x1, oy + y1)))
                 sub = card[b["y"]:b["y"] + h, b["x"]:b["x"] + w]
                 sub[s[..., 3] > 0] = s[..., :3][s[..., 3] > 0]
-            F.save_card(card, grid, aspect, os.path.join(dest, "cards", f"{g['id']}.png"))
+            F.save_card(card, grid, aspect, os.path.join(dest, "cards", f"{g['id']}.png"), c.arch)
     key = lambda g: json.dumps({k: g[k] for k in ("dir", "aspect", "grid", "boxes")}, sort_keys=True)
     for g in gens:
         old = before.get(g["id"])
@@ -766,7 +873,10 @@ def cmd_plan(a):
                 shutil.move(r, r[:-4] + f"_tentativa{max(nums, default=0) + 1}.png")
                 print(f"{g['id']}: a imagem anterior ficou guardada como tentativa em raw/")
             g.pop("extracted", None)
-    json.dump({"action": name, "base": first, "frames": n, "cell": list(cell), "foot": foot, "dirs": dirs, "gens": gens},
+    plan = {"action": name, "base": first, "frames": n, "cell": list(cell), "foot": foot, "dirs": dirs, "gens": gens}
+    if copied:
+        plan["copias"] = copied
+    json.dump(plan,
               open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"{name} em {c.name}: {n} quadros de {cell[0]}x{cell[1]}, direções {', '.join(dirs)}")
     for g in gens:
@@ -774,6 +884,9 @@ def cmd_plan(a):
         ks = [b["frame"] + 1 for b in g["boxes"]]
         print(f"  {g['id']:<7} quadros {ks[0]} a {ks[-1]}, {g['aspect']} {g['grid'][0]}x{g['grid'][1]} ({px:.1f} px por pixel do"
               f" desenho) -> cards/{g['id']}.png   [{'extraída' if g.get('extracted') else 'a gerar'}]")
+    for d, c_ in copied.items():
+        print(f"  {d}: os quadros {', '.join(str(int(k) + 1) for k in c_)} repetem os quadros {', '.join(str(j + 1) for j in c_.values())};"
+              " não se geram, o extract copia")
     print(f"PLANO OK: {len(gens)} {'imagem' if len(gens) == 1 else 'imagens'} no site" + (f"; nos outros comandos, --action {name}" if name != first else ""))
 
 
@@ -789,18 +902,16 @@ def cmd_prompt(a):
     v = Dressed(c, a.action)
     g = v.gen(a.gen)
     pose = F.POSE_FOR[g["dir"]]
-    img1 = c.p("refs", f"pose_{pose}.png")
-    if not os.path.exists(img1):
-        raise SystemExit(f"falta {img1}: o personagem precisa da folha de 4 poses aprovada (comp.py prompt --char ... --poses"
-                         " A|B|C, depois comp.py check --char ... --poses)")
+    img1, whole = c.pose_ref(g["dir"], a.imagem1 == "recorte")
     sizes = []
     for b in g["boxes"]:
         m = v.man(g["dir"], b["frame"])[..., 3] > 0
         ys, xs = np.nonzero(m)
         sizes.append((int(np.ptp(xs)) + 1, int(np.ptp(ys)) + 1))
-    text = P.action(c.sheet, c.arch, c.view, v.act, g, v.body, v.poses, sizes, c.style)
+    text = P.action(c.sheet, c.arch, c.view, v.act, g, v.body, v.poses, sizes, c.style, whole)
     ks = [b["frame"] + 1 for b in g["boxes"]]
-    show_generation([(img1, f"a pose de {F.POSE_NAME[pose]} do personagem (só a aparência)"),
+    show_generation([(img1, f"a folha de 4 poses aprovada, inteira (o prompt usa a pose de {F.POSE_NAME[pose]})" if whole else
+                      f"a pose de {F.POSE_NAME[pose]} do personagem (só a aparência)"),
                      (v.p("cards", f"{g['id']}.png"), f"o manequim nos quadros {ks[0]} a {ks[-1]} da ação ({F.DIR_NAME[g['dir']]})")],
                     g["aspect"], text, v.raw(g["id"]))
 
@@ -890,7 +1001,7 @@ def place(v, r, size=None):
         xx = np.round(xs - (b["x"] - b["ox"] - w / 2) * s).astype(int)
         yy = np.round(ys - (b["y"] - b["oy"] - v.foot) * s).astype(int)
         dy = int(round(mb[3] * s)) - 1 - int(yy.max())
-        if abs(dy) > 4 * s:
+        if abs(dy) > 4 * s * v.body.get("folga", 1.0):
             dy = 0
         yy = yy + dy
     else:
@@ -1058,6 +1169,13 @@ def check_gen(v, g, image):
                     print(f"ERRADO: as poses são as de {o['id']} ({om:.2f} contra {own:.2f})   <- imagem de outra parte, ou o site"
                           " repetiu a anterior")
                     problems.append(f"poses de {o['id']}")
+    if os.path.exists(v.c.final_sheet()):
+        o = Image.open(v.c.final_sheet()).convert("RGB")
+        o = np.asarray(o if o.size == im.size else o.resize(im.size, Image.NEAREST)).astype(int)
+        if (np.abs(o - arr).sum(-1) > 90).mean() < 0.02:
+            print("CÓPIA DA FOLHA: o site devolveu a folha de 4 poses parada; gere de novo numa conversa nova e, se repetir, "
+                  "entregue com prompt --imagem1 recorte")
+            problems.append("cópia da folha")
     for other in sorted(os.listdir(v.p("raw"))):
         op = v.p("raw", other)
         if not other.endswith(".png") or os.path.abspath(op) == os.path.abspath(image):
@@ -1142,6 +1260,17 @@ def extract_gen(v, g, image, no_snap=False):
             return image
         img, info = SN.clean_image(src, k=colors, palette=PAL.from_hex(pal) if pal else None, dark=SN.DARK["nenhuma"],
                                    outline=c.outline(), pixel=pixel)
+        if SN.edge_note(info):
+            print(SN.edge_note(info))
+        if c.arch == "heroic_128" and k == 1.0:
+            gw, gh, rows = *g["grid"], sorted({b["row"] for b in g["boxes"]})
+            col = [[x for x in g["boxes"] if x["row"] == b["row"]].index(b) for b in g["boxes"]]
+            places = [(i * gw // g["per"], rows.index(b["row"]) * gh // len(rows), (i + 1) * gw // g["per"],
+                       (rows.index(b["row"]) + 1) * gh // len(rows)) for i, b in zip(col, g["boxes"])]
+            img, shoes = CO.shoe_outline(src, img, g["grid"], places, PAL.from_hex(pal) if pal else None)
+            if any(shoes):
+                print("contorno do sapato que ia sumir com o fundo, posto de volta: " + ", ".join(map(str, shoes))
+                      + " px por quadro (--sem-snap deixa como veio)")
         path = v.p("out", f"{g['id']}_limpa{tag}.png")
         Image.fromarray(img).save(path)
         return path
@@ -1162,6 +1291,9 @@ def extract_gen(v, g, image, no_snap=False):
             f, info = finish(f, c.outline(), pal)
             i = r["box"]["frame"]
             strip[:, i * W:(i + 1) * W] = f
+            for to, src_ in v.plan.get("copias", {}).get(d, {}).items():
+                if src_ == i:
+                    strip[:, int(to) * W:(int(to) + 1) * W] = f
             got.append(f)
             why = ([f"pé alinhado {dy:+d}"] if dy else []) + ([f"{lost} px fora do quadro, cortados"] if lost else [])
             if why:
@@ -1190,7 +1322,7 @@ def extract_gen(v, g, image, no_snap=False):
         g["fine"] = 1 / rsf[0]["k"]
     prev = v.p("out", f"{g['id']}_preview.png")
     mans = [Image.fromarray(r["man"]) for r in rs]
-    contact([mans, [Image.fromarray(f) for f in got]], ["manequim", c.name], prev, scale=4)
+    contact([mans, [Image.fromarray(f) for f in got]], ["manequim", c.name], prev, scale=zoom(v.body, 4))
     print("prévia (manequim em cima, personagem embaixo):", prev)
     g["extracted"] = True
     v.save()
@@ -1313,6 +1445,8 @@ def cmd_seam(a):
     ready = [d for d in dirs if all(g.get("extracted") for g in v.plan["gens"] if g["dir"] == d)]
     if not ready:
         raise SystemExit("EMENDA: extraia as duas metades primeiro (comp.py check --extract)")
+    if a.base and any(a.base > len(halves_of(v, d)) for d in ready):
+        raise SystemExit(f"--base {a.base}: esta ação sai de menos imagens que isso por direção")
     for d in ready:
         opt = v.plan.setdefault("emenda", {}).setdefault(d, {})
         if a.base:
@@ -1441,6 +1575,8 @@ def cmd_status(a):
     print(f"{c.name}: {c.arch}, vista {c.view}, estilo {c.style['_path'] if c.style else 'nenhum'}")
     print("folha de poses:", "ok" if c.has_poses() else ("imagem em raw/, falta conferir (check --poses)"
           if os.path.exists(c.p("raw", "poses.png")) else "falta (prompt --poses A|B|C)"))
+    print("folha final:", "aprovada" if c.sheet.get("folha_aprovada") and os.path.exists(c.final_sheet()) else
+          ("montada, falta o sim do usuário (approve --aprovada)" if os.path.exists(c.final_sheet()) else "falta (comp.py approve)"))
     print("paleta:", f"{len(c.sheet['palette_hex'])} cores" if c.sheet.get("palette_hex") else "falta (comp.py palette)")
     base = c.p("acoes")
     names = [os.path.basename(os.path.normpath(a.action))] if a.action else (sorted(os.listdir(base)) if os.path.isdir(base) else [])
@@ -1500,6 +1636,10 @@ def main():
     p.add_argument("--source", help="a imagem do usuário em A e B")
     p.add_argument("--acabamento", choices=["folha", "frente"], default="folha")
     p.add_argument("--gen")
+    p.add_argument("--imagem1", choices=["folha", "recorte"], default="folha",
+                   help="a folha de 4 poses aprovada, inteira (padrão), ou só o recorte da pose da direção (plano B)")
+    p = add("approve", cmd_approve, "fecha a folha de 4 poses; com --aprovada, libera a animação", char=True)
+    p.add_argument("--aprovada", action="store_true", help="o usuário viu a folha final e disse sim")
     p = add("check", cmd_check, "confere a imagem que voltou do site", char=True, action="opt")
     p.add_argument("--poses", action="store_true")
     p.add_argument("--gen")
@@ -1517,7 +1657,7 @@ def main():
     p = add("emenda", cmd_seam, "mede e iguala a segunda metade à primeira, nas ações que saem de duas imagens (o sheet já faz)", char=True,
             action="need")
     p.add_argument("--dir", choices=list(F.DIRS), help="só esta direção (padrão: todas as completas)")
-    p.add_argument("--base", type=int, choices=[1, 2], help="a metade que está certa, a que serve de modelo para a outra (padrão: 1)")
+    p.add_argument("--base", type=int, choices=[1, 2, 3, 4], help="a metade que está certa, a que serve de modelo para a outra (padrão: 1)")
     p.add_argument("--cabeca", choices=["sim", "nao"], help="igualar também a cabeça (padrão: sim); nao, se a expressão do rosto muda na ação")
     p.add_argument("--usar", choices=["sim", "nao"], help="nao: a folha sai como veio do site")
     add("sheet", cmd_sheet, "monta a folha, os GIFs e a comparação com o manequim", char=True, action="need")

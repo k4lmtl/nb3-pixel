@@ -3,15 +3,24 @@ nb3-humanoid
 SKILL.md, PROMPTS.md, tools/walk.py, tools/formats.py e tools/prompts.py: escritos para esta skill.
 
 cards/ e tools/nb3/ vêm da skill nb3-pixel-character-craft:
-- cards/<formato>/<vista>/ (bonecos) e cards/style/chibi_32.png e cozy_48.png
-  (os starters jp_urban): CC0 1.0, domínio público.
+- cards/<formato>/<vista>/ (bonecos): CC0 1.0, domínio público. Os bonecos parados e do andar do studio_64 e do heroic_128
+  foram refeitos com o gerador da mesma skill (código MIT), com as pernas de apoio retas.
+
+cards/style/chibi_32_poses.png e cozy_48_poses.png (as folhas de acabamento de 4 poses) e cards/style/chibi_32.png e
+cozy_48.png (a pose de frente de cada uma): personagens originais do autor destas skills (um jardineiro e um aprendiz de
+ferreiro), gerados no site do Gemini em 23/12/2026 a partir dos bonecos de 4 poses. A de 32 px está como o site desenhou; a
+de 48 px foi acertada na grade de 140x105.
 
 cards/style/studio_64_poses.png (a folha de acabamento de 4 poses, no pixel do desenho) e
 cards/style/studio_64.png (a pose de frente dela): personagem original do autor destas skills, gerada para
 este projeto no site do Gemini a partir dos bonecos de 4 poses e acertada à mão na grade de 160x90.
 
-cards/style/side_chibi_64.png (o personagem de perfil): gerado para este projeto no site do
-Gemini e limpo na grade de pixels para esta skill.
+cards/style/heroic_128_poses.png (a folha de 4 poses do heroic_128), cards/style/heroic_128.png (a pose de
+frente dela) e cards/exemplos/heroic_128_andar.gif e
+.png (o mesmo personagem andando): personagem do autor destas skills, gerado no site do Gemini com esta skill
+e acertado à mão na grade de 256x144.
+
+Ferramentas da nb3-pixel-character-craft:
 - tools/nb3/extract_nb3_strip.py, assemble_sheet.py e stabilize_strip.py: licença MIT,
   com o aviso completo em tools/nb3/LICENSE, que deve acompanhar as cópias.
 

@@ -13,6 +13,7 @@ cinza do tamanho do quadro do jogo com o boneco cinza da pose dentro (tools/rig.
     python cria.py plan     --dir pixel_criaturas/x [--redo idle_S] [--cards]
     python cria.py prompt   --dir pixel_criaturas/x --gen ref1
     python cria.py check    --dir pixel_criaturas/x --gen ref1 --extract     (confere e, se passar, já extrai)
+    python cria.py approve  --dir pixel_criaturas/x [--aprovada]             (a folha final; o sim libera a animação)
     python cria.py extract  --dir pixel_criaturas/x --gen idle_S
     python cria.py palette  --dir pixel_criaturas/x
     python cria.py frame    --dir pixel_criaturas/x --gen move_S --copy 2 --to 4   (quadro 4 vira a cópia do 2)
@@ -37,7 +38,7 @@ def _doctor():
     def style_images():
         from PIL import Image
         folder = os.path.join(os.path.dirname(here), "cards", "style")
-        want = ("chibi_32", "cozy_48", "studio_64", "side_chibi_64")
+        want = ("chibi_32", "cozy_48", "studio_64", "lado")
         gone = [w for w in want if not os.path.exists(os.path.join(folder, f"{w}.png"))]
         if gone:
             return False, "faltam " + ", ".join(f"{w}.png" for w in gone), "baixe a skill de novo"
@@ -197,12 +198,53 @@ class Creature:
     EXEMPLOS = {"voador": {None: "voador_gaviao", "morcego": "voador_gaviao", "passaro": "voador_gaviao",
                            "gaviao": "voador_passaro"}}
 
-    def example_sheet(self):
-        name = self.EXEMPLOS.get(self.body, {}).get(self.sheet.get("tipo"))
-        if not name:
-            return None
+    # Nos outros corpos, a folha de outro bicho do mesmo corpo; onde só há um conjunto, a dele mesmo. Só quando a
+    # grade da carta é a mesma da folha, para o pixel bater.
+    REFERENCIA = {"quadrupede": {None: "quadrupede_raposa", "cao": "quadrupede_raposa", "gato": "quadrupede_cao",
+                                 "porco": "quadrupede_cao", "raposa": "quadrupede_cao"},
+                  "patas": {None: "patas"}, "flutuante": {None: "fantasma", "fantasma": "fantasma", "grande": "fantasma_grande"}}
+
+    def set_name(self):
+        """O conjunto de bonecos desta criatura, que dá nome à folha de exemplo dela em cards/style/criaturas/."""
+        tipo = self.sheet.get("tipo")
+        if self.body == "flutuante":
+            return "fantasma_grande" if tipo == "grande" else "slime" if self.apoio == "chao" else "fantasma"
+        if self.body == "patas":
+            return "patas"
+        return f"{self.body}_{tipo or R.TIPOS[self.body][0]}"
+
+    @staticmethod
+    def sheet_path(name):
         p = os.path.join(SKILL, "cards", "style", "criaturas", f"{name}.png")
         return p if os.path.exists(p) else None
+
+    def example_sheet(self, gen=None):
+        tipo = self.sheet.get("tipo")
+        name = self.EXEMPLOS.get(self.body, {}).get(tipo)
+        if not name and gen is not None:
+            name = "slime" if self.body == "flutuante" and self.apoio == "chao" and tipo != "grande" else \
+                self.REFERENCIA.get(self.body, {}).get(tipo)
+            grid = [160, 90] if name == "fantasma_grande" else [256, 144]
+            if list(gen.get("grid", [])) != grid:
+                return None
+        return self.sheet_path(name) if name else None
+
+    # ---- a folha de poses final, de onde parte toda animação
+    def final_sheet(self):
+        return self.p("entrega", "folha_4_poses.png")
+
+    def sheet_sides(self):
+        """As direções da folha aprovada, da esquerda para a direita, ou None quando ela não é uma fileira de lados
+        (de lado há uma figura só; uma folha antiga em 2x2 segue com o recorte)."""
+        ref = next((g for g in self.load_plan()["gens"] if g["id"] == "ref1"), None)
+        if not ref or len({b["row"] for b in ref["boxes"]}) != 1 or len(ref["boxes"]) not in (3, 4):
+            return None
+        return [b["dir"] for b in sorted(ref["boxes"], key=lambda b: b["x"])]
+
+    def started(self):
+        """A criatura já tem algum ciclo gerado: a folha dela foi aprovada antes de existir a trava."""
+        return any(g["type"] == "cycle" and (g.get("extracted") or os.path.exists(self.raw(g["id"])))
+                   for g in self.load_plan()["gens"])
 
     def _look_image(self, gen=None):
         look = self.sheet.get("look")
@@ -213,20 +255,20 @@ class Creature:
             return pth, "o visual do projeto (look da ficha)"
         if self.style and self.style.get("anchor"):
             return ES.anchor_path(self.style), "a imagem âncora do projeto"
-        ex = self.example_sheet()
+        ex = self.example_sheet(gen)
         if gen is not None and self.view != "side2" and ex:
             return ex, "a folha de acabamento de outra criatura do mesmo corpo (aprovada no site, nas 4 poses)"
         sheet = os.path.join(SKILL, "cards", "style", "criatura_poses.png")
         if gen is not None and self.view != "side2" and os.path.exists(sheet):
             return sheet, "a folha de acabamento (outra criatura nas 4 poses, como o site desenhou)"
         if self.view == "side2":
-            arch = "side_chibi_64"
+            arch = "lado"
         else:
             arch = (self.style or {}).get("arch") or ("chibi_32" if max(self.w, self.h) <= 32 else
                                                        "cozy_48" if max(self.w, self.h) <= 48 else "studio_64")
-            if arch == "side_chibi_64":
+            if arch == "side_chibi_64" or not os.path.exists(os.path.join(SKILL, "cards", "style", f"{arch}.png")):
                 arch = "studio_64"
-        return os.path.join(SKILL, "cards", "style", f"{arch}.png"), f"a imagem de acabamento ({arch})"
+        return os.path.join(SKILL, "cards", "style", f"{arch}.png"), "a imagem de acabamento (" + ("um personagem de perfil" if arch == "lado" else arch) + ")"
 
 
 # ---------------------------------------------------------------- new / bodies
@@ -304,6 +346,11 @@ def cmd_new(a):
     if "move" not in sheet["cycles"]:
         print("sem mover: flutua no ar e desliza, então o jogo move a animação de parado (o meta dela diz isso);"
               " para gerar o mover mesmo assim, ponha \"move\" em cycles na ficha")
+    if view != "side2":
+        c = Creature(folder)
+        ref = c.sheet_path(c.set_name())
+        if ref:
+            print(f"REFERÊNCIA (outra criatura pronta deste corpo, nas 4 poses; mostre ao usuário antes de desenhar a dele): {ref}")
     if style:
         print(f"estilo: {style['_path']} (tile {style.get('tile') or '?'} px)")
     else:
@@ -521,6 +568,50 @@ def ref_image(c, dirs):
     return out
 
 
+def same_image(a, b):
+    x, y = Image.open(a).convert("RGB"), Image.open(b).convert("RGB")
+    return x.size == y.size and x.tobytes() == y.tobytes()
+
+
+def approved_sheet(c):
+    """A folha de poses aprovada, inteira, para a Imagem 1 de um ciclo. Para se ainda não foi aprovada."""
+    src, final = c.raw("ref1"), c.final_sheet()
+    if "folha_aprovada" not in c.sheet and c.started():
+        os.makedirs(c.p("entrega"), exist_ok=True)      # criatura começada antes da trava: a folha dela já valia
+        Image.open(src).convert("RGB").save(final)
+        c.sheet["folha_aprovada"] = True
+        c.save_sheet()
+        print("criatura começada antes da folha inteira: a folha dela já estava aprovada e passa a ir inteira")
+    if not c.sheet.get("folha_aprovada") or not os.path.exists(final):
+        raise SystemExit("a animação parte da folha de poses final, e ela ainda não foi aprovada.\n"
+                         "  1. cria.py approve --dir <pasta> monta entrega/folha_4_poses.png: entregue essa imagem pronta ao usuário\n"
+                         "  2. com o sim dele, cria.py approve --dir <pasta> --aprovada libera a animação")
+    if not same_image(src, final):
+        raise SystemExit("raw/ref1.png mudou depois da aprovação: rode cria.py approve --dir <pasta>, entregue a folha nova ao "
+                         "usuário e, com o sim dele, approve --aprovada")
+    return final
+
+
+def cmd_approve(a):
+    """Monta a folha de poses final em entrega/; só com --aprovada libera a animação."""
+    c = Creature(a.dir)
+    ref = get_gen(c, "ref1")
+    src = c.raw("ref1")
+    if not ref.get("extracted") or not os.path.exists(src):
+        raise SystemExit("o ref1 ainda não foi conferido e extraído: cria.py check --gen ref1 --extract")
+    os.makedirs(c.p("entrega"), exist_ok=True)
+    same = os.path.exists(c.final_sheet()) and same_image(src, c.final_sheet())
+    Image.open(src).convert("RGB").save(c.final_sheet())
+    if a.aprovada:
+        c.sheet["folha_aprovada"] = True
+        print("folha aprovada:", c.final_sheet(), "- agora a animação pode começar")
+    else:
+        if not same or "folha_aprovada" not in c.sheet:
+            c.sheet["folha_aprovada"] = False
+        print("folha montada:", c.final_sheet(), "- entregue como imagem pronta e espere o sim; depois rode de novo com --aprovada")
+    c.save_sheet()
+
+
 def man_sizes(c, g):
     """Largura e altura do boneco de cada caixa, para o prompt dizer o tamanho da criatura."""
     out = []
@@ -557,11 +648,19 @@ def cmd_prompt(a):
         cap2 = f"Imagem 2: as caixas com o boneco cinza de cada lado ({sides})" if len(g["dirs"]) > 1 else \
             "Imagem 2: a caixa com o boneco cinza"
     else:
-        img1 = ref_image(c, g["dirs"])
+        sides = c.sheet_sides()
+        whole = bool(sides) and a.imagem1 == "folha"
+        if not whole:
+            sides = None
+        img1 = ref_image(c, g["dirs"])                 # confere que o ref1 existe e deixa o recorte pronto
+        if whole:
+            img1 = approved_sheet(c)
         allf = R.frames(c.body, g["cycle"])
         ks = sorted({b["frame"] for b in g["boxes"]})
-        text = P.cycle(c.sheet, c.style, g, [allf[k] for k in ks], man_sizes(c, g))
+        text = P.cycle(c.sheet, c.style, g, [allf[k] for k in ks], man_sizes(c, g), sides)
         cap1 = "Imagem 1: a criatura aprovada (ref1, como o site desenhou)" + (f", {DIR_NAME[g['dirs'][0]]}" if len(g["dirs"]) == 1 else "")
+        if whole:
+            cap1 = f"Imagem 1: a folha aprovada da criatura, inteira (o prompt usa {', '.join(DIR_NAME[d] for d in g['dirs'])})"
         cap2 = f"Imagem 2: as caixas com o boneco cinza de cada quadro ({R.CYCLES[g['cycle']]['nome']})"
     if g.get("recorte"):
         cap2 = cap2.replace("as caixas com o boneco cinza", "o boneco cinza")
@@ -863,7 +962,8 @@ def cmd_check(a):
         except OSError:
             continue
         if o.size == im.size and (np.abs(np.asarray(o).astype(int) - arr).sum(-1) > 60).mean() < 0.005:
-            print(f"CÓPIA: a imagem repete {other}; o site devolveu a anterior (use uma conversa nova)")
+            print(f"CÓPIA: a imagem repete {other}; o site devolveu a anterior (use uma conversa nova)"
+                  + ("; se ele repetir a folha parada, prompt --imagem1 recorte" if other == "ref1.png" else ""))
             problems.append("cópia")
     if problems:
         print("CHECK: GERAR DE NOVO (" + ", ".join(dict.fromkeys(problems)) + ")")
@@ -928,6 +1028,8 @@ def clean_for_extract(c, gen, image, a, k=1.0):
     os.makedirs(c.p("out"), exist_ok=True)
     path = c.p("out", f"{gen['id']}_limpa.png")
     Image.fromarray(img).save(path)
+    if SN.edge_note(info):
+        print(SN.edge_note(info))
     print(f"snapper: imagem limpa no pixel do desenho ({info['pixel']:.1f} px, {info['colors']} cores) -> {path};"
           " --sem-snap usa a imagem como veio")
     return path
@@ -1188,6 +1290,8 @@ def cmd_status(a):
         if not g.get("extracted") and nxt is None:
             nxt = g["id"]
         print(f"  {g['id']:<10} {'+'.join(g['dirs']):<6} {state}")
+    if nxt and nxt != "ref1" and c.sheet_sides() and not c.sheet.get("folha_aprovada") and not c.started():
+        print("antes da animação: cria.py approve (a folha de 4 poses final, entregue pronta, e o sim do usuário)")
     if nxt:
         if nxt != "ref1" and not c.sheet.get("palette_hex"):
             print("antes do próximo ciclo: cria.py palette (paleta do ref1)")
@@ -1221,6 +1325,9 @@ def main():
         p = sub.add_parser(name, help=hlp)
         p.add_argument("--dir", required=True)
         p.add_argument("--gen", required=True)
+        if name == "prompt":
+            p.add_argument("--imagem1", choices=["folha", "recorte"], default="folha",
+                           help="num ciclo: a folha de poses aprovada, inteira (padrão), ou só o recorte da direção (plano B)")
         if name != "prompt":
             p.add_argument("--image", help="outra imagem em vez de raw/<geração>.png")
             p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta")
@@ -1228,6 +1335,10 @@ def main():
         if name == "check":
             p.add_argument("--extract", action="store_true", help="se passar, já extrai")
         p.set_defaults(fn=fn)
+    p = sub.add_parser("approve", help="monta a folha de poses final em entrega/; --aprovada libera a animação")
+    p.add_argument("--dir", required=True)
+    p.add_argument("--aprovada", action="store_true", help="o usuário já viu a folha pronta e disse sim")
+    p.set_defaults(fn=cmd_approve)
     p = sub.add_parser("palette", help="trava a paleta da criatura a partir do ref1")
     p.add_argument("--dir", required=True)
     p.add_argument("--image", help="outra imagem em vez de raw/ref1.png")

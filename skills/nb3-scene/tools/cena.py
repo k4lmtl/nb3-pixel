@@ -40,7 +40,7 @@ def _doctor():
     def style_images():
         from PIL import Image
         folder = os.path.join(os.path.dirname(here), "cards", "style")
-        want = ("chibi_32", "cozy_48", "studio_64", "side_chibi_64")
+        want = ("chibi_32", "cozy_48", "studio_64", "heroic_128", "lado")
         gone = [w for w in want if not os.path.exists(os.path.join(folder, f"{w}.png"))]
         if gone:
             return False, "faltam " + ", ".join(f"{w}.png" for w in gone), "baixe a skill de novo"
@@ -176,7 +176,7 @@ class Conjunto:
         if a:
             return a, "a imagem âncora do projeto (só o visual: pixel, contorno, sombra e cores)"
         arch = self.sheet.get("arch") or (self.style or {}).get("arch") or "cozy_48"
-        p = os.path.join(STYLE_CARDS, f"{arch}.png")
+        p = os.path.join(STYLE_CARDS, "lado.png" if arch == "side_chibi_64" else f"{arch}.png")
         if not os.path.exists(p):
             p = os.path.join(STYLE_CARDS, "cozy_48.png")
         return p, ("a imagem de acabamento, com objetos de exemplo (só o tamanho do pixel, o contorno e o sombreado;"
@@ -776,6 +776,8 @@ def clean_for_extract(c, gen, image, k, a):
     base = os.path.splitext(os.path.basename(image))[0]
     path = c.p("out", f"{gen['id']}_limpa.png" if base == gen["id"] else f"{gen['id']}_limpa_{base}.png")
     Image.fromarray(img).save(path)
+    if SN.edge_note(info):
+        print(SN.edge_note(info))
     print(f"snapper: imagem limpa no pixel da grade ({info['pixel']:.1f} px, {info['colors']} cores) -> {path}")
     return path
 

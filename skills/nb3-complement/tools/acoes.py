@@ -29,9 +29,9 @@ POSTURAS = {
     "ajoelhado": {"baixa": 8.8, "pe_d": (0, 0, -7.0), "pe_e": (0.6, 0, 6.0), "ponta_d": -60},
     "ajoelhado_dois": {"baixa": 8.9, "pe_d": (0.4, 0, -6.8), "pe_e": (0.4, 0, -11.0), "ponta_d": -60, "ponta_e": -60},
     "sentado_calcanhares": {"baixa": 13.4, "frente": -3.0, "pe_d": (0.2, 0, -2.0), "pe_e": (0.2, 0, -6.2), "ponta_d": -70, "ponta_e": -70},
-    "deitado_costas": {"deita": -90, "pe_d": (0, 0, 2.1), "pe_e": (0, 0, -2.1)},
+    "deitado_costas": {"deita": -90, "pe_d": (0.4, -0.5, -1.2), "pe_e": (0.4, -0.5, -1.2), "ponta_d": -22, "ponta_e": -22},
     "deitado_lado": {"deita": -90, "rola": -62, "pe_d": (0, 4.0, 5.5), "pe_e": (0, 3.0, 1.0)},
-    "deitado_frente": {"deita": 90, "pe_d": (0, 0, 2.1), "pe_e": (0, 0, -2.1), "ponta_d": -50, "ponta_e": -50},
+    "deitado_frente": {"deita": 90, "pe_d": (0.4, -0.5, 0.8), "pe_e": (0.4, -0.5, 0.8), "ponta_d": -50, "ponta_e": -50},
 }
 NUMS = tuple(k for k, v in M.NEUTRAL.items() if not isinstance(v, tuple))
 VECS = tuple(k for k, v in M.NEUTRAL.items() if isinstance(v, tuple))
@@ -42,7 +42,7 @@ META = ("quadro", "postura", "texto", "ritmo", "maos", "nota")
 OLHOS = ("abertos", "fechados", "sem")
 RITMOS = {"suave": lambda t: 0.5 - 0.5 * math.cos(math.pi * t), "linear": lambda t: t,
           "acelera": lambda t: t * t, "freia": lambda t: 1 - (1 - t) ** 2, "segura": lambda t: 0.0}
-TOP = {"nome", "titulo", "en", "quadros", "ms", "repete", "direcoes", "base", "chaves", "respira", "zero_en", "quadros_4", "ms_4"}
+TOP = {"nome", "titulo", "en", "quadros", "ms", "repete", "direcoes", "base", "chaves", "respira", "zero_en", "quadros_4", "ms_4", "maos_en"}
 
 
 def die(path, msg):
@@ -333,7 +333,7 @@ def _hand_words(body, pose, side):
             and max(abs(float(x)) for x in tg[0][1].get("mais", (0,))) <= 3.2:
         return NAMED[tg[0][1]["em"]]
     s = -1.0 if side == "d" else 1.0
-    kc = body["cell"] / 64.0
+    kc = M.scales(body)[1] if body.get("reta") else body["cell"] / 64.0     # no heroic_128 o braço é curto para o quadro
     Bi = getattr(pose, "Hroot", np.eye(3)).T
     v = Bi @ (pose.j[f"mao_{side}"] - pose.j[f"ombro_{side}"])
     fwd, out = v[2] / kc, s * v[0] / kc
@@ -383,7 +383,7 @@ def _prop_words(pose, side):
 def describe(a, body, pose, k):
     """A linha de um quadro no prompt: o que a ação diz dele (o texto da chave) e os fatos lidos das juntas."""
     p = pose.p
-    kc = body["cell"] / 64.0
+    kc = M.scales(body)[0] if body.get("reta") else body["cell"] / 64.0
     parts = []
     key = p.get("_chave")
     post = POSTURE_EN.get(p["_postura"])
@@ -431,6 +431,18 @@ def describe(a, body, pose, k):
     if said:
         line = said.strip().rstrip(".") + ". Exactly: " + line
     return f"- Frame {k}: {line[0].upper()}{line[1:]}."
+
+
+def straight_legs(pose):
+    """As pernas que estão retas na pose: as letras dos lados (d, e)."""
+    out = ""
+    for side in "de":
+        h, k, a = pose.legs[side][:3]
+        u, v = k - h, a - k
+        c = float(u @ v) / max(1e-6, float(np.linalg.norm(u) * np.linalg.norm(v)))
+        if c > math.cos(math.radians(8)):
+            out += side
+    return out
 
 
 def props_used(a):

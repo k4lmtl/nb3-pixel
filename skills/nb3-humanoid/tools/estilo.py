@@ -1,4 +1,4 @@
-"""Estilo do projeto: o arquivo pixel_estilo.json que personagens (nb3-humanoid) e objetos (nb3-objects) leem.
+"""Estilo do projeto: o arquivo pixel_estilo.json que personagens (nb3-humanoid) e objetos (nb3-objects-beta) leem.
 
 Este arquivo é igual nas duas skills; quem mudar um muda o outro. O estilo guarda o que precisa ser igual
 em tudo que o jogo desenha: o formato e a vista dos personagens (que dão o tamanho do pixel), a paleta
@@ -20,7 +20,7 @@ import palette as PAL
 FILE = "pixel_estilo.json"
 SEARCH_UP = 6
 
-FORMATS = ("chibi_32", "cozy_48", "studio_64", "side_chibi_64")
+FORMATS = ("chibi_32", "cozy_48", "studio_64", "heroic_128", "side_chibi_64")
 VIEWS = ("topdown4", "iso8", "side2")
 
 LIGHTS = {

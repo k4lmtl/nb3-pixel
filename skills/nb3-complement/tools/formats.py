@@ -31,6 +31,12 @@ FORMATS = {
     "studio_64": {"cell": 64, "aspect": "16:9", "rows": 1, "poses_grid": (160, 90), "poses_foot": 75, "height": (54, 59),
                   "grids": [(160, 90), (192, 108), (224, 126), (256, 144)],
                   "body": "~2.7-head studio RPG (~54-59 virtual pixel blocks tall, head ~17-19 blocks wide)"},
+    # aqui a grade já é a do menor pixel que o site desenha (~5,25 px): uma ação larga não passa para outra mais fina, vai
+    # com menos quadros por imagem (layouts, na ordem em que se tenta: quadros por fileira e fileiras)
+    "heroic_128": {"cell": 128, "aspect": "16:9", "rows": 1, "poses_grid": (256, 144), "poses_foot": 127, "height": (84, 94),
+                   "grids": [(256, 144)], "layouts": ((4, 1), (2, 2), (3, 1), (2, 1)), "card_size": (2560, 1440),
+                   "body": "~3.7-head heroic adventurer (~84-94 virtual pixel blocks tall, head ~22-26 blocks wide, "
+                           "long legs, slim adult build)"},
 }
 # o tamanho em que a carta é salva nas grades da nb3-humanoid (as outras saem no tamanho do site)
 CARD_SIZE = {(160, 90): (2560, 1440), (104, 78): (2184, 1638), (140, 105): (2100, 1575)}
@@ -58,7 +64,7 @@ POSE_FOR = {"S": "S", "SE": "SE", "E": "E", "N": "N", "NE": "N"}     # a pose qu
 def fmt(arch):
     if arch not in FORMATS:
         raise SystemExit(f"formato '{arch}' não tem manequim nesta skill. Há: {', '.join(FORMATS)}"
-                         + (" (o side_chibi_64, de plataforma, fica de fora)" if arch == "side_chibi_64" else ""))
+                         + {"side_chibi_64": " (o formato de plataforma não existe mais nas skills de personagem)"}.get(arch, ""))
     return FORMATS[arch]
 
 
@@ -75,6 +81,13 @@ def style_poses_image(arch):
     return os.path.join(CARDS, "style", f"{arch}_poses.png")
 
 
+def reference_images(arch):
+    """O que mostrar ao usuário antes de criar: a folha de 4 poses de outro personagem no formato (ou, enquanto o formato
+    não tem uma, a figura única de acabamento)."""
+    sheet = style_poses_image(arch)
+    return [("folha de 4 poses de exemplo", sheet)] if os.path.exists(sheet) else [("figura de exemplo", style_image(arch))]
+
+
 # ---------------------------------------------------------------- folha de poses
 def poses_layout(arch):
     return fmt(arch)["aspect"], 1, 4
@@ -84,9 +97,10 @@ def pose_boxes(arch, W, H):
     return [(k * W // 4, 0, (k + 1) * W // 4, H) for k in range(4)]
 
 
-def save_card(a, grid, aspect, path):
+def save_card(a, grid, aspect, path, arch=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    Image.fromarray(a).resize(CARD_SIZE.get(tuple(grid), SITE[aspect]), Image.NEAREST).save(path)
+    size = FORMATS.get(arch, {}).get("card_size") or CARD_SIZE.get(tuple(grid), SITE[aspect])
+    Image.fromarray(a).resize(size, Image.NEAREST).save(path)
     return path
 
 
@@ -108,7 +122,7 @@ def poses_card(arch, view, path):
         y = base + (int(ys.min()) - round(body["foot_y"]))
         sub = a[y:y + cut.shape[0], x:x + cut.shape[1]]
         sub[cut[..., 3] > 0] = cut[..., :3][cut[..., 3] > 0]
-    return save_card(a, (gw, gh), f["aspect"], path)
+    return save_card(a, (gw, gh), f["aspect"], path, arch)
 
 
 # ---------------------------------------------------------------- quadros da ação na imagem
@@ -128,7 +142,13 @@ def plan_grid(arch, w, h, n):
     """A grade e os lugares de n quadros de w x h: 4 por fileira na grade mais grossa em que cabem com folga; se nem na
     mais fina cabem, 3 ou 2 por fileira. Devolve (formato, grade, por fileira, fileiras)."""
     f = fmt(arch)
-    for per in (4, 3, 2):
+    for per, rows in f.get("layouts", ()):
+        g = f["grids"][0]
+        if per == 3 and n <= 4:                 # 3 + 1 deixaria um quadro sozinho numa imagem: melhor 2 + 2
+            continue
+        if g[0] / per >= w + 3 and g[1] / rows >= h + 7:
+            return f["aspect"], g, per, rows
+    for per in () if "layouts" in f else (4, 3, 2):
         rows = f["rows"] if n > per else 1
         for g in f["grids"] if per == 4 else f["grids"][-2:]:
             if g[0] / per >= w + 3 and g[1] / rows >= h + 7:
@@ -149,7 +169,7 @@ def slots(arch, grid, per, rows, box, n):
         x = round((c + 0.5) * gw / per - w / 2)
         rh = gh / max(rows, used)
         if rows == 1:
-            foot = round(gh * 0.833)
+            foot = fmt(arch)["poses_foot"] if "layouts" in fmt(arch) else round(gh * 0.833)
             y = foot + y0
             y = min(y, gh - 4 - h)
             y = max(3, y)

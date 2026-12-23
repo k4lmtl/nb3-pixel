@@ -1,12 +1,12 @@
 nb3-complement
 
 SKILL.md, ACOES.md, PROMPTS.md, tools/comp.py, tools/acoes.py, tools/formats.py, tools/prompts.py, tools/estilo.py,
-tools/palette.py e tools/doctor.py, e as ações de acoes/*.json: escritos para esta skill e para as skills nb3-humanoid,
-nb3-non-humanoid, nb3-objects e nb3-scene.
+tools/palette.py, tools/conserto.py e tools/doctor.py, e as ações de acoes/*.json: escritos para esta skill e para as skills nb3-humanoid,
+nb3-non-humanoid, nb3-objects-beta e nb3-scene.
 
 tools/manequim.py adapta tools/build_mannequin_library.py da nb3-pixel-character-craft
-(https://github.com/cayden970207/nb3-pixel-character-craft): as proporções dos corpos chibi_32, cozy_48 e studio_64, as
-cores, o desenho em elipsoides com profundidade, o contorno, as dobras e os olhos. Licença MIT, com o aviso completo em
+(https://github.com/cayden970207/nb3-pixel-character-craft): as proporções dos corpos chibi_32, cozy_48, studio_64 e
+heroic_128, as cores, o desenho em elipsoides com profundidade, o contorno, as dobras e os olhos. Licença MIT, com o aviso completo em
 tools/LICENSE-nb3 e no próprio arquivo, que deve acompanhar as cópias. A pose livre, o corpo sentado, ajoelhado e
 deitado, as partes giradas e os objetos de mão foram acrescentados para esta skill. Nenhuma imagem de ação daquele
 repositório vem aqui: os quadros são todos desenhados por este código.
@@ -18,5 +18,13 @@ tools/snap.py é uma porta em Python do Sprite Fusion Pixel Snapper
 (https://github.com/Hugo-Dz/spritefusion-pixel-snapper, src/lib.rs), de Hugo Duprez: licença MIT,
 com o aviso completo em tools/LICENSE-pixel-snapper, que deve acompanhar as cópias.
 
-cards/style/chibi_32.png e cozy_48.png: CC0 1.0, da nb3-pixel-character-craft. cards/style/studio_64_poses.png e
+cards/style/chibi_32_poses.png e cozy_48_poses.png (as folhas de acabamento de 4 poses) e cards/style/chibi_32.png e
+cozy_48.png (a pose de frente de cada uma): personagens originais do autor destas skills (um jardineiro e um aprendiz de
+ferreiro), gerados no site do Gemini em 23/12/2026 a partir dos bonecos de 4 poses. A de 32 px está como o site desenhou; a
+de 48 px foi acertada na grade de 140x105.
+
+cards/style/heroic_128_poses.png e heroic_128.png: personagem original feito com a nb3-humanoid, gerado no site do Gemini a
+partir dos bonecos de 4 poses.
+
+cards/style/studio_64_poses.png e
 studio_64.png: personagem original do autor destas skills, gerada no site do Gemini a partir dos bonecos de 4 poses.

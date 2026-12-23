@@ -3,7 +3,7 @@ nb3-particle
 SKILL.md, DESENHO.md, IMAGEM.md, EFEITOS.md, tools/fx.py, tools/pincel.py, tools/confere.py, tools/efeitos.py, tools/camadas.py,
 tools/cores.py, tools/analise.py, tools/imagem.py, tools/anima.py, tools/gomos.py e tools/vaos.py, e o que está em efeitos/,
 receitas/, quadros/ e modelos/: feitos para esta skill.
-tools/estilo.py, tools/palette.py e tools/doctor.py: os mesmos das skills nb3-humanoid, nb3-non-humanoid, nb3-objects, nb3-scene e
+tools/estilo.py, tools/palette.py e tools/doctor.py: os mesmos das skills nb3-humanoid, nb3-non-humanoid, nb3-objects-beta, nb3-scene e
 nb3-complement.
 
 O método (juntar referências e analisar quadro a quadro) foi inspirado num vídeo público sobre efeitos em pixel art. Nenhuma imagem,

@@ -24,10 +24,11 @@ Os campos ficam em inglês, que é como o modelo de imagem responde melhor. Escr
 
 ### O rosto pelo formato
 
-O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de acabamento têm olhos de anime com brilho (no `studio_64`, a menina de cabelo preto nas 4 poses); os prompts usam delas só o tamanho do pixel, o contorno e o sombreado, e o rosto vem da ficha.
+O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de acabamento mostram outros personagens nas 4 poses (no `chibi_32` um jardineiro de chapéu de palha, no `cozy_48` um aprendiz de ferreiro, no `studio_64` a menina de cabelo preto, com olhos de anime e brilho, no `heroic_128` um personagem de camiseta preta com uma estampa clara, gola larga e bolsa atravessada); os prompts usam delas só o tamanho do pixel, o contorno e o sombreado, e o rosto vem da ficha.
 
 - `chibi_32` e `cozy_48`: olhos `1x2` escuros, sem branco nem sobrancelha nem boca; no máximo `1px` de bochecha.
 - `studio_64`: olhos de `1x2` a `2x3`; brilho branco de `1px` só se o tom pedir. Sem boca e sem sobrancelha grossa, que viram careta nesse tamanho.
+- `heroic_128`: olho de `2x2` a `3x2` com branco e íris, sobrancelha de `1px` de altura, nariz de 2 ou 3 pixels e boca de `4x1`. Peça pele lisa: sombra escura em volta dos olhos envelhece o rosto.
 
 ### Roupas que funcionam
 
@@ -37,9 +38,10 @@ O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de aca
 ## O que cada parte do prompt da ação faz
 
 - **ONLY frames 1 to 4 of the 8** (ação de 8 em duas imagens): sem isso, o site espreme a ação inteira em 4 quadros. Na versão de 4 a linha é a contrária, **These 4 frames are the WHOLE animation**.
-- **ROLE OF EACH IMAGE:** a Imagem 1 é só aparência (a pose parada do personagem naquela direção) e a Imagem 2 é só pose. Sem isso, o site desenha o personagem de pé.
+- **ROLE OF EACH IMAGE:** a Imagem 1 é só aparência (a folha de 4 poses aprovada, inteira; o texto diz qual pose vale, *use POSE 1, the FIRST figure from the left*, e que as outras não se desenham) e a Imagem 2 é só pose. Sem isso, o site desenha o personagem de pé.
 - **THE POSES:** cada quadro em palavras: o `texto` da chave e os fatos lidos das juntas do manequim (postura, inclinação, onde está cada mão, para onde aponta o objeto, qual pé sai do chão). Só pela figura o site erra a pose.
 - **PROPS:** diz o que é a forma quase branca na mão e proíbe cadeira, mesa, cama e porta. Sem objeto na mão, diz que as mãos estão vazias.
+- **Legs** (só no `heroic_128`): em que quadros cada perna está reta. Sem isso, o site agacha o personagem.
 - **STRICT GRID:** a grade da carta, o tamanho do bloco em pixels da imagem e a altura do personagem em blocos e em porcentagem; sem isso, ele cresce para encher o espaço.
 
 ## Quando der errado
@@ -51,6 +53,6 @@ O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de aca
 | A pose de um quadro só saiu errada | `comp.py frame` com um quadro parecido, ou gere a metade de novo |
 | O personagem pisca do quadro 4 para o 5 ou do 8 para o 1 | O `sheet` iguala o que fica parado (passo 9 do SKILL.md). O que se move, como uma espada que mudou de cor, não: descreva em `objetos` e gere a segunda metade de novo |
 | A segunda metade parece outro personagem | Compare com a folha de poses: a que estiver mais longe dela é a que se refaz; a emenda corrige detalhe, não um personagem trocado |
-| O site copia a pose parada (`PARADO`) | Conversa nova; confira se a Imagem 2 foi anexada depois da Imagem 1 |
+| O site copia a pose parada (`PARADO`) | Conversa nova; confira se a Imagem 2 foi anexada depois da Imagem 1; se repetir, `prompt --imagem1 recorte` |
 | Roupa ou objeto com cor trocada depois do extract | A cor não está em `palette_hex`: acrescente o hex e rode `comp.py extract` |
 | Detalhe borrado na tira | O site desenhou com pixel mais fino: use a tira `_fina` |

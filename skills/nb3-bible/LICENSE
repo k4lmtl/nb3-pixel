@@ -1,0 +1,7 @@
+nb3-bible
+
+SKILL.md, MODELO.md, exemplos/ e tools/bible.py: feitos para esta skill. O método (estudar, definir em rodadas,
+oportunidades, inventário e lições) vem da skill pixellab-art-bible, do mesmo autor.
+tools/estilo.py, tools/palette.py e tools/doctor.py: os mesmos das outras skills nb3.
+
+O jogo de exemplos/art-bible.md é inventado.

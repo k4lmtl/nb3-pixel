@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 # cores por formato: o bastante para 3-4 tons por material, pouco para o ruído voltar
-DEFAULT_COLORS = {"chibi_32": 16, "cozy_48": 20, "studio_64": 24, "side_chibi_64": 20}
+DEFAULT_COLORS = {"chibi_32": 16, "cozy_48": 20, "studio_64": 24, "heroic_128": 32, "side_chibi_64": 20}
 MERGE_DIST = 8       # cores mais próximas que isso viram uma só
 FAR_DIST = 48        # pixel mais longe que isso da paleta: cor que o ref1 não tem
 FAR_WARN_PCT = 3.0   # acima disso, avisa
