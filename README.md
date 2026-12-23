@@ -43,7 +43,7 @@ Toque numa imagem para abrir a página da skill.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-non-humanoid.md"><img src="docs/img/nb3-non-humanoid.gif" width="100%" alt="Bonecos cinza de raposa, gavião, aranha e slime se movendo, com cada criatura colorida embaixo"></a><br>
+      <a href="docs/skills/nb3-non-humanoid.md"><img src="docs/img/nb3-non-humanoid.gif" width="100%" alt="Raposa andando, gavião voando, aranha andando e slime pulando, cada um embaixo do seu boneco cinza"></a><br>
       <strong><a href="docs/skills/nb3-non-humanoid.md">Criaturas</a></strong> · <code>nb3-non-humanoid</code><br>
       Bichos, monstros e fantasmas, com ataque, dano e morte.
     </td>
@@ -204,7 +204,7 @@ O conjunto é novo. Esta tabela diz o que já passou pelo site do Gemini de verd
 | :- | :- | :- |
 | `nb3-humanoid` | folha de 4 poses e andar na diagonal, em 32, 48, 64 e 128 px | as outras direções, correr e ficar parado |
 | `nb3-complement` | brindar em 64 px; acenar na diagonal em 128 px | as outras ações no personagem (os 31 manequins já saem prontos) |
-| `nb3-non-humanoid` | folha de 4 poses das 11 criaturas de exemplo | as animações com o método atual, que usa a folha inteira |
+| `nb3-non-humanoid` | folha de 4 poses das 11 criaturas de exemplo; mover de lado de raposa, gavião, aranha e slime, com a folha inteira | as outras animações e direções com a folha inteira |
 | `nb3-objects-beta` | folhas de objetos e de ícones | animações com o método atual; por isso ainda é **beta** |
 | `nb3-scene` | chão e parede com variações; caverna com 4 camadas de parallax | telas de outros tamanhos |
 | `nb3-particle` | os 15 efeitos, que saem iguais aos exemplos | efeitos novos variam: olhe os quadros antes de usar |

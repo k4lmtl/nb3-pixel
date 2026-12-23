@@ -269,7 +269,7 @@ def patas(kind, k):
             grp = sets.get((int(side), i), 1)
             ph = ang + (0.0 if grp == 0 else math.pi)
             fz = FOOT_Z[i] + stride * math.cos(ph)
-            lift = liftmax * max(0.0, math.sin(ph))
+            lift = liftmax * max(0.0, -math.sin(ph))       # a pata sobe quando vai para a frente e pisa quando volta
             hip = (side * 3.6, ce[1] + 0.2, dz + LEG_Z[i] + (ce[2] - dz - 2.4))
             fx = side * FOOT_X[i] * spread * (1 - 0.65 * curl)
             fy = GROUND + 0.6 + lift + (front_up * 6.0 + rear_up * 5.0 if i == 0 else 0.0) + 5.5 * curl

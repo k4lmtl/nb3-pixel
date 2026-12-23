@@ -37,7 +37,7 @@ Preciso de um slime azul para um jogo de lado, parado e pulando.
 
 ## O que já foi testado
 
-As folhas das 11 criaturas da imagem acima vieram do Gemini. O jeito atual de animar, com a folha inteira de referência, ainda não foi testado com criaturas. Olhe a primeira imagem de cada animação com cuidado, em especial o tamanho dos voadores.
+As folhas das 11 criaturas da imagem acima vieram do Gemini. O jeito atual de animar, com a folha inteira de referência, foi testado com quatro delas (raposa, gavião, aranha e slime) se movendo de lado, com 8 quadros por imagem. As outras animações e direções ainda não foram testadas. Olhe a primeira imagem de cada animação com cuidado, em especial o tamanho dos voadores.
 
 ## Limites
 
