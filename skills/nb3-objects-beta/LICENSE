@@ -1,6 +1,6 @@
 nb3-objects-beta
 
-SKILL.md, PROMPTS.md, tools/obj.py, tools/prompts.py, tools/layout.py, tools/estilo.py e
+SKILL.md, PROMPTS.md, tools/obj.py, tools/prompts.py, tools/layout.py, tools/manequins.py, tools/estilo.py e
 tools/palette.py: escritos para esta skill e para a nb3-humanoid.
 
 cards/style/*.png (as imagens de acabamento: objetos, ícones e o personagem de lado): geradas para este
@@ -9,6 +9,9 @@ perfil, e pixel_certo.png o mesmo personagem nas 4 poses, 1 pixel por bloco). ca
 originais gerados no site do Gemini pelo autor destas skills (23/12/2026), guardados como o site desenhou.
 cards/style/objetos_exemplo.png: objetos
 originais gerados no site do Gemini pelo autor destas skills (21/12/2026), guardados como o site desenhou.
+
+cards/exemplos/bau_abrindo/: os manequins e o prompt são desta skill; o baú animado foi gerado no site do Gemini pelo autor
+destas skills (23/12/2026) e só recortado aqui.
 
 tools/grade.py adapta funções de tools/nb3/extract_nb3_strip.py da skill nb3-pixel-character-craft
 (achar a grade virtual, amostrar os blocos, tirar o fundo magenta): licença MIT,

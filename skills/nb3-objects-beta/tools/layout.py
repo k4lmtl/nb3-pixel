@@ -3,6 +3,9 @@
 A grade de cada imagem é escolhida para o pixel do desenho ficar com 7 a 10,5 px na imagem do site (a mesma faixa
 em que a extração dos personagens funciona). Cada objeto ganha uma caixa do tamanho dele em pixels do jogo,
 com folga entre as caixas, em fileiras, de cima para baixo.
+
+As animações com manequim saem sempre em 16:9, na grade de 256x144 (5,25 px por pixel do desenho, o pixel em que o site
+já desenha): os 8 quadros numa imagem só, em 2 fileiras de 4, ou, se não couberem, em metades de 4.
 """
 
 import numpy as np
@@ -22,7 +25,13 @@ GRIDS = [
 MARGIN = 3        # pixels do desenho entre as caixas e a borda da imagem
 GAP = 4           # entre caixas
 MAX_ITEMS = 12    # mais que isso numa imagem, o site erra a ordem e o tamanho
-MAX_FRAMES = 6
+MAX_FRAMES = 6    # nas animações sem manequim, com uma caixa cinza por quadro
+
+ANIM_GRID = (256, 144)
+ANIM_GAP = 8      # o mínimo de magenta entre dois quadros vizinhos
+ANIM_FLOOR = 10   # magenta entre a base do quadro e o fim da vaga dele (o baú testado em 23/12/2026)
+# (quadros por imagem, colunas, fileiras), na ordem de preferência
+ANIM_LAYOUTS = ((8, 4, 2), (4, 4, 1), (4, 2, 2), (2, 2, 1))
 
 BOX_BORDER = (74, 78, 87)
 BOX_A = (200, 204, 210)
@@ -79,15 +88,50 @@ def best_grid(sizes, one_row=False):
     return None
 
 
+def anim_layout(w, h):
+    """Como os 8 quadros de w x h se dividem em imagens: (quadros por imagem, colunas, fileiras), ou None se não couber."""
+    for n, cols, rows in ANIM_LAYOUTS:
+        if w + ANIM_GAP <= ANIM_GRID[0] // cols and h + ANIM_GAP <= ANIM_GRID[1] // rows:
+            return n, cols, rows
+    return None
+
+
+def anim_boxes(aid, w, h, layout, start):
+    """A caixa e a vaga de cada quadro de uma imagem: todos na mesma posição dentro de vagas iguais."""
+    n, cols, rows = layout
+    vw, vh = ANIM_GRID[0] // cols, ANIM_GRID[1] // rows
+    x, y = (vw - w) // 2, vh - h - min(ANIM_FLOOR, (vh - h) // 2)
+    if rows == 1:
+        y = (vh - h) // 2
+    return [{"id": f"{aid}_{start + i + 1}", "x": i % cols * vw + x, "y": i // cols * vh + y, "w": w, "h": h, "row": i // cols + 1,
+             "cell": [i % cols * vw, i // cols * vh, (i % cols + 1) * vw, (i // cols + 1) * vh]} for i in range(n)]
+
+
 def fits(sizes):
     return best_grid(sizes) is not None
 
 
 def slot(box, grid):
-    """A área de busca de uma caixa: ela mais metade da folga em volta."""
+    """A área de busca de uma caixa: a vaga inteira do quadro, nas animações com manequim, ou ela mais metade da folga em volta."""
+    if box.get("cell"):
+        return tuple(box["cell"])
     gw, gh = grid
     m = GAP // 2
     return (max(0, box["x"] - m), max(0, box["y"] - m), min(gw, box["x"] + box["w"] + m), min(gh, box["y"] + box["h"] + m))
+
+
+def draw_frames(gen, frames, path):
+    """A carta de manequins: os quadros desta imagem sobre magenta, 10 px por bloco."""
+    import manequins as M
+    gw, gh = gen["grid"]
+    a = np.zeros((gh, gw, 3), np.uint8)
+    a[:] = MAGENTA
+    for b, f in zip(gen["boxes"], frames):
+        X, Y = np.arange(f.shape[1])[None] + b["x"], np.arange(f.shape[0])[:, None] + b["y"]
+        y, x = np.nonzero(f)
+        a[y + b["y"], x + b["x"]] = M.cor(f, X, Y)[y, x]
+    Image.fromarray(a).resize((gw * 10, gh * 10), Image.NEAREST).save(path)
+    return path
 
 
 def draw_card(gen, path):

@@ -24,6 +24,8 @@ CAMERA_SHORT = {**CAMERA, "topdown4": (
 ICON_CAMERA = ("inventory icons: each item seen from the front (a slight 3/4 turn is fine if it reads better), centered "
                "in its box, with no floor and no perspective.")
 
+# animações sem manequim (com "frames" próprios, ou numa vista ou tamanho sem manequim): uma caixa cinza por quadro.
+# As com manequim, de 8 quadros, estão no fim deste arquivo (MODELOS).
 # animações prontas: quadros em palavras, o que se mexe, tempo por quadro, se repete e onde o objeto se apoia
 ANIMS = {
     "bau": {
@@ -249,3 +251,310 @@ THE {n} FRAMES ({moves}):
 
 {_grid_lock(sheet, style, gen, n, "frames")}"""
     return text
+
+
+# ---------------------------------------------------------------- animações com manequim: 8 quadros
+def _alturas(frames):
+    out = []
+    for f in frames:
+        y = [i for i, l in enumerate(f) if l.any()]
+        out.append(y[-1] - y[0] + 1)
+    return out
+
+
+def _partes(f):
+    """Quantas linhas de cada parte há numa coluna do lado do manequim (fora do fecho)."""
+    col = [int(v) for v in f[:, f.shape[1] // 4]]
+    return {v: col.count(v) for v in set(col)}
+
+
+def _m_bau(d, fr):
+    from manequins import MOVE, DENTRO, FUNDO
+    w, h = d["w"], d["h"]
+    corpo = d.get("corpo") or round(h / 2)
+    A, P = _alturas(fr), [_partes(f) for f in fr]
+    x, dn, mv = (lambda i: P[i].get(FUNDO, 0)), (lambda i: P[i].get(DENTRO, 0)), (lambda i: P[i].get(MOVE, 0))
+    c, fecho = d["curto"], d.get("fecho", True)
+    metal = d.get("metal", "")
+    m = metal + " " if metal else ""
+    z = h / 36
+    pecas = d.get("pecas") or ((f"{m}clasp of the lid {max(3, round(w * 7 / 43))} wide and up to {max(3, round(7 * z))} tall, {m}lock plate of the body "
+                                f"{max(3, round(w * 7 / 43))} wide and {max(3, round(6 * z))} tall, ").capitalize() if fecho else "") + "outline 1"
+    corta = (lambda t: t if fecho else "")
+    return {
+        "acao": "is opening",
+        "conta": [f"the {c} is {w} wide in every frame. Front of the body {w} wide and {corpo} tall. Closed, the whole {c} is {h} tall.", pecas + "."],
+        "junto": "The lid uses blocks as big as the ones of the body.",
+        "lugares": "places, sizes and lid positions",
+        "tons": [f"lightest grey = the BODY of the {c}, which never moves; medium grey = the OUTSIDE and the edge of the lid; dark grey = the INSIDE of the lid;",
+                 "almost black = the dark opening of the body" + (f"; white = the 2 {m}pieces (the clasp is fixed to the LID and moves with it; the lock plate is fixed to the BODY)." if fecho else ".")],
+        "movimento": f"the lid turns up and back on hinges at the back of the {c}, hidden behind it",
+        "quadros": [
+            f"CLOSED, exactly as in Image 1, {A[0]} blocks tall." + corta(" The clasp hangs over the lock plate."),
+            f"the lid lifts just a crack: a thin black gap, {max(1, A[1] - A[0])} blocks tall, between the lid and the body." + corta(" The clasp starts to leave the lock plate.") + f" {A[1]} blocks tall.",
+            f"the lid is up about a quarter: the dark opening of the body shows, {x(2) + 1} or {x(2) + 2} blocks tall" + corta(", and the clasp hangs in front of it. The lock plate is free") + f". {A[2]} blocks tall.",
+            f"the lid is up almost halfway: the full dark opening shows, {x(3) + 1} blocks tall, and above it a thin strip of the inside of the lid, {dn(3)} blocks tall. Most of the lid\n  still shows its outside. {A[3]} blocks tall.",
+            f"the lid is past halfway. From top to bottom: the outside of the lid, {mv(4)} blocks tall; the inside of the lid, {dn(4)} blocks tall; the dark opening, {x(4) + 1} blocks tall; the body. {A[4]} blocks tall.",
+            f"the lid is almost upright: only {mv(5) + 1} blocks of its outside show at the top, and {dn(5) + 1} blocks of its inside." + corta(" The clasp is at the top edge.") + f" {A[5]} blocks tall.",
+            f"the lid is FULLY open and leans back a little: only its {d.get('beirada', 'edge')} and its inside show, {dn(6)} or {dn(6) + 1} blocks tall." + corta(f" The clasp is a small {m}tab on the top edge.") + f" {A[6]} blocks tall.",
+            "the lid comes to rest: the same as frame 7, with the edge at the top 1 block thicker. The final open pose."],
+        "fixo": f"The FRONT OF THE BODY is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.",
+        "extra": [f"INSIDE OF THE LID, whenever it shows: {d.get('forro', 'the same material as the lid, 2 tones darker, plain and flat. ZERO cloth, ZERO jewels, ZERO pattern')}.",
+                  f"INSIDE OF THE BODY, whenever it shows: {d.get('dentro', f'one flat, very dark tone. The {c} is EMPTY: ZERO gold, ZERO glow, ZERO light, ZERO sparkles')}."],
+        "so_mexe": f"Only the lid{f' and its {m}clasp' if fecho else ''} move{'' if fecho else 's'}.",
+        "avanca": "opens", "avanco": f"The {c} opens little by little",
+        "metades": "the top row goes from closed to almost halfway, the bottom row goes from past halfway to fully open. ZERO closed {c} in the bottom row.".format(c=c),
+        "meio": ("frame 4 is NOT fully open yet", f"ZERO closed {c} in this image"),
+        "volta": f"In the game the {c} closes by playing the same 8 frames backwards, from 8 to 1.", "fim": "the final open pose",
+    }
+
+
+def _m_fogo(d, fr):
+    A = _alturas(fr)
+    c = d["curto"]
+    alto = ["tall and narrow, its tip leaning a little to the {l}", "the tallest, its tip leaning to the {l}", "tall, its tip almost straight",
+            "tall, its tip starting to lean to the {r}", "of medium height, its tip leaning to the {r}", "short and wide, its tip leaning to the {r}",
+            "the shortest and widest, its tip leaning to the {r}", "of medium height, its tip coming back toward the {l}"]
+    return {
+        "acao": "is burning", "conta": [f"the whole {c} is {d['w']} wide and {min(A)} to {max(A)} tall, flame included. Outline 1."],
+        "junto": "The flame uses blocks as big as the ones of the holder.", "lugares": "places, sizes and flame shapes",
+        "tons": ["lightest grey = the HOLDER, which never moves; medium grey = the outer flame; white = the bright core of the flame."],
+        "movimento": "the flame sways like a wave that climbs from its base to its tip",
+        "quadros": [f"the flame is {t.format(l='left', r='right')}. {h} blocks tall in all." for t, h in zip(alto, A)],
+        "fixo": f"The HOLDER (everything below the flame) is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.",
+        "extra": ["THE FLAME keeps the same few flat colors in every frame, darker outside and brightest in the core, and its base stays on the holder. ZERO loose sparks, ZERO smoke, ZERO glow on the background."],
+        "so_mexe": "Only the flame moves.",
+        "avanca": "sways", "avanco": "The flame sways little by little", "metades": None, "meio": None, "volta": None,
+    }
+
+
+def _m_porta(d, fr):
+    c = d["curto"]
+    return {
+        "acao": "is opening", "conta": [f"the {c} with its frame is {d['w']} wide and {d['h']} tall in every frame. Outline 1."],
+        "junto": "The door panel uses blocks as big as the ones of the frame.", "lugares": "places, sizes and door positions",
+        "tons": ["lightest grey = the DOOR FRAME, which never moves; medium grey = the door PANEL; almost black = the dark doorway; white = the handle, fixed to the panel."],
+        "movimento": "the panel turns inward, away from the viewer, on hinges at its LEFT side",
+        "quadros": ["CLOSED, exactly as in Image 1.",
+                    "the panel starts to turn: it looks almost the same, and its bottom right corner lifts 1 or 2 blocks.",
+                    "a narrow strip of the dark doorway shows on the right of the panel.",
+                    "the panel is about three quarters of its width; the doorway shows beside it.",
+                    "the panel is about half its width.",
+                    "the panel is about one third of its width.",
+                    "only a narrow strip of the panel shows at the left; the doorway is almost all dark.",
+                    "FULLY open: only the edge of the panel shows at the left. The final open pose."],
+        "fixo": f"The DOOR FRAME is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.",
+        "extra": [f"THE DOORWAY, whenever it shows: {d.get('dentro', 'one flat, very dark tone. ZERO room, ZERO light, ZERO objects behind it')}."],
+        "so_mexe": "Only the door panel and its handle move.",
+        "avanca": "opens", "avanco": f"The {c} opens little by little",
+        "metades": "the top row goes from closed to about three quarters, the bottom row goes from half to fully open.",
+        "meio": ("frame 4 is NOT fully open yet", f"ZERO closed {c} in this image"),
+        "volta": f"In the game the {c} closes by playing the same 8 frames backwards, from 8 to 1.", "fim": "the final open pose",
+    }
+
+
+def _m_moeda(d, fr):
+    c, w = d["curto"], [int(f.any(0).sum()) for f in fr]
+    face = ["face-on, exactly as in Image 1: a full round {c}", "turned a little: a thin edge shows on the right", "turned halfway: a clear oval, with its edge on the right",
+            "almost edge-on: a narrow oval, with its edge on the right", "EDGE-ON: a thin vertical bar, with no face", "almost edge-on from the other side: a narrow oval, with its edge on the left",
+            "turned halfway back: a clear oval, with its edge on the left", "almost face-on: a thin edge shows on the left"]
+    return {
+        "acao": "is spinning in place", "conta": [f"the {c} is {max(d['w'], d['h'])} tall in every frame. Only its width changes. Outline 1."],
+        "junto": f"The edge of the {c} uses blocks as big as the ones of its face.", "lugares": "places, sizes and turns",
+        "tons": [f"medium grey and white = the FACE of the {c}; dark grey = its thin EDGE."],
+        "movimento": f"half a turn around its vertical axis; the back of the {c} looks the same as its front",
+        "quadros": [f"{t.format(c=c)}. {n} blocks wide." for t, n in zip(face, w)],
+        "fixo": f"The {c} has the same height, the same colors and the same mark on its face in every frame; the mark only gets narrower with the turn. Its center stays in the same place.",
+        "extra": [f"THE EDGE of the {c} is one plain darker band. ZERO text, ZERO tiny ornaments."],
+        "so_mexe": f"The {c} only turns: it does not move up, down or sideways.",
+        "avanca": "turns", "avanco": f"The {c} turns little by little", "metades": None, "meio": None, "volta": None,
+    }
+
+
+def _m_brilho(d, fr):
+    c = d["curto"]
+    st = ["no sparkle at all, exactly as in Image 1", "a single bright block appears at its top right", "the glint grows into a small plus sign, 3 blocks wide",
+          "a 4-point star, 5 blocks wide", "the star at its biggest, 7 blocks wide, its thin points 1 block thick", "the star shrinks back to 5 blocks wide",
+          "only a single dim block is left", "no sparkle at all, the same as frame 1"]
+    return {
+        "acao": "sparkles", "conta": [f"the {c} is {d['w']} wide and {d['h']} tall in every frame. Outline 1."],
+        "junto": f"The sparkle uses blocks as big as the ones of the {c}.", "lugares": "places, sizes and sparkle",
+        "tons": [f"lightest grey = the {c.upper()}, which never moves; the white star = the SPARKLE."],
+        "movimento": "a sparkle is born, grows, shrinks and fades at the same spot",
+        "quadros": [t + "." for t in st],
+        "fixo": f"The {c} is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.",
+        "extra": ["THE SPARKLE is near white with hard edges and has no outline. ZERO glow, ZERO halo, ZERO second sparkle."],
+        "so_mexe": "Only the sparkle changes.",
+        "avanca": "changes", "avanco": "The sparkle grows and fades little by little", "metades": None, "meio": None, "volta": None,
+    }
+
+
+def _m_alavanca(d, fr):
+    c = d["curto"]
+    p = ["pushed ALL THE WAY to the left", "almost all the way to the left", "tilted to the left", "almost upright, still a little to the left",
+         "just past upright, a little to the right", "tilted to the right", "almost all the way to the right", "pushed ALL THE WAY to the right. The final pose"]
+    return {
+        "acao": "is being pushed", "conta": [f"the base of the {c} stays in the same place in every frame. The handle is 3 blocks thick with its outline, and its length never changes. Outline 1."],
+        "junto": "The handle uses blocks as big as the ones of the base.", "lugares": "places, sizes and handle positions",
+        "tons": ["lightest grey = the BASE, which never moves; medium grey = the HANDLE; white = the KNOB at the end of the handle."],
+        "movimento": "the handle turns around its pivot in the middle of the base, from the left to the right",
+        "quadros": [f"the handle is {t}." for t in p],
+        "fixo": f"The BASE is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.",
+        "extra": ["THE HANDLE is one straight rod with the same length, thickness and knob in every frame. ZERO bending."],
+        "so_mexe": "Only the handle and its knob move.",
+        "avanca": "moves", "avanco": "The handle goes over little by little",
+        "metades": "in the top row the handle leans to the left, in the bottom row it leans to the right.",
+        "meio": ("frame 4 is NOT past upright yet", "ZERO handle leaning to the left in this image"),
+        "volta": "In the game the lever goes back by playing the same 8 frames backwards, from 8 to 1.", "fim": "the final pose",
+    }
+
+
+# o que cada modelo diz no prompt, o tempo por quadro, se repete, o apoio e o aviso para a ficha
+MODELOS = {
+    "bau": {"texto": _m_bau, "ms": 90, "loop": False, "anchor": "chao", "hint": "corpo (a altura da frente do corpo) e fecho (true ou false) acertam o manequim"},
+    "fogo": {"texto": _m_fogo, "ms": 100, "loop": True, "anchor": "chao", "hint": "chama: quantas linhas de cima são da chama; tocha, vela, fogueira ou braseiro"},
+    "porta": {"texto": _m_porta, "ms": 90, "loop": False, "anchor": "chao", "hint": "porta de frente, com o batente, dobradiça à esquerda"},
+    "moeda": {"texto": _m_moeda, "ms": 80, "loop": True, "anchor": "centro", "hint": "moeda ou medalha redonda; a frente e o verso iguais"},
+    "brilho": {"texto": _m_brilho, "ms": 110, "loop": True, "anchor": "chao", "hint": "item raro, cristal, pickup"},
+    "alavanca": {"texto": _m_alavanca, "ms": 80, "loop": False, "anchor": "chao", "hint": "alavanca de base baixa, com o cabo parado à esquerda"},
+}
+FILEIRA = {1: ("",), 2: ("top row, ", "bottom row, ")}
+
+
+def _lista(nomes):
+    return nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " and " + nomes[-1]
+
+
+def _papel_folha(d, src, nomes, n):
+    """A Imagem 1 é a folha aprovada, inteira: qual objeto dela anima. nomes: id -> nome curto em inglês."""
+    boxes, iid, c = src["boxes"], d["item"], d["curto"]
+    fica = f"The result is NOT an object sheet: it is {n} frames of one {c}."
+    if len(boxes) == 1:
+        return [f"- Image 1 is the approved object sheet, with ONE object: {d['como_esta']}. Copy its {d['igual']}, colors and size.", "  " + fica]
+    rows = sorted({b["row"] for b in boxes})
+    b = next(b for b in boxes if b["id"] == iid)
+    fila = [x["id"] for x in boxes if x["row"] == b["row"]]
+    onde = {1: "", 2: " of the " + ("top row" if b["row"] == rows[0] else "bottom row")}.get(len(rows), f" of row {rows.index(b['row']) + 1}, counting rows from the top")
+    if len(rows) == 1:
+        onde = " from the left"
+    outros = [nomes[x["id"]] for x in boxes if x["id"] != iid]
+    return [f"- Image 1 is the approved object sheet: {len(boxes)} DIFFERENT objects. Copy ONLY the {ORDINAL[fila.index(iid)]} object{onde}, {d['como_esta']}, with the same",
+            f"  {d['igual']}, colors and size. The {_lista(outros)} {'are' if len(outros) > 1 else 'is'} NOT part of this animation: do NOT draw {'them' if len(outros) > 1 else 'it'}.",
+            "  " + fica]
+
+
+def anim_manequim(sheet, style, gen, an, frames, medidas, papel, nomes=None, src=None):
+    """Prompt de uma imagem da animação com manequim. frames: os 8 manequins; medidas: (largura, altura) do objeto parado na
+    folha; papel: 'folha', 'item' ou 'look', o que é a Imagem 1. O do baú sai igual ao que o site seguiu em 23/12/2026."""
+    d = dict(an, w=medidas[0], h=medidas[1])
+    d.setdefault("nome", "object")
+    d.setdefault("curto", d["nome"].split()[-1])
+    d.setdefault("como_esta", f"the {d['nome']}")
+    d.setdefault("igual", "shapes, parts, details")
+    t = MODELOS[an["template"]]["texto"](d, frames)
+    c, n = d["curto"], len(gen["boxes"])
+    ini = gen.get("inicio", 0)
+    a, b = ini + 1, ini + n
+    rows = len({x["row"] for x in gen["boxes"]})
+    cols = n // rows
+    gw, gh = gen["grid"]
+    px = L.px_per_block(gen["aspect"], gen["grid"])
+    pw, ph = L.SITE[gen["aspect"]]
+    loop = an.get("loop", MODELOS[an["template"]]["loop"])
+    if n == 8:
+        forma = f"a grid of 8 frames of one animation, {rows} rows of {cols}, read left to right, top row first (frames 1 to {cols} on top, {cols + 1} to 8 below)."
+    elif rows == 1:
+        forma = f"a horizontal strip of {n} frames side by side in ONE row (frames {a} to {b} of 8 in one animation), read left to right."
+    else:
+        forma = f"{n} frames of one animation in {rows} rows of {cols}, read left to right, top row first (frames {a} to {b} of 8)."
+    man = f"{n} mannequins in one row, all standing on the same floor line" if rows == 1 else f"{n} mannequins in {rows} rows of {cols}, and the {cols} of each row stand on the same floor line"
+    if MODELOS[an["template"]]["anchor"] == "centro":
+        man = f"{n} mannequins in " + ("one row" if rows == 1 else f"{rows} rows of {cols}")
+    if papel == "folha":
+        img1 = _papel_folha(d, src, nomes, n)
+    elif papel == "item":
+        img1 = [f"- Image 1 is the approved {d['nome']}, alone. Copy its {d['igual']}, colors and size."]
+    else:
+        img1 = ["- Image 1 shows the project's pixel-art look. Use it ONLY for the pixel block size, the outline, the shading and the light.",
+                f"  Do NOT copy anything from it. THE OBJECT to draw: {d['what'].strip().rstrip('.')}."]
+    vista = {"topdown4": "seen straight from the front and slightly from above, as in Image 1. ZERO side faces, NOT turned, NOT isometric.",
+             "iso8": "the same 2:1 isometric view as in Image 1.", "side2": "seen straight from the side, as in Image 1, with no top face and no perspective."}
+    cam = "seen from the front, as in Image 1." if sheet.get("kind") == "icone" else vista[sheet["view"]]
+    if papel == "look":
+        cam = camera(sheet)
+    pos = []
+    for i in range(n):
+        r, k = divmod(i, cols)
+        lado = "" if rows > 1 else (" from the left" if k == 0 else ", on the right" if k == cols - 1 else "")
+        pos.append(f"{FILEIRA[rows][r]}{ORDINAL[k].lower()}{lado}")
+    linhas = [f"- Frame {a + i} ({pos[i]}): {t['quadros'][ini + i]}" for i in range(n)]
+    if papel == "look":
+        linhas = [x.replace(", exactly as in Image 1", "") for x in linhas]
+    ordem = []
+    if n == 8:
+        meio = f"so frame {cols + 1} (bottom left) {t['avanca']} only a little more than frame {cols} (top right)."
+        if loop:
+            ordem.append(f"- {t['avanco']}. Each frame is one small step after the one before it.")
+            ordem.append("- The animation loops: after frame 8 comes frame 1 again, so frame 8 must be only one small step away from frame 1.")
+        else:
+            ordem.append(f"- {t['avanco']} from frame 1 to frame 8. Each frame {t['avanca']} a little more than the one before it, {meio}")
+            ordem.append(f"- The bottom row is NOT a copy of the top row: {t['metades']}")
+    else:
+        parte, partes = ini // n + 1, 8 // n
+        ordem.append(f"- This is part {parte} of {partes} of the animation. Each frame is one small step after the one before it.")
+        if parte < partes:
+            ordem.append(f"- The next image goes on from frame {b}" + (f", so {t['meio'][0]}." if t["meio"] and b == 4 else "."))
+        if parte > 1:
+            ordem.append(f"- The image before it ended with frame {a - 1}, so frame {a} is only one small step after that." + (f" {t['meio'][1]}." if t["meio"] and a == 5 else ""))
+        if loop:
+            ordem.append("- The animation loops: after frame 8 comes frame 1 again" + (", so frame 8 must be only one small step away from frame 1." if b == 8 else "."))
+    if not loop and b == 8:
+        ordem.append(f"- It does NOT loop by itself: frame 8 is {t['fim']}. {t['volta']}")
+    x0, x1 = gen["boxes"][0], gen["boxes"][1]
+    folga = f"about {x1['x'] - x0['x'] - x0['w']} blocks side by side"
+    if rows > 1:
+        folga += f" and about {gen['boxes'][cols]['y'] - x0['y'] - x0['h']} blocks between the 2 rows"
+    varios = c + "es" if c.endswith(("s", "x", "ch", "sh")) else c + "s"
+    aparencia = d.get("aparencia") or d["what"].strip().rstrip(".") + "."
+    luz = (style or {}).get("light") or "top-left"
+    luz = {"top-left": "Light from the top-left.", "top-right": "Light from the top-right.", "top": "Light from straight above.", "front": "Soft front light."}[luz]
+    contorno = "1-block PURE BLACK outline" if (style or {}).get("outline") == "black" or sheet.get("view") == "side2" else "1-block closed dark outline"
+    corpo = "\n".join
+    return f"""Create a NEW {gen['aspect']} pixel-art image: {forma}
+The {d['nome']}{'' if papel == 'look' else ' from Image 1'} {t['acao']}. Draw the same {c} {n} times, once on each grey mannequin of Image 2.
+
+PIXEL SIZE, THE MOST IMPORTANT RULE:
+- The whole image is ONE grid of {gw}x{gh} square blocks. In a {pw}x{ph} image each block is {px:g} x {px:g} image pixels.
+- One block is the SMALLEST thing you can draw. Everything is made of whole blocks of this one size: {d.get('materiais', 'every part, detail, highlight')} and outline.
+  ZERO smaller pixels anywhere, ZERO half blocks, ZERO fine detail.
+- Image 1 is drawn on this same {gw}x{gh} grid{'' if papel == 'look' else f': its {c} already has the right blocks and the right size'}. Match them.
+- The {c} is small on purpose. Do NOT make it bigger and do NOT add detail.
+- The pale checkerboard on the mannequins of Image 2 is ONLY a ruler: each little square of it is ONE block. The finished {c} has ZERO checkerboard
+  and ZERO dithering: every surface is made of flat colors.
+- Count the blocks: {(chr(10) + '  ').join(t['conta'])}
+- {t['junto']} Do NOT mix two pixel sizes.
+
+ROLE OF EACH IMAGE:
+{corpo(img1)}
+- Image 2 gives the ONLY {t['lugares']}: {man}. Replace each mannequin completely with the {c}, in the same place and with the same size.
+  No grey mannequin may be left. What each tone means:
+  {(chr(10) + '  ').join(t['tons'])}
+
+CAMERA: {cam}
+
+THE {n} FRAMES ({t['movimento']}):
+{corpo(linhas)}
+
+SAME {c.upper()} IN ALL 8 FRAMES OF THE ANIMATION:
+- {aparencia}
+- {t['fixo']}
+{corpo('- ' + x for x in t['extra'])}
+- {t['so_mexe']}
+- Use only the flat colors of Image 1. {contorno} all the way around. {luz}
+
+ORDER:
+{corpo(ordem)}
+
+BACKGROUND:
+- 100% flat solid pure magenta (#FF00FF), with a wide clean magenta gap between the {n} {varios}: {folga}.
+  The {varios} NEVER touch each other or the edge of the image. ZERO floor, ZERO shadow, ZERO blur, ZERO anti-aliasing, ZERO text, ZERO numbers."""
