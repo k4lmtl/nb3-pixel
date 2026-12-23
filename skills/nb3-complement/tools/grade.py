@@ -177,6 +177,12 @@ def native_phase(a, per):
     return tuple(out)
 
 
+def edge(bg):
+    """Os pixels que encostam no fundo (bg), em cima, embaixo ou dos lados."""
+    p = np.pad(bg, 1)
+    return p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+
+
 def native_clean(rgb, per, outline):
     """O desenho lido no pixel dele: cada pixel é a mediana do miolo do seu bloco, na fase medida, sem juntar cores. A
     imagem volta do mesmo tamanho, com o fundo em magenta puro e as emendas em múltiplos de per (anda menos de meio
@@ -193,8 +199,8 @@ def native_clean(rgb, per, outline):
     small = np.median(np.stack(pts), 0).astype(np.uint8)
     al = remove_magenta(small)
     small[al[..., 3] == 0] = (255, 0, 255)
-    soft = (al[..., 3] > 0) & (small[..., 0].astype(int) - small[..., 1] > 40) & (small[..., 2].astype(int) - small[..., 1] > 40) \
-        & (np.abs(small[..., 0].astype(int) - small[..., 2]) < 75)
+    soft = edge(al[..., 3] == 0) & (al[..., 3] > 0) & (small[..., 0].astype(int) - small[..., 1] > 40) \
+        & (small[..., 2].astype(int) - small[..., 1] > 40) & (np.abs(small[..., 0].astype(int) - small[..., 2]) < 75)
     small[soft] = tuple(outline[:3])                    # a borda que misturou com o magenta é contorno
     yi = np.minimum((np.arange(H) / per).astype(int), ny - 1)
     xi = np.minimum((np.arange(W) / per).astype(int), nx - 1)

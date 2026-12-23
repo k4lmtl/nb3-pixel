@@ -50,6 +50,17 @@ Cada parte entrou por uma falha que aconteceu no site:
 - **Estilo do projeto:** com `pixel_estilo.json`, a luz, o contorno e a sombra saem dele em todos os prompts, e a âncora entra no `ref1` no lugar da imagem de acabamento; assim personagens e objetos do mesmo jogo combinam.
 - **STRICT GRID:** o tamanho da grade e do corpo em pixels do desenho; sem isso, o personagem encolhe ou ganha detalhe mais fino que a grade.
 
+## O pedido de correção
+
+`prompts.py` monta o pedido que o `join` e o `extract` imprimem quando um quadro destoa (`head_fix` para a cabeça, `height_fix` para a altura dela) e o de `walk.py detalhe` (`detail_fix`). O modelo são dois pedidos que funcionaram no site (a faixa do cabelo do ferreiro de 48 px e o topo do cabelo da menina de 64):
+
+- vai na mesma conversa que fez a imagem e começa com *Edit your last image*;
+- diz a figura pela posição (*the FOURTH figure from the left*, *the SECOND figure of the TOP row*);
+- diz o que está errado, em blocos, e de qual figura copiar o que está certo;
+- repete a grade e o tamanho do bloco e diz que o resto não muda, bloco a bloco.
+
+O mesmo formato serve para outro defeito que você vir (uma bota que falta, uma mão): escreva o que mudar e mantenha as linhas do que não muda.
+
 ## Quando der errado
 
 As linhas da tabela de problemas do original (`references/prompt-templates.md` da nb3-pixel-character-craft) que valem no site grátis, mais as que o site grátis trouxe. O `check` já pega poses erradas, espelho, ordem, quadro vazio, tamanho e cópia; esta tabela é para o que só aparece no `extract` ou no olho.
@@ -60,4 +71,6 @@ As linhas da tabela de problemas do original (`references/prompt-templates.md` d
 | Olhos no N ou no NE | No olho | O site copiou o rosto do `ref1` | Gere de novo; o prompt de costas já proíbe rosto |
 | Cores neon comendo o fundo | Pixels faltando na roupa | Brilho magenta se mistura com o #FF00FF | Troque o brilho por ciano, âmbar ou verde-limão na ficha |
 | Roupa comprida engolindo as pernas | Pés juntos num borrão escuro | Casaco, calça e sapato escuros viram uma silhueta só | Abertura na barra do casaco, sapato em cor contrastante (veja "Roupas que funcionam") |
-| Metade 2 igual à metade 1 | `CÓPIA` ou `POSES` errado | O site repete a imagem anterior | Conversa nova; se não sair, o plano B do SKILL.md |
+| Cabeça diferente em um quadro (cabelo mais baixo, faixa mais fina, olho fora do lugar) | `DESTOA` na conferência da cabeça (`join`; no `chibi_32` e no `cozy_48`, `extract`) | O site desenha a cabeça de novo em cada quadro | O pedido de correção que o comando imprime, na mesma conversa. Nunca copiar a cabeça por código |
+| Cabeça de uma metade diferente da outra | `METADES` no `join` | Cada metade é uma geração | O mesmo pedido, com a outra metade anexada (ainda não testado no site) |
+| Metade 2 igual à metade 1 | `CÓPIA` ou `POSES` errado | O site repete a imagem anterior | Conversa nova; se não sair, `--imagem1 recorte` (o plano B do SKILL.md) |

@@ -1193,9 +1193,11 @@ def check_gen(v, g, image):
 
 # ---------------------------------------------------------------- extract
 def finish(img, outline, pal):
+    """Troca pelo contorno o arroxeado que o fundo magenta deixa na borda (só o pixel que encosta no transparente; o de
+    dentro é cor do personagem e fica como o site desenhou), deixa o alfa binário e passa a paleta travada."""
     img = img.copy()
     x = img.astype(int)
-    fringe = (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
+    fringe = G.edge(x[..., 3] == 0) & (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
     img[fringe] = outline
     img[..., 3] = np.where(img[..., 3] > 0, 255, 0)
     img[img[..., 3] == 0] = 0
@@ -1390,54 +1392,64 @@ def halves_of(v, d):
     return [[b["frame"] for b in g["boxes"]] for g in v.plan["gens"] if g["dir"] == d]
 
 
-def join_halves(v, d, tag="", tell=True):
-    """A tira de uma direção com a segunda metade igualada à primeira, ou None se não há o que igualar. A do site fica como veio."""
-    opt = v.plan.get("emenda", {}).get(d, {})
+def seam_report(v, d):
+    """Mede a emenda entre as imagens de uma direção e diz que parte de que quadro destoa, com o pedido de correção pronto
+    para o Gemini. Só mede: a tira fica como o site desenhou."""
     parts = halves_of(v, d)
-    path = v.p("strips", f"{d}{tag}_emenda.png")
-    if len(parts) < 2 or not opt.get("usar", True):
-        if os.path.exists(path):
-            os.remove(path)
-        return None
+    if len(parts) < 2:
+        return
+    base = v.plan.get("emenda", {}).get(d, {}).get("base", 1) - 1
+    tag = "_fina" if os.path.exists(v.p("strips", f"{d}_fina.png")) else ""     # onde o desenho está inteiro
     S = E.Seam(v, d, rgba(v.p("strips", f"{d}{tag}.png")), F.cam(v.c.view, d), parts)
-    head = opt.get("cabeca", True)
     a = E.steps(S)
-    rep = E.join(S, opt.get("base", 1) - 1, head)
-    b = E.steps(S)
-    out = np.concatenate(S.fr, 1)
-    Image.fromarray(out).save(path)
-    if tell:
-        cut = E.seams(S)
-        inside = sorted(x for t, x in enumerate(b) if t not in cut and x is not None)
-        usual = inside[len(inside) // 2] if inside else 0
-        look = []
-        print(f"emenda {d}{' no pixel do desenho' if tag else ''}, quanto muda do que o manequim deixa parado (dentro das metades, ~{usual:.0f}%):")
-        for t in cut:
-            u = (t + 1) % v.n
-            if u == 0 and not v.act["repete"]:
-                continue
-            if a[t] is None:
-                print(f"  do quadro {t + 1} para o {u + 1}: nada fica parado, então a diferença não se mede")
-                continue
-            print(f"  do quadro {t + 1} para o {u + 1}: {a[t]:.0f}% como veio, {b[t]:.0f}% com a emenda")
-            if b[t] > max(13, 1.5 * usual):
-                look.append(f"ainda muda bastante do quadro {t + 1} para o {u + 1}")
-        say = lambda k: ", ".join(f"{E.NAMES[p]} ({', '.join(map(str, q))})" for p, q in rep[k].items())
-        if rep["igualado"]:
-            print("  igualado, nos quadros entre parênteses:", say("igualado"))
-        if rep["ficou"]:
-            look.append("diferente da outra metade, mas trocar apareceria mais, e ficou como veio: " + say("ficou"))
-        if rep["cor"]:
-            look.append("mudou de cor de uma metade para a outra e se move, então não se copia: " + say("cor"))
-        for x in look:
-            print("  OLHE:", x)
-        print(f"  EMENDA {'OK' if not look else 'FEITA, mas olhe os pontos acima no GIF'}")
-    return out
+    cut = E.seams(S)
+    inside = sorted(x for t, x in enumerate(a) if t not in cut and x is not None)
+    usual = inside[len(inside) // 2] if inside else 0
+    print(f"emenda {d}, quanto muda do que o manequim deixa parado (dentro das metades, ~{usual:.0f}%):")
+    for t in cut:
+        u = (t + 1) % v.n
+        if u == 0 and not v.act["repete"]:
+            continue
+        print(f"  do quadro {t + 1} para o {u + 1}: " + ("nada fica parado, então a diferença não se mede; olhe o GIF" if a[t] is None else f"{a[t]:.0f}%"))
+    every = E.differs(S, base)
+    odd = {t: x for t, ps in every.items() if (x := [q for q in ps if E.seen(q[0], q[1], q[3])])}
+    small = {}
+    for t, ps in every.items():
+        for p, pct, _, kind in ps:
+            if not E.seen(p, pct, kind):
+                small[p] = max(small.get(p, 0), pct)
+    if small:
+        print("  diferenças pequenas, que ficam como vieram: " + ", ".join(f"{E.NAMES[p]} até {x:.0f}%" for p, x in small.items()))
+    if not odd:
+        print("  EMENDA OK: nenhuma parte parada destoa a ponto de piscar; olhe o GIF mesmo assim")
+        return
+    for t in sorted(odd):
+        print(f"  DESTOA: quadro {t + 1}: " + "; ".join(
+            f"{E.NAMES[p]} " + (f"{pct:.0f}% diferente do quadro {s + 1}, na mesma pose" if kind == "desenho" else f"mudou de cor em relação ao quadro {s + 1}")
+            for p, pct, s, kind in odd[t]))
+    print("  EMENDA: CORRIGIR NO GEMINI, se pisca no GIF. Um pedido por imagem; a skill não copia parte de um quadro para outro")
+    print(f"  (a imagem certa é a de {gen_of(v, d, parts[base][0])['id']}; se for outra, comp.py emenda --base <1 a {len(parts)}>)")
+    for i, half in enumerate(parts):
+        bad = {t: odd[t] for t in half if t in odd}
+        if not bad:
+            continue
+        g, good = gen_of(v, d, half[0]), gen_of(v, d, parts[base][0])
+        print(f"---- pedido de correção de {g['id']}, na mesma conversa que fez a imagem")
+        print(f"ANEXE NA CONVERSA: {v.raw(good['id'])}")
+        print(f"SALVAR COMO: {v.raw(g['id'])} (guarde a imagem antiga com outro nome); depois comp.py check --gen {g['id']} --extract e sheet")
+        print("PROMPT:")
+        print(P.part_fix(g, good, bad))
+
+
+def gen_of(v, d, k):
+    return next(g for g in v.plan["gens"] if g["dir"] == d and k in [b["frame"] for b in g["boxes"]])
 
 
 def cmd_seam(a):
-    """Mede e iguala a emenda entre as imagens de uma ação em metades, e guarda a escolha para a folha."""
+    """Mede a emenda entre as imagens de uma ação em metades e dá o pedido de correção; guarda qual imagem está certa."""
     v = Dressed(Char(a.char), a.action)
+    if a.cabeca or a.usar:
+        print("AVISO: --cabeca e --usar não valem mais. A skill não iguala mais as metades por código; ela só mede e dá o pedido de correção")
     dirs = [d for d in v.plan["dirs"] if (not a.dir or d == a.dir) and len(halves_of(v, d)) > 1]
     if not dirs:
         print("EMENDA: esta ação sai de uma imagem só por direção; não há emenda")
@@ -1448,42 +1460,10 @@ def cmd_seam(a):
     if a.base and any(a.base > len(halves_of(v, d)) for d in ready):
         raise SystemExit(f"--base {a.base}: esta ação sai de menos imagens que isso por direção")
     for d in ready:
-        opt = v.plan.setdefault("emenda", {}).setdefault(d, {})
         if a.base:
-            opt["base"] = a.base
-        if a.cabeca:
-            opt["cabeca"] = a.cabeca == "sim"
-        if a.usar:
-            opt["usar"] = a.usar == "sim"
-        v.save()
-        if not opt.get("usar", True):
-            join_halves(v, d)
-            print(f"emenda {d}: desligada; a folha sai como veio do site")
-            continue
-        for tag in ("", "_fina"):
-            if os.path.exists(v.p("strips", f"{d}{tag}.png")):
-                join_halves(v, d, tag)
-        seam_gif(v, d)
-
-
-def seam_gif(v, d):
-    """O manequim, a tira como veio e a tira com a emenda, lado a lado, na velocidade da ação."""
-    tag = "_fina" if os.path.exists(v.p("strips", f"{d}_fina_emenda.png")) else ""
-    a, b = (rgba(v.p("strips", f"{d}{tag}{x}.png")) for x in ("", "_emenda"))
-    h, w = a.shape[0], a.shape[1] // v.n
-    z = max(2, 384 // h)
-    ims = []
-    for k in range(v.n):
-        im = Image.new("RGB", (3 * w * z + 24, h * z), PANEL)
-        for j, f in enumerate((v.man(d, k), a[:, k * w:(k + 1) * w], b[:, k * w:(k + 1) * w])):
-            f = Image.fromarray(f).resize((w * z, h * z), Image.NEAREST)
-            im.paste(f, (j * (w * z + 12), 0), f)
-        ims.append(im)
-    os.makedirs(v.p("out", "gif"), exist_ok=True)
-    path = v.p("out", "gif", f"{v.c.name}_{v.name}_{d}_emenda.gif")
-    save_flat_gif(ims, path, v.act["ms"], v.act["repete"])
-    print("  manequim, como veio do site e com a emenda:", path)
-    return path
+            v.plan.setdefault("emenda", {}).setdefault(d, {})["base"] = a.base
+            v.save()
+        seam_report(v, d)
 
 
 def write_sheet(v, strips, rows, name):
@@ -1506,6 +1486,17 @@ def write_sheet(v, strips, rows, name):
     return sp, fr
 
 
+def keep_old_sheet(v, name, dirs, tag):
+    """Uma folha feita por uma versão antiga tem a segunda metade igualada por código. Guarda essa folha com outro nome antes
+    de gravar a nova, que sai como o Gemini desenhou."""
+    old = [d for d in dirs if os.path.exists(v.p("strips", f"{d}{tag}_emenda.png"))]
+    sheet, kept = v.p("out", f"{name}.png"), v.p("out", f"{name}_com_emenda_antiga.png")
+    if old and os.path.exists(sheet) and not os.path.exists(kept):
+        shutil.copyfile(sheet, kept)
+        print(f"AVISO: a folha de antes tinha partes copiadas entre as metades por código. Ela ficou guardada em {kept};"
+              " a nova sai como o Gemini desenhou")
+
+
 def cmd_sheet(a):
     c = Char(a.char)
     v = Dressed(c, a.action)
@@ -1519,7 +1510,6 @@ def cmd_sheet(a):
     rows = [d for d in ROWS if d in ready or F.MIRROR.get(d) in ready]
     base = f"{c.name}_{v.name}"
     os.makedirs(v.p("out", "gif"), exist_ok=True)
-    seams = {}
     for tag in ("", "_fina"):
         if tag and not all(os.path.exists(v.p("strips", f"{d}{tag}.png")) for d in ready):
             continue
@@ -1527,21 +1517,8 @@ def cmd_sheet(a):
         if len({s.shape for s in came.values()}) > 1:
             print("a folha no pixel do desenho não saiu: o site desenhou cada direção com um pixel diferente; as tiras ficam em strips/")
             continue
-        strips = dict(came)
-        for d in ready:
-            s = join_halves(v, d, tag)
-            if s is not None:
-                strips[d] = s
-                seams[d] = True
-        if any(strips[d] is not came[d] for d in ready):
-            sp, _ = write_sheet(v, came, rows, f"{base}{tag}_como_veio")
-            print("folha sem a emenda, como veio do site:", sp)
-        else:
-            for x in ("png", "meta.json"):              # de uma folha de antes, com emenda
-                old = v.p("out", f"{base}{tag}_como_veio.{x}")
-                if os.path.exists(old):
-                    os.remove(old)
-        sp, fr = write_sheet(v, strips, rows, f"{base}{tag}")
+        keep_old_sheet(v, f"{base}{tag}", ready, tag)
+        sp, fr = write_sheet(v, came, rows, f"{base}{tag}")
         h, w = next(iter(fr.values()))[0].shape[:2]
         scale = max(2, 256 // h)
         gap = np.zeros((h, 4, 4), np.uint8)
@@ -1564,8 +1541,8 @@ def cmd_sheet(a):
         cp = v.p("out", "gif", f"{base}_comparar.gif")
         save_flat_gif(ims, cp, v.act["ms"], v.act["repete"])
         print("manequim e personagem lado a lado:", cp)
-    for d in seams:
-        seam_gif(v, d)
+    for d in ready:
+        seam_report(v, d)
     print("SHEET OK")
 
 
@@ -1650,16 +1627,16 @@ def main():
     p.add_argument("--gen", required=True)
     p.add_argument("--image")
     p.add_argument("--sem-snap", action="store_true")
-    p = add("frame", cmd_frame, "troca um quadro da tira pela cópia de outro", char=True, action="need")
+    p = add("frame", cmd_frame, "repete um quadro inteiro da tira no lugar de outro, sem mexer nos pixels dele", char=True, action="need")
     p.add_argument("--dir", required=True, choices=list(F.DIRS))
     p.add_argument("--copy", type=int, required=True)
     p.add_argument("--to", type=int, required=True)
-    p = add("emenda", cmd_seam, "mede e iguala a segunda metade à primeira, nas ações que saem de duas imagens (o sheet já faz)", char=True,
+    p = add("emenda", cmd_seam, "mede a diferença entre as metades e dá o pedido de correção, nas ações que saem de duas imagens (o sheet já mostra)", char=True,
             action="need")
     p.add_argument("--dir", choices=list(F.DIRS), help="só esta direção (padrão: todas as completas)")
-    p.add_argument("--base", type=int, choices=[1, 2, 3, 4], help="a metade que está certa, a que serve de modelo para a outra (padrão: 1)")
-    p.add_argument("--cabeca", choices=["sim", "nao"], help="igualar também a cabeça (padrão: sim); nao, se a expressão do rosto muda na ação")
-    p.add_argument("--usar", choices=["sim", "nao"], help="nao: a folha sai como veio do site")
+    p.add_argument("--base", type=int, choices=[1, 2, 3, 4], help="a imagem que está certa, a que serve de modelo no pedido de correção (padrão: 1)")
+    p.add_argument("--cabeca", choices=["sim", "nao"], help=argparse.SUPPRESS)      # da versão que igualava as metades
+    p.add_argument("--usar", choices=["sim", "nao"], help=argparse.SUPPRESS)
     add("sheet", cmd_sheet, "monta a folha, os GIFs e a comparação com o manequim", char=True, action="need")
     add("status", cmd_status, "o que já foi gerado e o que falta", char=True, action="opt")
     a = ap.parse_args()

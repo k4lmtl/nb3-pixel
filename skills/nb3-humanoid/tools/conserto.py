@@ -1,15 +1,10 @@
-"""Consertos automáticos do heroic_128, depois da extração e sem gerar de novo.
-
-Medidos em duas imagens reais do site (o andar na diagonal): o site desenha as 4 cabeças quase na mesma altura, mesmo
-com o prompt pedindo a do boneco, e o contorno cinza de um sapato claro some com o fundo. O detalhe da roupa que some
-em alguns quadros não tem conserto sozinho: `detalhe` só copia a caixa que alguém escolheu olhando a tira.
+"""O que o extract acerta no heroic_128, sem gerar de novo e sem redesenhar: o contorno cinza de um sapato claro, que some
+com o fundo no recorte, e a coluna de cada quadro inteiro. Também aponta o detalhe da roupa que some em alguns quadros.
+O que o site desenhou errado (a altura de uma cabeça, um detalhe que faltou) se corrige com um pedido ao Gemini.
 """
 
 import numpy as np
 
-LEG_ZONE = (0.62, 0.86)   # do topo (0) ao pé (1): a coxa e a canela, abaixo da mão e acima do sapato
-ROW_GAP = 5               # linhas tiradas (ou repetidas) ficam longe uma da outra
-MAX_ROWS = 6              # acima disso não é balanço: o site errou o tamanho
 FOOT_ZONE = 0.80          # daqui para baixo procura o contorno comido
 
 
@@ -71,50 +66,6 @@ def shoe_outline(raw, limpa, grid, palette=None):
     return out, count
 
 
-def _leg_rows(f, n):
-    """As n linhas da perna que menos mudam ao sair ou repetir: as mais parecidas com a de baixo."""
-    top, bot = span(f[..., 3] > 0)
-    H = bot - top
-    lo, hi = int(top + H * LEG_ZONE[0]), int(top + H * LEG_ZONE[1])
-    cost = {y: int((np.abs(f[y].astype(int) - f[y + 1].astype(int)).sum(1) > 30).sum()) for y in range(lo, hi)}
-    rows = []
-    for y in sorted(cost, key=lambda y: (cost[y], abs(y - (lo + hi) / 2))):
-        if all(abs(y - r) >= ROW_GAP for r in rows):
-            rows.append(y)
-        if len(rows) == n:
-            break
-    return sorted(rows)
-
-
-def bob(frames, card_frames, offset=0):
-    """Põe o topo de cada cabeça na altura da cabeça do boneco daquele quadro, tirando ou repetindo linhas da perna: os
-    pés e o corpo ficam como o site desenhou. offset: quanto o personagem parado é mais alto que o boneco (cabelo, chapéu).
-    Muda `frames` no lugar e devolve quantas linhas saíram de cada um (negativo: entraram)."""
-    got = [span(f[..., 3] > 0) for f in frames]
-    want = [span(~magenta(m)) for m in card_frames]
-    if any(g is None or w is None for g, w in zip(got, want)):
-        return [0] * len(frames), []
-    if abs(offset) <= 1:              # 1 px é a folga da medida
-        offset = 0
-    ground = int(np.floor(np.median([g[1] - w[1] for g, w in zip(got, want)]) + 0.5))
-    moved, big = [], []
-    for k, (f, g, w) in enumerate(zip(frames, got, want)):
-        n = (w[0] + ground - offset) - g[0]
-        if abs(n) > MAX_ROWS:
-            big.append((k + 1, n))
-            n = 0
-        moved.append(n)
-        if not n:
-            continue
-        rows = _leg_rows(f, abs(n))
-        if n > 0:
-            keep = np.delete(f, rows, axis=0)
-            f[:] = np.concatenate([np.zeros((n,) + f.shape[1:], f.dtype), keep])
-        else:
-            f[:] = np.insert(f, rows, f[rows], axis=0)[-n:]
-    return moved, big
-
-
 def align_heads(frames, x=None):
     """A mesma coluna para a cabeça de todos os quadros (a extração alinha pelo tronco, que o braço aberto desloca)."""
     left = [head_left(f[..., 3] > 0) for f in frames]
@@ -145,36 +96,4 @@ def detail_gaps(frames):
         best = int(np.median(sorted(have)[len(have) // 2:]))
         if best >= 4:
             out += [(k + 1, "#%02X%02X%02X" % col, n, best) for k, n in enumerate(have) if n < best * 0.5]
-    return out
-
-
-def copy_detail(frames, src, box, dst, reach=2):
-    """Copia a caixa (x0, y0, x1, y1, no quadro src) para os quadros dst, no mesmo lugar em relação à cabeça; procura até
-    `reach` px em volta o encaixe em que o desenho mais bate. Devolve [(quadro, dy, dx, pixels mudados)]."""
-    x0, y0, x1, y1 = box
-    s = frames[src - 1]
-    patch = s[y0:y1, x0:x1].copy()
-    my, mx = span(s[..., 3] > 0)[0], head_left(s[..., 3] > 0)
-    out = []
-    for k in dst:
-        f = frames[k - 1]
-        by, bx = span(f[..., 3] > 0)[0] - my, head_left(f[..., 3] > 0) - mx
-        best = None
-        for dy in range(-reach, reach + 1):
-            for dx in range(-reach, reach + 1):
-                ty, tx = y0 + by + dy, x0 + bx + dx
-                if ty < 0 or tx < 0 or ty + patch.shape[0] > f.shape[0] or tx + patch.shape[1] > f.shape[1]:
-                    continue
-                cur = f[ty:ty + patch.shape[0], tx:tx + patch.shape[1]]
-                miss = int((np.abs(cur.astype(int) - patch.astype(int)).sum(2) > 40).sum())
-                key = (miss, abs(dy) + abs(dx))
-                if best is None or key < best[0]:
-                    best = (key, ty, tx)
-        if best is None:
-            raise SystemExit(f"a caixa sai do quadro {k}")
-        (miss, _), ty, tx = best
-        cur = f[ty:ty + patch.shape[0], tx:tx + patch.shape[1]]
-        put = patch[..., 3] > 0
-        cur[put] = patch[put]
-        out.append((k, ty - y0, tx - x0, miss))
     return out

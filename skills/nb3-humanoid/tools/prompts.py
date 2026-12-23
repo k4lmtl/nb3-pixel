@@ -380,3 +380,78 @@ STRICT GRID & STYLE LOCK:
              else "o ref1 aprovado (só a aparência)")
     return [("ref1", img1), ("card", f"os bonecos cinza ({d}, {half or 'quadros 1-' + str(n)})")], \
         F.aspect(arch), _fine(text, arch), card
+
+
+ORDINAL = ("FIRST", "SECOND", "THIRD", "FOURTH")
+
+
+def _figure(arch, k):
+    """Como dizer ao site de que figura se fala: o quadro k (0 a 7) pela posição dele na imagem."""
+    if F.fmt(arch)["layout"] == "2x4":
+        return f"the {ORDINAL[k % 4]} figure of the {'BOTTOM' if k > 3 else 'TOP'} row"
+    return f"the {ORDINAL[k % 4]} figure from the left"
+
+
+def _join_words(words):
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def _capital(s):
+    return s[0].upper() + s[1:]
+
+
+def _edit(arch, only, wrong, do, rest=True, attached=""):
+    """O pedido de correção, para a mesma conversa que fez a imagem: o que mudar, o que está errado, o que fazer e o que
+    não muda. O modelo são os pedidos que funcionaram no site em 23/12/2026."""
+    gw, gh = F.fmt(arch)["grid"]
+    size = f"{F.px_per_block(arch):.2f}".rstrip("0").rstrip(".")
+    text = f"""(Same conversation where you generated these frames.)
+
+Edit your last image. Change ONLY {only}.
+Everything else stays identical, block by block. Same grid of {gw}x{gh} square blocks, each block {size} x {size} image pixels.
+ZERO smaller pixels.
+{attached}
+What is wrong now:
+""" + "\n".join("- " + x for x in wrong) + "\n\nWhat to do:\n" + "\n".join("- " + x for x in do)
+    if rest:
+        text += "\n- The other figures do not change at all."
+    return text + "\n- Background stays 100% flat pure magenta (#FF00FF)."
+
+
+def head_fix(arch, wrong, good, outside=False):
+    """O pedido de correção da cabeça. wrong: {quadro (0 a 7): [o que está errado, em inglês]}, com as listas vazias quando
+    a imagem inteira tem outra cabeça; good: o quadro de onde o site copia a cabeça certa; outside: ele está na outra
+    metade, que vai anexada."""
+    n = 8 if F.fmt(arch)["layout"] == "2x4" else 4
+    every = len(wrong) == n
+    src = _figure(arch, good) + (" of the attached image" if outside else "")
+    if any(wrong.values()):
+        lines = [f"{_capital(_figure(arch, k))}: {'; '.join(why)}." for k, why in sorted(wrong.items())]
+    else:
+        lines = [f"All {n} figures: the head is not drawn the same way as in the attached image."]
+    return _edit(arch, "the head of " + ("every figure" if every else _join_words([_figure(arch, k) for k in sorted(wrong)])), lines,
+                 [f"Copy the head of {src} exactly: same hair, same height of the hair\n  above the face, same eyes and same gap "
+                  "between them, same face, same colors, same outline.",
+                  "Each corrected head stays where it is now, on the same neck and with the same tilt.",
+                  "Body, arms, hands, legs, feet, clothes and poses do not change."], rest=not every,
+                 attached=("The attached image is the other half of the same animation. Use it ONLY for the look of the head: "
+                           "do NOT copy its poses.\n" if outside else ""))
+
+
+def height_fix(arch, off):
+    """O pedido para a cabeça que está alta ou baixa demais na pose. off: {quadro (0 a 7): pixels, positivo = alta demais}."""
+    move = lambda n: f"{abs(n)} block{'s' if abs(n) > 1 else ''}"
+    return _edit(arch, "the height of the head and the upper body of " + _join_words([_figure(arch, k) for k in sorted(off)]),
+                 [f"{_capital(_figure(arch, k))}: the head is {move(n)} too {'high' if n > 0 else 'low'} for this pose." for k, n in sorted(off.items())],
+                 [f"{_capital(_figure(arch, k))}: move the head, torso and arms together, as one piece, {move(n)} {'DOWN' if n > 0 else 'UP'}; "
+                  "redraw only the legs between them and the shoes." for k, n in sorted(off.items())]
+                 + ["The shoes stay exactly where they are now. The drawing of the head, face, hair and clothes does not change."])
+
+
+def detail_fix(arch, wrong, good, what):
+    """O pedido para um detalhe da roupa que sumiu ou mudou. wrong: os quadros (0 a 7); good: o quadro em que ele está certo."""
+    return _edit(arch, f"{what} on " + _join_words([_figure(arch, k) for k in wrong]),
+                 [f"{_capital(_figure(arch, k))}: {what} is missing or drawn differently." for k in wrong],
+                 [f"Draw {what} exactly as on {_figure(arch, good)}: same shape, same size, same colors,\n  same place on the clothes.",
+                  "An arm, a hand or a strap that passes in front of it stays in front of it.",
+                  "Head, face, body, arms, hands, legs, feet and poses do not change."])

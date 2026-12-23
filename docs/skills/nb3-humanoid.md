@@ -51,7 +51,8 @@ As outras direções, correr e ficar parado ainda não passaram pelo site com o 
 
 - Não faz a vista de lado, de jogo de plataforma.
 - Pular e qualquer outra ação ficam com a [`nb3-complement`](nb3-complement.md).
-- O rosto e o cabelo podem mudar um pouco entre uma imagem e outra. Em 64 e 128 px a skill repete a mesma cabeça nos 8 quadros para isso não aparecer.
+- O rosto e o cabelo podem mudar um pouco entre um quadro e outro. A skill não corrige isso por código: ela compara os 8 quadros, diz qual destoa e escreve o pedido de correção para você colar no Gemini.
+- Em 128 px, o Gemini desenha a cabeça quase na mesma altura em todos os quadros, então o balanço do andar pode sair menor que o do manequim.
 
 ## Detalhes
 

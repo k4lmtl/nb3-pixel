@@ -1,14 +1,10 @@
 """
-Zero-Boil Rigid Head/Hat Stabilizer & Honest Motion QC Tool (CC0 / MIT)
-=======================================================================
-Eliminates AI sprite-sheet "pixel boiling" (1px hat-tip jitter, hat/head width
-breathing, and torso horizontal drift) while preserving 100% of the NB3 pixel
-artwork, natural vertical walk bob, and full limb/hem animation!
-
-How real pixel-art games (Stardew Valley, Witchbrook, Sea of Stars) animate walks:
-  - Legs, arms, and lower clothing animate frame-by-frame.
-  - The head, face, hair, and hat remain RIGID and only translate vertically with
-    the walk bob (Contact / Down / Passing / Up) — zero pixel-boiling!
+Whole-Frame Stabilizer & Honest Motion QC Tool (CC0 / MIT)
+==========================================================
+Fixes torso horizontal drift by moving whole frames, preserving 100% of the NB3 pixel
+artwork, natural vertical walk bob, and full limb/hem animation. The optional rigid
+head+hat lock of the original was removed in nb3-humanoid: it copied Frame 1's head onto
+the other frames, and here every pixel stays the one the image model drew in that frame.
 
 Pipeline:
   1. Honest Pre-QC: measures torsoCxWobblePx, hatTipWobblePx, headWidthJitterPx,
@@ -16,16 +12,12 @@ Pipeline:
   2. 2D Core-Band Template Alignment: aligns each frame's face+torso core band
      (y in 38%..72% from top — immune to oversized witch hats & swinging feet!)
      against Frame 1 via integer template matching, fixing 1px horizontal body drift.
-  3. Optional Rigid Head+Hat Lock (--lock-head): detects the chin/collar seam
-     (or uses --head-ratio / --neck-y) and composites Frame 1's crisp rigid
-     head+hat pixels onto Frames 2..N at each frame's exact walk bob Y offset.
-  4. Honest Post-QC: verifies 0.0px wobble, 0.0% head pixel boiling, and 0 clips.
+  3. Honest Post-QC: measures the same values again.
 
 Usage:
   uv run --with pillow --with numpy python3 tools/stabilize_strip.py \
     --input forest_witch_SE_walk.png \
-    --output forest_witch_SE_walk_stabilized.png \
-    --lock-head
+    --output forest_witch_SE_walk_stabilized.png
 """
 
 import os
@@ -189,39 +181,7 @@ def find_core_dx(ref, cur, y0_ref, y0_cur, h_ref, max_shift=2):
     return best_dx
 
 
-def auto_detect_neck_y(frames, y0s, h_ref, default_ratio=0.38):
-    """
-    Detects the chin/collar seam row on Frame 1 by finding the local width constriction
-    (neck/chin pinch) strictly above the shoulders — scaled dynamically by default_ratio
-    so studio_64 (~0.36) never slices into collars/jackets while cozy_48 hats (~0.52) still lock cleanly!
-    """
-    ref = frames[0]
-    H, W = ref.shape[:2]
-    y0 = y0s[0]
-    lo_frac = max(0.24, default_ratio - 0.10)
-    hi_frac = min(0.58, default_ratio + 0.08)
-    search_lo = max(y0 + 4, y0 + int(round(h_ref * lo_frac)))
-    search_hi = min(H - 4, y0 + int(round(h_ref * hi_frac)))
-    a0 = ref[..., 3] > 0
-
-    best_y = y0 + int(round(h_ref * default_ratio))
-    best_score = 1e18
-    target_y = y0 + h_ref * default_ratio
-
-    for y in range(search_lo, search_hi + 1):
-        w_cur = int(a0[y, :].sum())
-        w_above = float(np.mean([a0[yy, :].sum() for yy in range(max(y0, y - 3), y)])) if y > y0 else w_cur
-        w_below = float(np.mean([a0[yy, :].sum() for yy in range(y + 1, min(H, y + 4))])) if y + 1 < H else w_cur
-        pinch = w_cur - 0.5 * (w_above + w_below)
-        dist_pen = abs(y - target_y) * 0.45
-        score = pinch + dist_pen
-        if score < best_score:
-            best_score = score
-            best_y = y
-    return best_y
-
-
-def stabilize_strip(in_path, out_path, lock_head=False, neck_y_override=None, head_ratio=None, ref_frame=0, symmetric_bob=False):
+def stabilize_strip(in_path, out_path, head_ratio=None, ref_frame=0, symmetric_bob=False):
     im = Image.open(in_path).convert("RGBA")
     arr = np.array(im)
     cell = im.height
@@ -273,25 +233,6 @@ def stabilize_strip(in_path, out_path, lock_head=False, neck_y_override=None, he
                 aligned[i] = shift_frame(aligned[i], 0, dy_adj)
                 bobs[i] = sym_bobs[i]
 
-    # Step 3: Optional Rigid Head+Hat Lock (Recommended ONLY for 32x32/48x48 oversized hats; OFF by default on studio_64+!)
-    neck_y = None
-    if lock_head:
-        neck_y = neck_y_override if neck_y_override is not None else auto_detect_neck_y(aligned, [y0_ref + b for b in bobs], h_ref, default_ratio=head_ratio)
-        head_tmpl = np.zeros_like(ref)
-        head_tmpl[:neck_y + 1, :] = aligned[ref_frame][:neck_y + 1, :]
-
-        for i in range(n):
-            if i == ref_frame:
-                continue
-            bob = bobs[i]
-            cur = aligned[i].copy()
-            clear_end = max(0, min(cell, neck_y + bob))
-            cur[:clear_end, :] = (0, 0, 0, 0)
-            shifted_head = shift_frame(head_tmpl, 0, bob)
-            hm = shifted_head[..., 3] > 0
-            cur[hm] = shifted_head[hm]
-            aligned[i] = cur
-
     out_arr = np.concatenate(aligned, axis=1)
     out_im = Image.fromarray(out_arr, "RGBA")
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
@@ -303,9 +244,7 @@ def stabilize_strip(in_path, out_path, lock_head=False, neck_y_override=None, he
         "output": out_path,
         "cell": cell,
         "frames": n,
-        "lockHead": lock_head,
         "symmetricBob": symmetric_bob,
-        "neckY": neck_y,
         "appliedDxPerFrame": applied_dxs,
         "bobYPerFrame": bobs,
         "beforeQC": before_qc,
@@ -317,10 +256,8 @@ def main():
     ap = argparse.ArgumentParser(description="Ground-Safe Stabilizer & Gait Physics QC for NB3 pixel strips.")
     ap.add_argument("--input", required=True, help="Input multi-frame horizontal sprite strip PNG (e.g. 8-frame row)")
     ap.add_argument("--output", required=True, help="Output stabilized sprite strip PNG")
-    ap.add_argument("--lock-head", action="store_true", help="Optional Rigid Head+Hat Lock (for 32x32/48x48 oversized hats only; avoid on studio_64+)")
-    ap.add_argument("--neck-y", type=int, default=None, help="Optional explicit chin/collar seam row Y on ref frame")
     ap.add_argument("--head-ratio", type=float, default=None, help="Expected head+hat height fraction (auto-defaults by cell size: 0.52 for 48px, 0.36 for 64px)")
-    ap.add_argument("--ref-frame", type=int, default=0, help="0-based reference frame index for rigid head template (default 0 = F1)")
+    ap.add_argument("--ref-frame", type=int, default=0, help="0-based reference frame index for the alignment (default 0 = F1)")
     ap.add_argument("--sym-bob", action="store_true", help="Force symmetric F1..F4 == F5..F8 head-top Y (off by default to protect foot planting!)")
     ap.add_argument("--no-sym-bob", action="store_true", help="Legacy no-op flag (symmetric bob is now OFF by default to protect foot planting)")
     args = ap.parse_args()
@@ -328,8 +265,6 @@ def main():
     rep = stabilize_strip(
         in_path=args.input,
         out_path=args.output,
-        lock_head=args.lock_head,
-        neck_y_override=args.neck_y,
         head_ratio=args.head_ratio,
         ref_frame=args.ref_frame,
         symmetric_bob=args.sym_bob and not args.no_sym_bob,

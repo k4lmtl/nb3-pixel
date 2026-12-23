@@ -328,3 +328,53 @@ STRICT GRID & STYLE LOCK:
 - 100% flat solid #FF00FF magenta background, crisp square pixel blocks, ZERO blur, ZERO anti-aliasing,
   ZERO ground shadow, ZERO motion lines, ZERO effects, ZERO text or labels, clean magenta gap between all {n} frames."""
     return _fine(text, arch)
+
+
+ORDINAL = ("FIRST", "SECOND", "THIRD", "FOURTH", "FIFTH", "SIXTH", "SEVENTH", "EIGHTH")
+PART_EN = {1: "head", 2: "torso", 3: "waist and the clothes around it", 4: "RIGHT arm", 5: "LEFT arm", 6: "RIGHT leg",
+           7: "LEFT leg", 20: "object in the RIGHT hand", 21: "object in the LEFT hand"}
+
+
+def _figure(gen, frame):
+    """Como dizer ao site de que figura se fala: o quadro pela posição dele naquela imagem."""
+    box = next(b for b in gen["boxes"] if b["frame"] == frame)
+    rows = sorted({b["row"] for b in gen["boxes"]})
+    k = [b["frame"] for b in gen["boxes"] if b["row"] == box["row"]].index(frame)
+    if len(rows) == 1:
+        return f"the {ORDINAL[k]} figure from the left"
+    return f"the {ORDINAL[k]} figure of the {'TOP' if box['row'] == rows[0] else 'BOTTOM'} row"
+
+
+def part_fix(gen, good, wrong):
+    """O pedido de correção de uma imagem cujas partes paradas não batem com as da outra, para a mesma conversa que a fez,
+    com a outra imagem anexada. wrong: {quadro: [(parte, %, quadro da outra imagem com a mesma pose, "desenho" ou "cor")]}."""
+    gw, gh = gen["grid"]
+    size = f"{F.SITE[gen['aspect']][0] / gw:.2f}".rstrip("0").rstrip(".")
+    words = lambda x: x[0] if len(x) == 1 else ", ".join(x[:-1]) + " and " + x[-1]
+    every = len(wrong) == len(gen["boxes"])
+    some = "every figure" if every else words([_figure(gen, t) for t in sorted(wrong)])
+    rest = "" if every else "- The other figures do not change at all.\n"
+    by = {}                                         # uma linha por parte, com um quadro só de modelo: o que mais serve
+    for t in sorted(wrong):
+        for p, _, s, kind in wrong[t]:
+            by.setdefault((p, kind), []).append((t, s))
+    lines = []
+    for (p, kind), ts in sorted(by.items()):
+        model = max({s for _, s in ts}, key=lambda s: ([x for _, x in ts].count(s), -s))
+        where = "every figure" if len(ts) == len(gen["boxes"]) else words([_figure(gen, t) for t, _ in ts])
+        name = PART_EN[p][0].upper() + PART_EN[p][1:]
+        lines.append(f"- {name}, on {where}:\n  " + (f"draw it exactly as on {_figure(good, model)} of the attached image, same shape, same size, same colors, same outline."
+                     if kind == "desenho" else f"same colors and same design as on {_figure(good, model)} of the attached image."))
+    lines = "\n".join(lines)
+    return f"""(Same conversation where you generated these frames.)
+
+Edit your last image. Change ONLY the parts listed below, on {some}.
+Everything else stays identical, block by block. Same grid of {gw}x{gh} square blocks, each block {size} x {size} image pixels.
+ZERO smaller pixels.
+The attached image shows other frames of the same animation. Use it ONLY for the look of those parts: do NOT copy its poses.
+
+What to do:
+{lines}
+- Each corrected part stays where it is now, at the angle it has now, with the hand and the clothes that belong to it.
+- Everything not listed stays exactly as it is now, the pose and the expression included.
+{rest}- Background stays 100% flat pure magenta (#FF00FF)."""

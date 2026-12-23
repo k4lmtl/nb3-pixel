@@ -53,7 +53,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from stabilize_strip import measure_strip_qc, find_core_dx, shift_frame, auto_detect_neck_y, ARCH_HEAD_RATIO
+from stabilize_strip import measure_strip_qc, find_core_dx, shift_frame, ARCH_HEAD_RATIO
 
 ARCH_CELL = {
     "chibi_32": 32,
@@ -166,10 +166,9 @@ def resolve_strip_path(input_dir, prefix, dir_code, half, pattern=None):
     return os.path.join(input_dir, candidates[0])
 
 
-def stabilize_row_image(row_im, cell, lock_head=False, head_ratio=None, neck_y_override=None):
-    """Runs ground-safe whole-body alignment and optional rigid head+hat lock on a single direction row."""
-    if head_ratio is None:
-        head_ratio = 0.50 if archetype == "side_chibi_64" else ARCH_HEAD_RATIO.get(cell, 0.40)
+def stabilize_row_image(row_im, cell):
+    """Runs ground-safe whole-body alignment on a single direction row. (The rigid head lock was removed in nb3-humanoid:
+    no pixel is copied from one frame to another.)"""
     arr = np.array(row_im.convert("RGBA"))
     n = arr.shape[1] // cell
     if n < 2:
@@ -194,25 +193,6 @@ def stabilize_row_image(row_im, cell, lock_head=False, head_ratio=None, neck_y_o
         dx = find_core_dx(ref, frames[i], y0_ref, y0s[i], h_ref, max_shift=2)
         aligned.append(shift_frame(frames[i], dx, 0))
 
-    # Preserve true ground-planted foot y1 (never force symmetric head-top shifts that lift feet!)
-    bobs = [y0s[i] - y0_ref for i in range(n)]
-
-    if lock_head:
-        neck_y = neck_y_override if neck_y_override is not None else auto_detect_neck_y(
-            aligned, [y0_ref + b for b in bobs], h_ref, default_ratio=head_ratio
-        )
-        head_tmpl = np.zeros_like(ref)
-        head_tmpl[:neck_y + 1, :] = aligned[0][:neck_y + 1, :]
-        for i in range(1, n):
-            bob = bobs[i]
-            cur = aligned[i].copy()
-            clear_end = max(0, min(cell, neck_y + bob))
-            cur[:clear_end, :] = (0, 0, 0, 0)
-            shifted_head = shift_frame(head_tmpl, 0, bob)
-            hm = shifted_head[..., 3] > 0
-            cur[hm] = shifted_head[hm]
-            aligned[i] = cur
-
     return Image.fromarray(np.concatenate(aligned, axis=1), "RGBA")
 
 
@@ -225,7 +205,7 @@ def qc_row(row_im, cell, dir_code, head_ratio=None):
     return m
 
 
-def assemble_sheet(perspective, archetype, input_dir, prefix, output_path, pattern=None, emit_meta=False, stabilize=False, lock_head=False, head_ratio=None, neck_y=None):
+def assemble_sheet(perspective, archetype, input_dir, prefix, output_path, pattern=None, emit_meta=False, stabilize=False, head_ratio=None):
     spec = PERSPECTIVE_SPECS[perspective]
     cell = ARCH_CELL[archetype]
     if head_ratio is None:
@@ -285,8 +265,8 @@ def assemble_sheet(perspective, archetype, input_dir, prefix, output_path, patte
             if im0.size != expected:
                 raise ValueError(f"Expected {expected} for {p0}, got {im0.size}")
             row_im.paste(im0, (0, 0))
-        if stabilize or lock_head:
-            row_im = stabilize_row_image(row_im, cell, lock_head=lock_head, head_ratio=head_ratio, neck_y_override=neck_y)
+        if stabilize:
+            row_im = stabilize_row_image(row_im, cell)
         canonical_rows[src_dir] = row_im
 
     if missing:
@@ -318,10 +298,8 @@ def assemble_sheet(perspective, archetype, input_dir, prefix, output_path, patte
     hints = []
     if floating_rows:
         hints.append(f"FLOATING_FOOT alert on {floating_rows}: heel strike moved UP instead of DOWN. Avoid --sym-bob or use 1-shot 2x4 ref2 cards.")
-    if lock_head and cell >= 64:
-        hints.append("Note: --lock-head on studio_64/heroic_128 can create a rigid 'chicken-head' feel; prefer natural 1-shot 2x4 extraction without --lock-head.")
-    elif not lock_head and cell <= 48 and (max_hat_wobble >= 1.0 or max_boil >= 14.0):
-        hints.append("Oversized hat/head pixel boiling on 32x32/48x48 detected; optional --lock-head can stabilize tall hats.")
+    if cell <= 48 and (max_hat_wobble >= 1.0 or max_boil >= 14.0):
+        hints.append("Oversized hat/head pixel boiling on 32x32/48x48 detected; ask the image model to correct the frame that differs.")
     hint = " | ".join(hints) if hints else None
 
     report = {
@@ -336,8 +314,7 @@ def assemble_sheet(perspective, archetype, input_dir, prefix, output_path, patte
         "frameDurationMs": spec.get("frameDurationMs", 100),
         "canonicalDirsUsed": needed_sources,
         "autoMirroredDirs": [r[0] for r in spec["rows"] if r[2]],
-        "stabilized": bool(stabilize or lock_head),
-        "lockHead": bool(lock_head),
+        "stabilized": bool(stabilize),
         "qc": {
             "pass": passed,
             "totalClipFrames": total_clips,
@@ -374,9 +351,7 @@ def main():
     ap.add_argument("--output", required=True, help="Output assembled sprite sheet PNG path")
     ap.add_argument("--emit-meta", action="store_true", help="Also emit sidecar .meta.json for engine import")
     ap.add_argument("--stabilize", action="store_true", help="Run 2D core-band horizontal alignment & symmetric bob")
-    ap.add_argument("--lock-head", action="store_true", help="Zero-Boil Rigid Head+Hat Lock (eliminates hat/face 1px jitter)")
     ap.add_argument("--head-ratio", type=float, default=None, help="Head+hat height fraction (auto-defaults by archetype: 0.52 for 48px, 0.36 for 64px)")
-    ap.add_argument("--neck-y", type=int, default=None, help="Optional explicit chin/collar seam Y row")
     args = ap.parse_args()
 
     rep = assemble_sheet(
@@ -388,9 +363,7 @@ def main():
         pattern=args.pattern,
         emit_meta=args.emit_meta,
         stabilize=args.stabilize,
-        lock_head=args.lock_head,
         head_ratio=args.head_ratio,
-        neck_y=args.neck_y,
     )
     print(json.dumps(rep, indent=2, ensure_ascii=False))
     if not rep["qc"]["pass"]:

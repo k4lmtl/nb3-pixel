@@ -20,10 +20,9 @@ montagem em ./nb3 (vindas da nb3-pixel-character-craft, MIT; bonecos CC0).
     python walk.py status  --char pixel_chars/x --cycle walk
     python walk.py check   --char pixel_chars/x --cycle walk --step S_h1 --extract   (confere e, se passar, já extrai)
     python walk.py extract --char pixel_chars/x --cycle walk --step S_h1
-    python walk.py join    --char pixel_chars/x --cycle walk --dir S --head h1
-    python walk.py detalhe --char pixel_chars/x --cycle walk --step SE_h0 --de 1 --caixa 62,59,73,66 --para 3,4
-    python walk.py mirror  --char pixel_chars/x --cycle walk --dir S
-    python walk.py sheet   --char pixel_chars/x --cycle walk [--lock-head]
+    python walk.py join    --char pixel_chars/x --cycle walk --dir S
+    python walk.py detalhe --char pixel_chars/x --cycle walk --step SE_h0 --de 1 --para 3,4 --oque "..."   (o pedido de correção)
+    python walk.py sheet   --char pixel_chars/x --cycle walk
     python walk.py gifs    --char pixel_chars/x --cycle walk
     python walk.py adopt   --char pixel_chars/x --cycle walk --edited <imagem editada>
 """
@@ -110,6 +109,7 @@ from PIL import Image, ImageOps, ImageSequence  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import cabeca as CB  # noqa: E402
 import conserto as CO  # noqa: E402
 import estilo as ES  # noqa: E402
 import formats as F  # noqa: E402
@@ -118,11 +118,8 @@ import prompts as P  # noqa: E402
 
 NB3_TOOLS = os.path.join(HERE, "nb3")
 OUTLINE = (26, 24, 32, 255)          # cor que substitui a franja roxa na borda, sem paleta
-HEAD_ROWS = 10                       # linhas do alto que dão a largura da cabeça no join e no mirror
-HEAD_HALF = "h0"                     # de que metade vem a cabeça no join
-HEAD_NECK = {"heroic_128": 23}        # até quantas linhas abaixo do topo vai a cabeça copiada no join (padrão: 20)
+HEAD_ROWS = 10                       # linhas do alto que dão a largura da cabeça
 FIX_ARCH = ("heroic_128",)           # formatos com os consertos automáticos (conserto.py)
-HEAD_FRAME = 3                       # de que quadro dessa metade; 0 = cada quadro com o quadro igual da metade
 SHEET_ROWS = {"topdown4": ["S", "E", "N", "W"], "iso8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"],
               "topdown8": ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]}
 SHEET_PERSPECTIVE = {"topdown8": "iso8"}   # a montagem de 8 linhas é a mesma do iso8
@@ -233,8 +230,12 @@ def iou(a, b):
 
 
 def purple_fringe(a):
+    """O arroxeado que o fundo magenta deixa no contorno: só o pixel que encosta no transparente. O de dentro, como o de uma
+    saia vinho, é cor do personagem e fica como o site desenhou."""
     x = a.astype(int)
-    return (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
+    out = np.pad(x[..., 3] == 0, 1)
+    edge = out[:-2, 1:-1] | out[2:, 1:-1] | out[1:-1, :-2] | out[1:-1, 2:]
+    return edge & (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
 
 
 def clean(a, outline=OUTLINE):
@@ -296,98 +297,6 @@ def _shift(x, dy, dx):
     xs, xd = (slice(0, W - dx), slice(dx, W)) if dx >= 0 else (slice(-dx, W), slice(0, W + dx))
     out[yd, xd] = x[ys, xs]
     return out
-
-
-def _keys(f):
-    return (f[..., 0].astype(np.int64) << 16) | (f[..., 1].astype(np.int64) << 8) | f[..., 2].astype(np.int64)
-
-
-def _grow(m, steps=1):
-    for _ in range(steps):
-        m = m | _shift(m, 1, 0) | _shift(m, -1, 0) | _shift(m, 0, 1) | _shift(m, 0, -1)
-    return m
-
-
-def _components(mask):
-    lab = np.zeros(mask.shape, int)
-    n = 0
-    H, W = mask.shape
-    for y0, x0 in zip(*np.nonzero(mask)):
-        if lab[y0, x0]:
-            continue
-        n += 1
-        lab[y0, x0] = n
-        st = [(y0, x0)]
-        while st:
-            y, x = st.pop()
-            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-                if 0 <= ny < H and 0 <= nx < W and mask[ny, nx] and not lab[ny, nx]:
-                    lab[ny, nx] = n
-                    st.append((ny, nx))
-    return lab, n
-
-
-def head_colors(f, neck):
-    """As cores do cabelo (as que se repetem nas 6 primeiras linhas) e as da roupa (as que se repetem logo abaixo
-    do pescoço, sem as do cabelo). O resto é pele."""
-    a = f[..., 3] > 0
-    ys, _ = np.where(a)
-    top = int(ys.min())
-    k = _keys(f)
-    hair = [c for c, n in zip(*np.unique(k[top:top + 6][a[top:top + 6]], return_counts=True)) if n >= 2]
-    low = k[top + neck:top + neck + 6][a[top + neck:top + neck + 6]]
-    body = [c for c, n in zip(*np.unique(low, return_counts=True)) if n >= 2 and c not in hair]
-    return hair, body
-
-
-def hand_mask(fd, hair, body, center):
-    """A mão no quadro: pele ligada à roupa (pela manga, através do contorno) que não passa pelo meio da cabeça,
-    com o contorno dela. O rosto e a nuca passam pelo meio; as orelhas não encostam na roupa."""
-    a = fd[..., 3] > 0
-    k = _keys(fd)
-    skin = a & ~np.isin(k, hair) & ~np.isin(k, body)
-    near = _grow(a & np.isin(k, body), 2)
-    lab, n = _components(skin)
-    hand = np.zeros_like(a)
-    c = int(round(center))
-    for i in range(1, n + 1):
-        m = lab == i
-        xs = np.nonzero(m.any(0))[0]
-        if (m & near).any() and not xs.min() <= c <= xs.max():
-            hand |= m
-    return _grow(hand) & a
-
-
-def paste_head(fs, fd, rows, neck):
-    """Põe a cabeça do quadro fs no quadro fd, alinhada pelo topo e pelo centro da cabeça. Vão só os pixels da
-    cabeça de fs (cabelo e pele; a gola só onde fd tinha cabeça), e só por cima: onde fs não tem pixel, fd fica como
-    está. A mão de fd (pele ligada à manga, fora do meio da cabeça) fica por cima e nunca é apagada; só saem os
-    restos da cabeça antiga de fd (cabelo e rosto) que ficariam fora da cabeça nova.
-    Devolve (quadro, dy, dx, largura de fs, largura de fd)."""
-    hair, body = head_colors(fs, neck)
-    ms, ts, cs = head_mask(fs, rows, neck)
-    md, td, cd = head_mask(fd, rows, neck)
-    ks = _keys(fs)
-    dy, dx = td - ts, int(round(cd - cs))
-    src = _shift(fs, dy, dx)
-    head = _shift(ms & ~np.isin(ks, body), dy, dx)
-    collar = _shift(ms & np.isin(ks, body), dy, dx)
-    kd = _keys(fd)
-    dst_head = md & (fd[..., 3] > 0) & ~np.isin(kd, body)
-    keep = hand_mask(fd, hair, body, cd)
-    # a cabeça de fs por cima; a gola de fs só onde fd tinha cabeça (o queixo maior de fd não sobra)
-    write = (head | (collar & dst_head)) & ~keep & (src[..., 3] > 0)
-    out = fd.copy()
-    out[write] = src[write]
-    # restos da cabeça antiga de fd (cabelo e rosto fora da cabeça nova) saem; mão, braço e roupa nunca
-    gone = dst_head & ~keep & (src[..., 3] == 0)
-    out[gone] = 0
-    # um pixel que ficou sozinho (um pedaço de contorno colado ou ao lado do que saiu) sai também
-    a = out[..., 3] > 0
-    nb = sum(_shift(a, y, x).astype(int) for y, x in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-    out[a & (nb == 0) & (_grow(gone) | write)] = 0
-    width = lambda m: int(np.ptp(np.nonzero(m.any(0))[0]) + 1) if m.any() else 0
-    return out, dy, dx, width(ms), width(md)
 
 
 # ---------------------------------------------------------------- formats / new
@@ -1067,58 +976,34 @@ def snap_clean(c, image, measured, pitch=None):
     return path, info
 
 
-def hair_offset(c, d):
-    """Quanto o personagem parado é mais alto que o boneco (cabelo alto, chapéu), medido na folha de poses."""
-    src = c.p("raw", "poses.png")
-    if not os.path.exists(src) or d not in F.POSE_FOR:
-        return 0
-    k = F.POSE_ORDER.index(F.POSE_FOR[d])
-    high = []
-    for path in (src, F.poses_card(c.arch, c.view)):
-        g = CO.sample(np.asarray(Image.open(path).convert("RGB")), c.f["grid"])
-        w = g.shape[1] // 4
-        s = CO.span(~CO.magenta(g[:, k * w:(k + 1) * w]))
-        if s is None:
-            return 0
-        high.append(s[1] - s[0])
-    return high[0] - high[1]
-
-
-def fix_strip(c, s, cycle, d, h, shoes):
-    """Os consertos automáticos de uma metade já extraída (conserto.py): a cabeça na altura da do boneco e na mesma coluna."""
+def fix_strip(c, s, shoes):
+    """O que o extract acerta numa metade do heroic_128: o contorno do sapato (já devolvido na imagem limpa) e os quadros
+    inteiros na mesma coluna pela cabeça. A altura de cada cabeça fica como o site a desenhou; o join diz qual destoa."""
     fs = frames(s, c.cell)
-    card = CO.sample(np.asarray(Image.open(F.card(c.arch, c.view, cycle, d, h)).convert("RGB")), c.f["grid"])
-    w = card.shape[1] // 4
-    moved, big = CO.bob(fs, [card[:, k * w:(k + 1) * w] for k in range(4)], hair_offset(c, d))
     CO.align_heads(fs)
-    print("CONSERTO: contorno do sapato devolvido em " + ", ".join(map(str, shoes or [0] * 4)) + " px por quadro; cabeça abaixada em "
-          + ", ".join(map(str, moved)) + " px (a altura dos bonecos); --sem-conserto deixa como veio")
-    for k, n in big:
-        print(f"  quadro {k}: a cabeça está {abs(n)} px fora da altura do boneco; é tamanho errado, não balanço: gere de novo")
+    print("CONSERTO: contorno do sapato devolvido em " + ", ".join(map(str, shoes or [0] * 4))
+          + " px por quadro; quadros inteiros alinhados pela cabeça; --sem-conserto deixa como veio")
     for k, col, n, best in CO.detail_gaps(fs):
         print(f"  DETALHE: no quadro {k} a cor {col} tem {n} px e nos outros {best}; se é estampa ou adereço que sumiu,"
-              " veja walk.py detalhe")
+              f" walk.py detalhe --para {k} dá o pedido de correção para o Gemini")
 
 
 def cmd_detalhe(a):
-    """Copia um detalhe da roupa de um quadro bom para os quadros em que ele sumiu. Quem escolhe a caixa é quem olha."""
+    """O pedido de correção de um detalhe da roupa que sumiu em algum quadro. Não mexe na tira: quem desenha é o Gemini."""
     c = Char(a.char)
-    path = c.strip(a.cycle, a.step)
+    d, h = c.step(a.cycle, a.step)
+    first, n = (4 if h == "h1" else 0), (4 if c.f["layout"] == "halves" else 8)
     try:
-        box = [int(v) for v in a.caixa.split(",")]
         dst = [int(v) for v in a.para.split(",")]
-        assert len(box) == 4 and box[0] < box[2] and box[1] < box[3]
+        assert all(1 <= k <= n for k in dst + [a.de]) and a.de not in dst
     except (ValueError, AssertionError):
-        raise SystemExit("--caixa x0,y0,x1,y1 (dentro do quadro, x1 e y1 de fora) e --para 3,4")
-    s = rgba(path).copy()
-    fs = frames(s, c.cell)
-    if not all(1 <= k <= len(fs) for k in dst + [a.de]):
-        raise SystemExit(f"os quadros vão de 1 a {len(fs)}")
-    shutil.copy(path, c.p("out", os.path.basename(path)[:-4] + "_antes_do_detalhe.png"))
-    for k, dy, dx, n in CO.copy_detail(fs, a.de, box, dst):
-        print(f"quadro {k}: caixa em dy={dy} dx={dx}, {n} pixels mudaram")
-    Image.fromarray(s).save(path)
-    print(path, "- amplie e olhe: a caixa não pode passar por cima de braço ou de mão")
+        raise SystemExit(f"--de e --para são quadros diferentes desta imagem, de 1 a {n}, como --de 1 --para 3,4")
+    if a.caixa:
+        print("AVISO: --caixa não vale mais. O detalhe não é copiado por código; o pedido abaixo é para o Gemini, e a tira não mudou")
+    what = a.oque or "the detail on the clothes (the print or the accessory)"
+    if not a.oque:
+        print('diga o que sumiu com --oque, em inglês, como --oque "the yellow ring of the chest print"')
+    show_fix(c, a.cycle, a.step, P.detail_fix(c.arch, [first + k - 1 for k in dst], first + a.de - 1, what))
 
 
 def cmd_extract(a):
@@ -1191,7 +1076,7 @@ def cmd_extract(a):
     if pal and not a.no_palette:
         s, snapped = PAL.snap(s, pal)
     if fix:
-        fix_strip(c, s, a.cycle, d, h, shoes)
+        fix_strip(c, s, shoes)
     Image.fromarray(s).save(out)
     lo, hi = c.f["height"]
     bad = 0
@@ -1214,6 +1099,8 @@ def cmd_extract(a):
         print("PALETA: a ficha não tem palette_hex; rode walk.py palette depois de aprovar a folha de poses (ou o ref1)")
     print(out)
     print("ALTURAS OK" if not bad else f"ALTURAS: {bad} quadro(s) fora de {lo}-{hi} px")
+    if lay == "2x4":
+        head_report(c, frames(s, c.cell), a.cycle, d)
 
 
 # ---------------------------------------------------------------- join / mirror
@@ -1222,74 +1109,137 @@ def need_halves(c):
         raise SystemExit(f"{c.arch} não usa metades: a extração já dá a tira inteira")
 
 
+def head_masks(c, fs):
+    return [head_mask(f, HEAD_ROWS, CB.NECK[c.arch])[0] for f in fs]
+
+
+def doll_height(c, fs, cycle, d):
+    """Quanto cada figura é mais alta que o boneco do quadro dela, em relação aos outros quadros: a cabeça que sobe ou
+    desce fora do ritmo dos bonecos."""
+    dolls = [p for h in (("h0", "h1") if c.f["layout"] == "halves" else (None,)) for p in F.read_poses(c.arch, F.card(c.arch, c.view, cycle, d, h))]
+    spans = [CO.span(f[..., 3] > 0) for f in fs]
+    more = [(s[1] - s[0]) - round(p["bot"] - p["top"]) for s, p in zip(spans, dolls)]
+    mid = int(np.floor(np.median(more) + 0.5))
+    return [m - mid for m in more]
+
+
+def show_fix(c, cycle, step, text, attach=None):
+    print(f"---- pedido de correção de {step}, na mesma conversa que fez a imagem")
+    if attach:
+        print(f"ANEXE NA CONVERSA: {attach}")
+    print(f"SALVAR COMO: {c.raw(cycle, step)} (guarde a imagem antiga com outro nome); depois check --extract"
+          + (" e join de novo" if c.f["layout"] == "halves" else ""))
+    print("PROMPT:")
+    print(text)
+
+
+def head_report(c, fs, cycle, d):
+    """Compara a cabeça dos 8 quadros de uma direção (cabeca.py) e diz qual destoa, com o pedido de correção pronto para o
+    Gemini. Só mede: nenhum pixel muda."""
+    if any(not (f[..., 3] > 0).any() for f in fs):
+        print("CABEÇA: há quadro vazio; nada a comparar")
+        return
+    res = CB.compare(fs, head_masks(c, fs), c.cell)
+    ref, odd = res["modelo"], res["destoa"]
+    halves = c.f["layout"] == "halves"
+    where = lambda k: f"quadro {k + 1}" + (f" ({k % 4 + 1}º da metade h{k // 4})" if halves else "")
+    print(f"CABEÇA dos 8 quadros, comparada com a do {where(ref)}, a que mais se parece com as outras:")
+    for k, r in enumerate(res["medidas"]):
+        print(f"  quadro {k + 1}: altura {r['altura']} px, topo na linha {r['topo']}, "
+              + (f"{r['olhos']} px entre os olhos, " if r["olhos"] is not None else "") + f"{r['mudou']:.0f}% diferente")
+    if res["medidas"][ref]["olhos"] is None:
+        print("  olhos: não medidos (costas, perfil ou desenho pequeno demais); confira no olho")
+    jumps = [(k, n) for k, n in enumerate(doll_height(c, fs, cycle, d)) if abs(n) >= 2]
+    for k, n in jumps:
+        print(f"  RITMO: no {where(k)} a cabeça está {abs(n)} px mais {'alta' if n > 0 else 'baixa'} que a do boneco, em relação "
+              "aos outros quadros; olhe no GIF se ela pula")
+    apart = halves and CB.halves_differ(res)
+    if apart:
+        half = 1 - ref // 4
+        print(f"  METADES: a cabeça da h{half} não é a da h{ref // 4}: {res['entre']:.0f}% diferente de uma para a outra, e "
+              f"{res['dentro']:.0f}% dentro de cada uma")
+        print(f"  DESTOA: os 4 quadros da metade h{half}: a cabeça foi desenhada de outro jeito")
+        for k in range(4 * half, 4 * half + 4):
+            odd[k] = []                # a cabeça inteira troca pela da outra imagem: o que cada quadro tem não importa
+    for k in sorted(k for k in odd if odd[k]):
+        print(f"  DESTOA: {where(k)}: " + "; ".join(why for why, _ in odd[k]))
+    if not odd:
+        print("CABEÇA OK: o desenho dela não destoa em nenhum quadro; olhe o GIF" + (", com atenção ao RITMO" if jumps else " mesmo assim"))
+        for part in sorted({k // 4 if halves else 0 for k, _ in jumps}):
+            print("Se ela pula no GIF, este é o pedido (o site já ignorou a altura da cabeça nas gerações; na correção, ainda não foi testado):")
+            show_fix(c, cycle, f"{d}_h{part}" if halves else d, P.height_fix(c.arch, {k: n for k, n in jumps if not halves or k // 4 == part}))
+        return
+    print("CABEÇA: CORRIGIR NO GEMINI. Um pedido por imagem, na mesma conversa que a fez; a skill não copia a cabeça por código")
+    for part in ((0, 1) if halves else (0,)):
+        bad = [k for k in sorted(odd) if not halves or k // 4 == part]
+        if not bad:
+            continue
+        step = f"{d}_h{part}" if halves else d
+        good = [k for k in range(8) if k not in odd and (not halves or k // 4 == part)]
+        good.sort(key=lambda k: res["medidas"][k]["mudou"])
+        other = None if good else c.raw(cycle, f"{d}_h{ref // 4}" if halves else step)
+        text = P.head_fix(c.arch, {k: [en for _, en in odd[k]] for k in bad}, good[0] if good else ref, outside=not good)
+        show_fix(c, cycle, step, text, other)
+
+
+def line_up(fs, dxs):
+    """Move cada quadro inteiro para o lado, para as cabeças ficarem na mesma coluna. dxs: onde está a cabeça de cada um em
+    relação ao modelo. Um quadro que seria cortado na beira fica onde está. Devolve quantas colunas cada um andou."""
+    mid = int(np.floor(np.median(dxs) + 0.5))
+    out = []
+    for f, dx in zip(fs, dxs):
+        n = mid - dx
+        cols = np.nonzero((f[..., 3] > 0).any(0))[0]
+        if n and 0 <= cols[0] + n and cols[-1] + n < f.shape[1]:
+            f[:] = _shift(f, 0, n)
+        else:
+            n = 0
+        out.append(n)
+    return out
+
+
+def is_mirrored(c, cycle, d):
+    """A metade 2 desta direção ainda é o espelho da 1, feito pelo mirror de uma versão antiga? Ele guardava a do site em
+    _h1_generated.png; as pernas dos quadros 5 a 8 são então as dos quadros 1 a 4, viradas."""
+    if not os.path.exists(c.strip(cycle, f"{d}_h1_generated")):
+        return False
+    for f, g in zip(*(frames(rgba(c.strip(cycle, f"{d}_{h}")), c.cell) for h in ("h0", "h1"))):
+        legs = [x[c.cell * 6 // 10:, :, 3] > 0 for x in (f[:, ::-1], g)]
+        if not any((np.roll(legs[0], n, 1) == legs[1]).all() for n in range(-c.cell // 2, c.cell // 2)):
+            return False
+    return True
+
+
 def cmd_join(a):
-    """Junta as duas metades de uma direção. Padrão: a cabeça do quadro 3 da metade h0 vai para os 8 quadros, cada
-    uma no lugar da cabeça daquele quadro (o balanço segue o quadro), e só a cabeça é copiada (paste_head)."""
+    """Junta as duas metades de uma direção: os 8 quadros inteiros, como o site os desenhou, com a cabeça na mesma coluna.
+    Nenhum pixel passa de um quadro para outro. Depois confere a cabeça e, se um quadro destoa, dá o pedido de correção."""
     c = Char(a.char)
     need_halves(c)
-    h0, h1 = rgba(c.strip(a.cycle, f"{a.dir}_h0")), rgba(c.strip(a.cycle, f"{a.dir}_h1"))
-    if a.neck is None:
-        a.neck = HEAD_NECK.get(c.arch, 20)
-    if c.arch in FIX_ARCH:
-        h0, h1 = h0.copy(), h1.copy()
-        CO.align_heads(frames(h1, c.cell), CO.align_heads(frames(h0, c.cell)))
-    if a.head is None:
-        a.head = c.sheet.get("head_half", HEAD_HALF)
-        print(f"cabeça: {a.head}" + (" (a escolha guardada na ficha)" if "head_half" in c.sheet else " (o padrão)"))
-    elif a.head != "none" and c.sheet.get("head_half") != a.head:
-        c.save_sheet_choice("head_half", a.head)
-        print(f"cabeça {a.head} guardada na ficha como head_half: as outras direções usam a mesma")
-    if a.head_frame is None:
-        a.head_frame = c.sheet.get("head_frame", HEAD_FRAME)
-    elif c.sheet.get("head_frame", HEAD_FRAME) != a.head_frame:
-        c.save_sheet_choice("head_frame", a.head_frame)
-        print(f"quadro da cabeça {a.head_frame} guardado na ficha como head_frame")
-    if a.head != "none":
-        src, dst = (h0, h1) if a.head == "h0" else (h1, h0)
-        sf = frames(src, c.cell)
-        if a.head_frame:
-            if not 1 <= a.head_frame <= len(sf):
-                raise SystemExit(f"--head-frame vai de 1 a {len(sf)} (0: cada quadro com a cabeça do quadro igual da metade {a.head})")
-            fs = sf[a.head_frame - 1]
-            print(f"a cabeça do quadro {a.head_frame} da metade {a.head} vai para os {2 * len(sf)} quadros")
-            for name, half in ((a.head, src), ("h1" if a.head == "h0" else "h0", dst)):
-                for i, fd in enumerate(frames(half, c.cell)):
-                    if half is src and i == a.head_frame - 1:
-                        continue
-                    new, dy, dx, ws, wd = paste_head(fs, fd, a.head_rows, a.neck)
-                    fd[:] = new
-                    print(f"{name} quadro {i + 1}: cabeça movida dy={dy} dx={dx}; larguras {ws} e {wd}")
-        else:
-            for i, (fs, fd) in enumerate(zip(sf, frames(dst, c.cell))):
-                new, dy, dx, ws, wd = paste_head(fs, fd, a.head_rows, a.neck)
-                fd[:] = new
-                print(f"quadro {i + 1}: cabeça movida dy={dy} dx={dx}; larguras {ws} e {wd}")
+    old = [k for k in ("head_half", "head_frame") if k in c.sheet]
+    if old:
+        print(f"a ficha tem {' e '.join(old)}, da versão que copiava a cabeça; não vale mais nada e pode ficar lá")
+    if is_mirrored(c, a.cycle, a.dir):
+        print(f"AVISO: a metade 2 desta direção foi feita por espelho numa versão antiga da skill. Para voltar à que o Gemini desenhou: "
+              f"walk.py extract --char {a.char} --cycle {a.cycle} --step {a.dir}_h1, e join de novo; ou peça a metade 2 outra vez")
+    s = np.concatenate([rgba(c.strip(a.cycle, f"{a.dir}_{h}")) for h in ("h0", "h1")], 1)
+    fs = frames(s, c.cell)
+    if all((f[..., 3] > 0).any() for f in fs):
+        _, rs, _ = CB.measure(fs, head_masks(c, fs))
+        print("quadros inteiros movidos para o lado, em colunas: " + ", ".join(f"{n:+d}" if n else "0" for n in line_up(fs, [r["dx"] for r in rs])))
     out = c.strip(a.cycle, a.dir)
-    Image.fromarray(clean(np.concatenate([h0, h1], 1), c.outline())).save(out)
+    Image.fromarray(s).save(out)
     print(out)
+    head_report(c, frames(rgba(out), c.cell), a.cycle, a.dir)
 
 
 def cmd_mirror(a):
-    """Plano B para direções de frente e de costas: quadros 5-8 = corpo espelhado dos quadros 1-4, cabeça original."""
+    """Saiu em 23/12/2026: os quadros 5 a 8 eram feitos por código. O caminho agora é pedir a metade 2 de novo."""
     c = Char(a.char)
     need_halves(c)
-    if F.DIRS[a.dir][0] not in ("front", "back"):
-        raise SystemExit("o espelho só serve de frente ou de costas: de lado ou na diagonal ele anda para o lado oposto")
-    if a.neck is None:
-        a.neck = HEAD_NECK.get(c.arch, 21)
-    h0 = rgba(c.strip(a.cycle, f"{a.dir}_h0"))
-    out = []
-    for f in frames(h0, c.cell):
-        ys, xs = np.where(f[..., 3] > 0)
-        cx = (xs.min() + xs.max()) / 2
-        m = np.roll(f[:, ::-1], int(round(cx - (c.cell - 1 - cx))), axis=1).copy()
-        m, _, _, _, _ = paste_head(f, m, HEAD_ROWS, a.neck)
-        out.append(m)
-    path = c.strip(a.cycle, f"{a.dir}_h1")
-    if os.path.exists(path):
-        shutil.copy(path, os.path.splitext(path)[0] + "_generated.png")
-    Image.fromarray(clean(np.concatenate(out, 1), c.outline())).save(path)
-    print(path)
+    print("AVISO: o mirror saiu da skill, e nenhum arquivo mudou. Ele fazia os quadros 5 a 8 espelhando os quadros 1 a 4 por "
+          "código, e quem desenha os quadros é só o Gemini.")
+    print(f"Peça a metade 2 de novo, numa conversa nova: walk.py prompt --char {a.char} --cycle {a.cycle} --step {a.dir}_h1")
+    print("Se ela voltar outra vez com as poses da metade 1, use --imagem1 recorte no mesmo comando.")
 
 
 # ---------------------------------------------------------------- sheet
@@ -1302,8 +1252,6 @@ def cmd_sheet(a):
     out = c.out(a.cycle)
     cmd = [sys.executable, os.path.join(NB3_TOOLS, "assemble_sheet.py"), "--perspective", SHEET_PERSPECTIVE.get(c.view, c.view),
            "--archetype", c.arch, "--input-dir", c.p("strips"), "--prefix", c.prefix(a.cycle), "--output", out, "--emit-meta"]
-    if a.lock_head:
-        cmd.append("--lock-head")
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode:
         sys.exit(res.stderr)
@@ -1459,7 +1407,7 @@ def main():
     p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta da ficha")
     p.add_argument("--auto-pitch", action="store_true", help="extrai no pixel medido do desenho, como o original (tiras 16:9)")
     p.add_argument("--sem-snap", action="store_true", help="extração antiga, da imagem como veio, sem o snapper")
-    p.add_argument("--sem-conserto", action="store_true", help="heroic_128: sem os consertos automáticos (cabeça e contorno do sapato)")
+    p.add_argument("--sem-conserto", action="store_true", help="heroic_128: sem devolver o contorno do sapato nem alinhar os quadros")
     p = add("approve", cmd_approve)
     p.add_argument("--aprovada", action="store_true", help="o usuário já viu a folha pronta e disse sim: libera a animação")
     p = add("palette", cmd_palette)
@@ -1469,19 +1417,14 @@ def main():
     p.add_argument("--only-style", action="store_true", help="usa só a paleta do projeto")
     p = add("join", cmd_join, cycle="req")
     p.add_argument("--dir", required=True)
-    p.add_argument("--head", choices=["h0", "h1", "none"], help="de que metade vem a cabeça; padrão: a da ficha (head_half), senão h0")
-    p.add_argument("--head-frame", type=int, help="de que quadro dessa metade vem a cabeça para os 8 quadros;"
-                   " padrão: o da ficha (head_frame), senão 3; 0 = cada quadro com o quadro igual da metade")
-    p.add_argument("--head-rows", type=int, default=HEAD_ROWS, help="linhas do alto que dão a largura da cabeça")
-    p.add_argument("--neck", type=int, help="até quantas linhas abaixo do topo vai a cabeça copiada; padrão: 20 (23 no heroic_128)")
     p = add("detalhe", cmd_detalhe, cycle="req", step="req")
-    p.add_argument("--de", type=int, required=True, help="o quadro bom, de 1 a 4")
-    p.add_argument("--caixa", required=True, help="x0,y0,x1,y1 do detalhe no quadro bom, em pixels do desenho")
-    p.add_argument("--para", required=True, help="os quadros a consertar, como 3,4")
+    p.add_argument("--de", type=int, default=1, help="o quadro da mesma imagem em que o detalhe está certo; padrão: 1")
+    p.add_argument("--para", required=True, help="os quadros em que o detalhe sumiu, como 3,4")
+    p.add_argument("--oque", help='o que sumiu, em inglês, como "the yellow ring of the chest print"')
+    p.add_argument("--caixa", help=argparse.SUPPRESS)          # da versão que copiava a caixa por código
     p = add("mirror", cmd_mirror, cycle="req")
-    p.add_argument("--dir", required=True); p.add_argument("--neck", type=int, help="padrão: 21 (23 no heroic_128)")
+    p.add_argument("--dir", required=True); p.add_argument("--neck", type=int, help=argparse.SUPPRESS)
     p = add("sheet", cmd_sheet, cycle="req")
-    p.add_argument("--lock-head", action="store_true")
     p = add("adopt", cmd_adopt, cycle="req")
     p.add_argument("--edited", required=True)
     p = add("gifs", cmd_gifs, cycle="req")

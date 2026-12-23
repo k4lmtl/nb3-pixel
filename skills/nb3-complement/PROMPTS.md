@@ -51,8 +51,8 @@ O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de aca
 | O site desenhou uma cadeira ou uma mesa | Gere de novo numa conversa nova; se insistir, ponha `zero_en` na ação (`no chair under the character`) |
 | A mão certa, o objeto trocado | Descreva o objeto em `en` com mais detalhe, num objeto próprio (ACOES.md) |
 | A pose de um quadro só saiu errada | `comp.py frame` com um quadro parecido, ou gere a metade de novo |
-| O personagem pisca do quadro 4 para o 5 ou do 8 para o 1 | O `sheet` iguala o que fica parado (passo 9 do SKILL.md). O que se move, como uma espada que mudou de cor, não: descreva em `objetos` e gere a segunda metade de novo |
-| A segunda metade parece outro personagem | Compare com a folha de poses: a que estiver mais longe dela é a que se refaz; a emenda corrige detalhe, não um personagem trocado |
+| O personagem pisca do quadro 4 para o 5 ou do 8 para o 1 | O `sheet` diz que parte de que quadro destoa e escreve o pedido de correção para a mesma conversa (`prompts.part_fix`, passo 9 do SKILL.md). Para um objeto que muda sempre, descreva-o em `objetos` antes de gerar de novo |
+| A segunda metade parece outro personagem | Compare com a folha de poses: a que estiver mais longe dela é a que se refaz; o pedido de correção serve para um detalhe, não para um personagem trocado |
 | O site copia a pose parada (`PARADO`) | Conversa nova; confira se a Imagem 2 foi anexada depois da Imagem 1; se repetir, `prompt --imagem1 recorte` |
 | Roupa ou objeto com cor trocada depois do extract | A cor não está em `palette_hex`: acrescente o hex e rode `comp.py extract` |
 | Detalhe borrado na tira | O site desenhou com pixel mais fino: use a tira `_fina` |

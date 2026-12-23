@@ -1,5 +1,5 @@
-"""O conserto automático do heroic_128, o mesmo da nb3-humanoid: o contorno cinza de um sapato claro some com o fundo na
-extração, e volta aqui. O outro conserto de lá, o da altura da cabeça, não vem: numa ação a cabeça desce de propósito.
+"""O que o extract acerta no heroic_128, como na nb3-humanoid: o contorno cinza de um sapato claro some com o fundo na
+extração, e volta aqui.
 """
 
 import numpy as np
