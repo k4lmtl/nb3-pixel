@@ -13,7 +13,7 @@ Todas as skills leem o mesmo arquivo de estilo do projeto, então personagens, o
 | [`nb3-non-humanoid`](skills/nb3-non-humanoid/) | Criaturas não humanoides (quadrúpedes como cão, gato, porco e raposa; voadores como morcego, pássaro e gavião; aranha; fantasma, fantasma do tamanho de uma pessoa e slime) com parado, mover, correr, atacar, dano e morte, 8 quadros cada, sobre bonecos cinza feitos por código para cada corpo. Começa por uma folha de 4 poses (diagonal, frente, costas e lado). |
 | [`nb3-objects`](skills/nb3-objects/) | Objetos e itens (baú, barril, tocha, poção, ícones de inventário), até 12 numa imagem só, e animações curtas de um objeto (baú abrindo, tocha acesa, moeda girando), de 2 a 6 quadros. |
 | [`nb3-scene`](skills/nb3-scene/) | Cenário como texturas que repetem sem junta: chão, parede em faixas (papel, lambri, rodapé), teto ou topo das paredes, variações (mancha, desgaste) e peças da parede (porta, janela), mais um cômodo de prova com o personagem e o atlas para o jogo, para tilemap top-down 2D e paredes e chão de jogo 3D. Também a cena inteira de um fundo de jogo de lado, pintada de uma vez e separada em camadas de parallax, com prévia animada e cena do Godot (`fundo.py`). |
-| [`nb3-particle`](skills/nb3-particle/) | Efeitos e partículas (veneno, portal, buraco negro, projétil, explosão, cometa, fogo, raio, gelo, cura ou o que o usuário descrever), em 4, 8, 12 ou 16 quadros. Desenha, colore e anima tudo por código, nas cores que combinam com cada efeito, com 15 prontos em qualquer cor e tamanho, e entrega folha, brilho em separado e GIF. Também anima uma imagem de efeito que o usuário já tem e faz partículas soltas para o motor. |
+| [`nb3-particle`](skills/nb3-particle/) | Efeitos e partículas (veneno, portal, buraco negro, projétil, explosão, cometa, fogo, raio, gelo, cura ou o que o usuário descrever), em 4, 8, 12 ou 16 quadros. Desenha, colore e anima tudo por código, nas cores que combinam com cada efeito, com 15 prontos (em 4 ou 8 quadros) em qualquer cor e tamanho, e entrega folha, brilho em separado e GIF. Também anima uma imagem de efeito que o usuário já tem e faz partículas soltas para o motor. |
 
 Próximas, ainda não feitas: cenário isométrico e outras que o jogo pedir. Cada uma entra como uma pasta nova em `skills/`.
 
@@ -73,7 +73,7 @@ nb3-pixel/
 │   ├── nb3-non-humanoid/  SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
 │   ├── nb3-objects/       SKILL.md, PROMPTS.md, cards/, tools/, LICENSE
 │   ├── nb3-scene/         SKILL.md, PROMPTS.md, FUNDO.md, cards/, tools/, LICENSE
-│   └── nb3-particle/      SKILL.md, MANEQUIM.md, IMAGEM.md, EFEITOS.md, manequins/, desenhos/, efeitos/, receitas/, exemplos/, tools/, LICENSE
+│   └── nb3-particle/      SKILL.md, MANEQUIM.md, IMAGEM.md, EFEITOS.md, manequins/, quadros/, desenhos/, efeitos/, receitas/, exemplos/, tools/, LICENSE
 ├── scripts/
 │   └── build_zips.py      um zip por skill, para o claude.ai
 └── README.md

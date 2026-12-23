@@ -1,0 +1,156 @@
+{
+ "buraco_negro": {
+  "cores": {
+   "principal": "neon",
+   "segunda": "eletrico"
+  },
+  "centro": [
+   43.0,
+   25.0
+  ],
+  "rampas": {
+   "principal": [
+    "#1C0524",
+    "#430C52",
+    "#B0127E",
+    "#FF3F8F",
+    "#FFA9C6",
+    "#FFF4F8"
+   ],
+   "segunda": [
+    "#0A0626",
+    "#1D1158",
+    "#2B3FC4",
+    "#2196FF",
+    "#2FF0FF",
+    "#F2FFFF"
+   ]
+  }
+ },
+ "carregar": {
+  "cores": {
+   "principal": "eletrico"
+  },
+  "centro": [
+   30.0,
+   30.0
+  ]
+ },
+ "coleta": {
+  "cores": {
+   "principal": "ouro"
+  },
+  "centro": [
+   40.4,
+   38.5
+  ]
+ },
+ "cometa": {
+  "cores": {
+   "principal": "cometa"
+  },
+  "centro": [
+   69.8,
+   12.8
+  ]
+ },
+ "corte": {
+  "cores": {
+   "principal": "aco"
+  },
+  "centro": [
+   42.3,
+   12.0
+  ]
+ },
+ "cura": {
+  "cores": {
+   "principal": "cura"
+  },
+  "centro": [
+   31.7,
+   37.5
+  ]
+ },
+ "explosao": {
+  "cores": {
+   "principal": "explosao"
+  },
+  "centro": [
+   51.0,
+   38.0
+  ]
+ },
+ "fogo": {
+  "cores": {
+   "principal": "brasa"
+  },
+  "centro": [
+   20.3,
+   38.5
+  ]
+ },
+ "gelo": {
+  "cores": {
+   "principal": "gelo"
+  },
+  "centro": [
+   58.3,
+   40.4
+  ]
+ },
+ "impacto": {
+  "cores": {
+   "principal": "impacto"
+  },
+  "centro": [
+   39.0,
+   34.2
+  ]
+ },
+ "poeira": {
+  "cores": {
+   "principal": "poeira"
+  },
+  "centro": [
+   42.0,
+   8.0
+  ]
+ },
+ "portal": {
+  "cores": {
+   "principal": "portal"
+  },
+  "centro": [
+   36.0,
+   35.0
+  ]
+ },
+ "projetil": {
+  "cores": {
+   "principal": "neon"
+  },
+  "centro": [
+   60.1,
+   19.8
+  ]
+ },
+ "raio": {
+  "cores": {
+   "principal": "raio"
+  },
+  "centro": [
+   40.0,
+   35.1
+  ]
+ },
+ "veneno": {
+  "cores": {
+   "principal": "toxico"
+  },
+  "centro": [
+   39.0,
+   27.0
+  ]
+ }
+}

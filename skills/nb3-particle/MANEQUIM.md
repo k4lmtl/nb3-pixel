@@ -51,7 +51,7 @@ Os pedacinhos (`pedacos`) não precisam de `traco`. No que repete, o que nasce e
 
 ## O traço: `fios`
 
-Sem `quadro_a_quadro`, o desenho é um só, no quadro `cheio`, e o código o move. Os prontos guardam o deles em `desenhos/`; ele vale enquanto as formas do quadro cheio e `fios` forem iguais às do pronto. Mudou, o `make` refaz tudo em fios que seguem cada forma: ao longo da gota e do raio, em volta do arco e da bola, para fora na estrela. Depois acerta a luz (`tools/retoque.py`: branco só no miolo do raio, quina acesa no cristal, fio branco na lâmina). Sem `fios` já funciona; estes campos afinam, no manequim inteiro ou dentro de uma forma (`"fios": {...}`):
+Sem `quadro_a_quadro`, o desenho é um só, no quadro `cheio`, e o código o move. Os prontos, sem mudança no manequim, saem direto dos quadros de `quadros/`. Com a pose mudada, partem do desenho em `desenhos/`; ele vale enquanto as formas do quadro cheio e `fios` forem iguais às do pronto. Mudou, o `make` refaz tudo em fios que seguem cada forma: ao longo da gota e do raio, em volta do arco e da bola, para fora na estrela. Depois acerta a luz (`tools/retoque.py`: branco só no miolo do raio, quina acesa no cristal, fio branco na lâmina). Sem `fios` já funciona; estes campos afinam, no manequim inteiro ou dentro de uma forma (`"fios": {...}`):
 
 | Campo | O que muda |
 |---|---|

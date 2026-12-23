@@ -27,7 +27,7 @@ RAMPAS = {
     "explosao": ["#1F0D0A", "#5E1220", "#C22A1C", "#F57A1C", "#FFCB3A", "#FFF9E2"],
     "cometa": ["#1C0A1C", "#6A1030", "#CF2A2C", "#FF6C22", "#FFB636", "#FFF4C2"],
     "impacto": ["#43200A", "#94540E", "#DE9A12", "#FFD230", "#FFF08C", "#FFFFF6"],
-    "raio": ["#0A1038", "#2A4CC4", "#2E86F0", "#FFD23A", "#FFF29A", "#FFFFFF"],
+    "raio": ["#3C2E00", "#7A5F00", "#C4A200", "#F7E200", "#FFF56A", "#FFFFF0"],
     "toxico": ["#1C0B2C", "#6A34A4", "#3E8A22", "#80D02C", "#CDF25C", "#FAFFDC"],
     "cura": ["#0F3324", "#1E6E3C", "#42B45A", "#98E57C", "#FFE27A", "#FFFCE4"],
     "aco": ["#131A2A", "#40597F", "#5B7698", "#94B2CC", "#D0E4F0", "#FFFFFF"],
@@ -36,7 +36,7 @@ RAMPAS = {
 }
 TONS = 6
 # a cor da luz em volta, quando a média da rampa não serve: o amarelo somado num fundo azulado sai verde-oliva
-BRILHO = {"explosao": "#FF6418", "cometa": "#FF5A20", "brasa": "#FF6A1A", "raio": "#3C8CFF", "cura": "#58DC82", "toxico": "#86DC30"}
+BRILHO = {"explosao": "#FF6418", "cometa": "#FF5A20", "brasa": "#FF6A1A", "raio": "#F5DC1E", "cura": "#58DC82", "toxico": "#86DC30"}
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 

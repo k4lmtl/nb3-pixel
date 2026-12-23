@@ -59,6 +59,7 @@ def _doctor():
         for nome in prontos:
             m = M.le(os.path.join(mq, nome + ".json"))
             tem = (traco.quadro(m, m["cheio"]) >= 0).any() if m.get("quadro_a_quadro") else nome in des and os.path.exists(os.path.join(E.SKILL, "desenhos", nome + ".png"))
+            tem = tem and os.path.exists(os.path.join(E.SKILL, "quadros", nome + ".png"))
             if not tem:
                 return False, f"o efeito {nome} está sem desenho", "baixe a skill de novo"
         return n > 0 and pin > 0 and len(prontos) > 0, f"{len(prontos)} efeitos prontos, {n} em camadas, {pin} receitas para animar uma imagem", "baixe a skill de novo"
@@ -377,6 +378,7 @@ def cmd_particles(a):
 RECEITAS = os.path.join(E.SKILL, "receitas")
 MANEQUINS = os.path.join(E.SKILL, "manequins")
 DESENHOS = os.path.join(E.SKILL, "desenhos")
+QUADROS = os.path.join(E.SKILL, "quadros")
 FUNDO_MANEQUIM = (48, 52, 72)
 
 
@@ -773,6 +775,43 @@ def desenho_de(m, cores, size=None):
     return q, enc, bool(ap)
 
 
+def prontos_de(m, cores, n, size=None):
+    """(quadros, centro) do pronto, já desenhados um a um, se o manequim é igual ao dele e são 4 ou 8 quadros; senão, None."""
+    p, o = os.path.join(QUADROS, "quadros.json"), os.path.join(MANEQUINS, m["nome"] + ".json")
+    lista = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    if m["nome"] not in lista or not os.path.exists(o):
+        return None
+    igual = lambda x: {k: v for k, v in x.items() if k not in ("cores", "duracao", "brilho", "titulo", "movimento", "_path")}
+    if igual(M.le(o)) != igual(m):
+        return None
+    if n not in (4, 8):
+        raise SystemExit("os 15 prontos têm 4 ou 8 quadros. Para 12 ou 16, mude o manequim.json: o efeito é redesenhado")
+    x = lista[m["nome"]]
+    f = np.asarray(Image.open(os.path.join(QUADROS, m["nome"] + ".png")).convert("RGBA")).copy()
+    f[f[..., 3] == 0] = 0
+    w, c = f.shape[1] // 8, list(x["centro"])
+    if list(cores.values()) != list(x["cores"].values()):
+        dele, v = x.get("rampas") or x["cores"], list(cores.values())
+        if len(v) > len(dele):                                             # duas cores num desenho de uma: a divisa é a mesma em todos os quadros
+            a, b = C.recolore(f, dele, {"principal": v[0]}), C.recolore(f, dele, {"principal": v[1]})
+            i = int(np.argmax([(f[:, k * w:k * w + w, 3] > 0).sum() for k in range(8)]))
+            o8 = f[:, i * w:i * w + w]
+            meio = longe_do_miolo(o8[..., 3] > 0, c)[1]
+            m2 = np.concatenate([longe_do_miolo(f[:, k * w:k * w + w, 3] > 0, c, meio)[0] for k in range(8)], 1)
+            f = np.where(m2[..., None], b, a)
+        else:
+            f = C.recolore(f, dele, cores)
+    qs = [f[:, k * w:k * w + w] for k in range(8)]
+    if size:
+        g = size / max(1 + max(np.ptp(b) for b in np.nonzero(q[..., 3])) for q in qs)
+        qs, fy, fx = zip(*[Z.muda_tamanho(q, g) for q in qs])
+        c = [c[0] * fx[0], c[1] * fy[0]]
+    if n == 4:
+        qs = [qs[int(t)] for t in M.horas(m, 4)] if m["repete"] or m.get("quadros_4") else [qs[int(round(t))] for t in M.horas(m, 4)]
+    f = 8 + max(qs[0].shape[:2]) // 3                                      # lugar para o brilho em volta
+    return [np.pad(q, ((f, f), (f, f), (0, 0))) for q in qs], (c[0] + f, c[1] + f)
+
+
 def cmd_make(a):
     """Desenho, cor e animação de um efeito, de uma vez."""
     d = pasta_de(a.effect)
@@ -813,7 +852,12 @@ def cmd_make(a):
     e = {"duracao": m.get("duracao") or (800 if m["repete"] else 640), "brilho": m.get("brilho") or {"raio": 0.2, "forca": 1.7}, **e, "repete": m["repete"]}
     os.makedirs(os.path.join(d, "partes"), exist_ok=True)
     tam, cl = e.get("tamanho"), None
-    if m.get("quadro_a_quadro"):
+    ja = prontos_de(m, e["cores"], n, tam)
+    if ja:
+        (qs, c), meio, como = ja, None, "os quadros do pronto"
+        i = int(np.argmin([abs(t - m["cheio"]) for t in M.horas(m, n)]))
+        cheio, cl = qs[i], None if m["repete"] else 0
+    elif m.get("quadro_a_quadro"):
         k = (m.get("fios") or {}).get("grade", (112, 63))[0] / M.GRADE[0]
         if tam:
             T = TR.limites(m, 1, k, [m["cheio"]])[1][0]
