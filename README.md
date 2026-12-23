@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/capa.gif" width="768" alt="Um personagem de 128 px anda por uma caverna, passa por um caixote, tochas, um baú e um vaso, e chega a um portal azul e roxo">
+  <img src="docs/img/capa.gif" width="768" alt="Uma menina de cabelo preto, suéter azul e mochila anda por uma caverna, passa por um caixote, tochas, um baú e um vaso, e chega a um portal azul e roxo">
 </p>
 
 <p align="center">
