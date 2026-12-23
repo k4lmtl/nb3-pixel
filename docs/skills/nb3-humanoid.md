@@ -2,7 +2,7 @@
 
 [← Voltar ao início](../../README.md) · [Todas as skills](README.md)
 
-<img src="../img/nb3-humanoid.gif" width="480" alt="Quatro personagens nos tamanhos 32, 48, 64 e 128 px, o último andando">
+<img src="../img/nb3-humanoid.gif" width="480" alt="Quatro personagens andando, nos tamanhos 32, 48, 64 e 128 px">
 
 `nb3-humanoid`
 
@@ -41,7 +41,11 @@ O lado esquerdo é o espelho do direito e não gasta imagem. Em 8 direções sã
 
 ## O que já foi testado
 
-A folha de 4 poses, nos 4 tamanhos, e o andar na diagonal em 128 px. As outras direções, tamanhos e animações usam o mesmo texto, mas ainda não passaram pelo site com o método atual.
+A folha de 4 poses e o andar na diagonal, nos 4 tamanhos, com um personagem em cada. São os quatro da imagem acima.
+
+Em 32, 48 e 64 px, o pedido do andar levou ajustes à mão: manequins em xadrez, com 1 quadradinho por pixel, e a conta de pixels de cada parte do corpo. Mesmo assim, cada personagem precisou de uma correção no Gemini, como um chapéu com pixel maior que o corpo ou uma faixa de cabelo que afinava em alguns quadros.
+
+As outras direções, correr e ficar parado ainda não passaram pelo site com o método atual.
 
 ## Limites
 

@@ -31,7 +31,7 @@ Toque numa imagem para abrir a página da skill.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-humanoid.md"><img src="docs/img/nb3-humanoid.gif" width="100%" alt="Quatro personagens lado a lado, nos tamanhos 32, 48, 64 e 128 px, o último andando"></a><br>
+      <a href="docs/skills/nb3-humanoid.md"><img src="docs/img/nb3-humanoid.gif" width="100%" alt="Quatro personagens andando lado a lado, nos tamanhos 32, 48, 64 e 128 px"></a><br>
       <strong><a href="docs/skills/nb3-humanoid.md">Personagens</a></strong> · <code>nb3-humanoid</code><br>
       Andar, correr e ficar parado, em 4 ou 8 direções.
     </td>
@@ -202,7 +202,7 @@ O conjunto é novo. Esta tabela diz o que já passou pelo site do Gemini de verd
 
 | Skill | Já testado | Ainda não |
 | :- | :- | :- |
-| `nb3-humanoid` | folha de 4 poses em 32, 48, 64 e 128 px; andar na diagonal em 128 px | o método atual nas outras direções, tamanhos e animações |
+| `nb3-humanoid` | folha de 4 poses e andar na diagonal, em 32, 48, 64 e 128 px | as outras direções, correr e ficar parado |
 | `nb3-complement` | brindar em 64 px; acenar na diagonal em 128 px | as outras ações no personagem (os 31 manequins já saem prontos) |
 | `nb3-non-humanoid` | folha de 4 poses das 11 criaturas de exemplo | as animações com o método atual, que usa a folha inteira |
 | `nb3-objects-beta` | folhas de objetos e de ícones | animações com o método atual; por isso ainda é **beta** |
