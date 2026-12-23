@@ -81,9 +81,9 @@ Toque numa imagem para abrir a página da skill.
 
 ### Qual skill usar
 
-Você não precisa decorar os nomes: descreva o que quer, e o Claude escolhe. A tabela ajuda a saber quanto trabalho cada pedido dá, porque cada imagem do Gemini é uma que você gera no site.
+Você não precisa decorar os nomes: descreva o que quer, e o Claude escolhe. A tabela ajuda a saber quanto trabalho cada pedido dá, porque cada imagem do Gemini é uma que você gera no site. A conta é sem refazer nenhuma.
 
-| Eu quero... | Skill | Imagens no Gemini, se nenhuma for refeita |
+| Eu quero... | Skill | Imagens no Gemini |
 | :- | :- | :- |
 | um personagem que anda | `nb3-humanoid` | 1 folha de poses, mais 3 a 6 para andar em 4 lados |
 | esse personagem lutando, pescando, sentado | `nb3-complement` | 1 ou 2 por direção; até 4 em 128 px com arma comprida |
@@ -100,21 +100,16 @@ Todas leem o mesmo arquivo de estilo do seu jogo, o `pixel_estilo.json`. Por iss
 
 <table>
   <tr>
-    <td width="33%" valign="top">
-      <img src="docs/img/passo-1.png" width="100%" alt="Quatro manequins cinza em poses de andar, sobre fundo magenta"><br>
-      <strong>1. O Claude prepara</strong><br>
-      Ele entrega o prompt pronto e as imagens que vão junto, como os manequins que mostram cada pose.
-    </td>
-    <td width="33%" valign="top">
-      <img src="docs/img/passo-2.png" width="100%" alt="O personagem desenhado pelo Gemini nas mesmas quatro poses, sobre fundo magenta"><br>
-      <strong>2. Você gera no Gemini</strong><br>
-      Numa conversa nova do site, anexe as imagens, cole o prompt e mande o resultado de volta.
-    </td>
-    <td width="33%" valign="top">
-      <img src="docs/img/passo-3.gif" width="100%" alt="O personagem andando, já recortado do fundo"><br>
-      <strong>3. O Claude monta</strong><br>
-      Ele confere, tira o fundo, acerta o pixel e as cores e entrega a folha e o GIF. Se algo saiu errado, diz o quê.
-    </td>
+    <td width="50%"><img src="docs/img/passo-1.png" width="100%" alt="Quatro manequins cinza em poses de andar, sobre fundo magenta"></td>
+    <td width="50%"><strong>1. O Claude prepara</strong><br>Ele entrega o prompt pronto e as imagens que vão junto, como os manequins que mostram cada pose.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/img/passo-2.png" width="100%" alt="O personagem desenhado pelo Gemini nas mesmas quatro poses, sobre fundo magenta"></td>
+    <td width="50%"><strong>2. Você gera no Gemini</strong><br>Numa conversa nova do site, anexe as imagens, cole o prompt e mande o resultado de volta ao Claude.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/img/passo-3.gif" width="100%" alt="O personagem andando, já recortado do fundo"></td>
+    <td width="50%"><strong>3. O Claude monta</strong><br>Ele confere, tira o fundo, acerta o pixel e as cores e entrega a folha e o GIF. Se algo saiu errado, diz o quê.</td>
   </tr>
 </table>
 
@@ -169,28 +164,33 @@ Quer uma skill só, atualizar, remover, ou algo deu errado? Veja [Instalação e
 Comece por um efeito. Ele não usa o Gemini, então já mostra se a instalação deu certo:
 
 ```text
-Faça um portal em pixel art, em azul e roxo, para o meu jogo.
+Faça um portal em pixel art,
+em azul e roxo, para o meu jogo.
 ```
 
 Você recebe um GIF e a folha de sprites. Depois, faça o seu primeiro personagem:
 
 ```text
-Quero criar um personagem em pixel art de 64 px, visto de cima, andando em 4 direções.
-Ele é um carteiro de boné vermelho e bolsa de couro. O jogo é calmo e colorido.
+Quero um personagem em pixel art de 64 px,
+visto de cima, andando em 4 direções.
+É um carteiro de boné vermelho e bolsa de couro.
+O jogo é calmo e colorido.
 ```
 
 O Claude confirma as cores e o rosto e entrega o primeiro prompt. Daí em diante, é seguir a conversa. Outros pedidos para copiar:
 
 ```text
-Faça esse carteiro acenar e também dormir sentado.
+Faça esse carteiro acenar e depois dormir.
 ```
 
 ```text
-Preciso de ícones de inventário de 24 px: carta, chave, moeda, maçã e lanterna.
+Preciso de ícones de inventário de 24 px:
+carta, chave, moeda, maçã e lanterna.
 ```
 
 ```text
-Crie o fundo de uma floresta para um jogo de plataforma, com 4 camadas de parallax.
+Crie o fundo de uma floresta, com 4 camadas
+de parallax, para um jogo de plataforma.
 ```
 
 > [!TIP]
