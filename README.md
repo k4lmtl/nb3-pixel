@@ -94,7 +94,7 @@ Você não precisa decorar os nomes: descreva o que quer, e o Claude escolhe. A 
 | que a luz do jogo dê volume ao sprite | `nb3-light` | nenhuma |
 | decidir o visual do jogo antes de começar | `nb3-bible` | nenhuma |
 
-Todas leem o mesmo arquivo de estilo do seu jogo, o `pixel_estilo.json`. Por isso personagem, objeto, cenário e efeito saem com o mesmo pixel, o mesmo contorno e as mesmas cores. [Como o estilo funciona](docs/estilo.md).
+As skills que desenham leem o mesmo arquivo de estilo do seu jogo, o `pixel_estilo.json`. Por isso personagem, objeto, cenário e efeito saem com o mesmo pixel, o mesmo contorno e as mesmas cores. [Como o estilo funciona](docs/estilo.md).
 
 ## Como funciona
 
