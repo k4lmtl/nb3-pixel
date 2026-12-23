@@ -43,7 +43,7 @@ O lado esquerdo é o espelho do direito e não gasta imagem. Em 8 direções sã
 
 A folha de 4 poses e o andar na diagonal, nos 4 tamanhos, com um personagem em cada. São os quatro da imagem acima.
 
-Em 32, 48 e 64 px, o pedido do andar levou ajustes à mão: manequins em xadrez, com 1 quadradinho por pixel, e a conta de pixels de cada parte do corpo. Mesmo assim, cada personagem precisou de uma correção no Gemini, como um chapéu com pixel maior que o corpo ou uma faixa de cabelo que afinava em alguns quadros.
+Em 32, 48 e 64 px, o pedido do andar levou ajustes à mão: manequins em xadrez, com 1 quadradinho por pixel, e a conta de pixels de cada parte do corpo. Mesmo assim, cada personagem precisou de uma ou duas correções no Gemini, como um chapéu com pixel maior que o corpo ou um cabelo que encolhia em alguns quadros.
 
 As outras direções, correr e ficar parado ainda não passaram pelo site com o método atual.
 
