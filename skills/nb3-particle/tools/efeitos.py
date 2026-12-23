@@ -14,9 +14,9 @@ QUADROS = (4, 8, 12, 16)
 LADO = (8, 128)
 
 MODELO = {
-    "nome": "", "titulo": "", "en": "", "w": 48, "h": 48, "centro": [0.5, 0.5], "quadros": 8, "duracao": 640, "repete": True,
+    "nome": "", "titulo": "", "w": 48, "h": 48, "centro": [0.5, 0.5], "quadros": 8, "duracao": 640, "repete": True,
     "cores": {"principal": "brasa", "segunda": "violeta"}, "brilho": {"raio": 0.14, "forca": 0.8}, "contorno": False,
-    "regras": [], "regras_en": [], "momentos_en": [], "aceita": [], "camadas": [],
+    "regras": [], "aceita": [], "camadas": [],
 }
 # o que cada camada aceita além de tipo, cor, cor2, mistura, contraste, tons, luz, ini, fim, x, y e semente
 CAMPOS = {

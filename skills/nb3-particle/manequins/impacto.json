@@ -10,38 +10,38 @@
   5
  ],
  "movimento": "bate num quadro, a estrela encolhe e a onda se abre",
- "pintura": {
-  "en": "a powerful hit flash seen from the front",
-  "cores": {"principal": "impacto"},
-  "duracao": 560,
-  "partes": {
-   "onda": "a thick ring of compressed air and light around the burst, with torn, streaky edges",
-   "estrela larga": "a wide jagged burst of energy behind the flash",
-   "estrela longa": "four long, sharp points of light, up, down, left and right",
-   "miolo": "the blinding center of the hit",
-   "lascas": "small bright chips thrown outward"
-  },
-  "energia": {"partes": {"onda": "a broken ring of shock around the burst, made of short curved strands with torn ends, dark between them", "lascas": "splinters thrown outward, each one a single flat color"}, "en": "a powerful hit flash seen from the front"}
+ "cores": {
+  "principal": "impacto"
  },
- "fios": {"en": "a powerful hit flash seen from the front", "materia": "light", "onde_cor": ["The center and the long points are white. Yellow is most of the burst, and bronze is for the ring of shock and the gaps."]},
+ "duracao": 560,
+ "brilho": {
+  "raio": 0.2,
+  "forca": 1.7
+ },
+ "fios": {
+  "soltas": 18,
+  "retalhos": true,
+  "furos": 0.12
+ },
  "partes": [
-  {"nome": "onda", "nome_en": "shock ring", "tom": 2, "formas": [
-    {"forma": "arco", "c": [0, 0], "r": {"1": 24, "2": 32, "3": 39, "4": 44}, "esp": {"1": 16, "2": 12, "3": 9, "4": 7}, "de": 1, "ate": 4.4},
-    {"forma": "arco", "c": [0, 0], "r": {"4": 44, "5": 48, "7": 52}, "esp": {"4": 8, "5": 6.5, "7": 2.5}, "a0": {"4": 20, "7": 48}, "a1": {"4": 110, "7": 82}, "ponta": 0.6, "de": 4.5},
-    {"forma": "arco", "c": [0, 0], "r": {"4": 44, "5": 48, "7": 52}, "esp": {"4": 8, "5": 6.5, "7": 2.5}, "a0": {"4": 110, "7": 138}, "a1": {"4": 200, "7": 172}, "ponta": 0.6, "de": 4.5},
-    {"forma": "arco", "c": [0, 0], "r": {"4": 44, "5": 48, "7": 52}, "esp": {"4": 8, "5": 6.5, "7": 2.5}, "a0": {"4": 200, "7": 228}, "a1": {"4": 290, "7": 262}, "ponta": 0.6, "de": 4.5},
-    {"forma": "arco", "c": [0, 0], "r": {"4": 44, "5": 48, "7": 52}, "esp": {"4": 8, "5": 6.5, "7": 2.5}, "a0": {"4": 290, "7": 318}, "a1": {"4": 380, "7": 352}, "ponta": 0.6, "de": 4.5}
+  {"nome": "onda", "tom": 2, "formas": [
+    {"forma": "arco", "c": [0, 0], "r": {"1": 33, "2": 39, "4": 45, "7": 49}, "esp": {"1": 7, "2": 7, "4": 5, "7": 2}, "a0": {"1": -72, "4": -67, "7": -57}, "a1": {"1": -22, "4": -27, "7": -37}, "ponta": 0.7, "de": 1, "fios": {"rasga": 0.8}},
+    {"forma": "arco", "c": [0, 0], "r": {"1": 35, "2": 41, "4": 47, "7": 50}, "esp": {"1": 7, "2": 7, "4": 5, "7": 2}, "a0": {"1": 8, "4": 14, "7": 25}, "a1": {"1": 66, "4": 60, "7": 49}, "ponta": 0.7, "de": 1, "fios": {"rasga": 0.8}},
+    {"forma": "arco", "c": [0, 0], "r": {"1": 31, "2": 37, "4": 43, "7": 47}, "esp": {"1": 7, "2": 7, "4": 5, "7": 2}, "a0": {"1": 98, "4": 101, "7": 108}, "a1": {"1": 132, "4": 129, "7": 122}, "ponta": 0.7, "de": 1, "fios": {"rasga": 0.8}},
+    {"forma": "arco", "c": [0, 0], "r": {"1": 34, "2": 40, "4": 46, "7": 50}, "esp": {"1": 7, "2": 7, "4": 5, "7": 2}, "a0": {"1": 152, "4": 158, "7": 171}, "a1": {"1": 214, "4": 208, "7": 195}, "ponta": 0.7, "de": 1, "fios": {"rasga": 0.8}},
+    {"forma": "arco", "c": [0, 0], "r": {"1": 36, "2": 42, "4": 47, "7": 50}, "esp": {"1": 7, "2": 7, "4": 5, "7": 2}, "a0": {"1": 236, "4": 239, "7": 244}, "a1": {"1": 262, "4": 259, "7": 254}, "ponta": 0.7, "de": 1, "fios": {"rasga": 0.8}}
   ]},
-  {"nome": "estrela larga", "nome_en": "wide burst", "tom": 3, "formas": [
-    {"forma": "estrela", "c": [0, 0], "r0": {"0": 8, "1": 16, "2": 15, "3": 11, "5": 0}, "r1": {"0": 18, "1": 36, "2": 34, "3": 25, "5": 0}, "n": 9, "ang": 10, "ate": 5}
+  {"nome": "estrela larga", "tom": 3, "formas": [
+    {"forma": "estrela", "c": [0, 0], "r0": {"0": 7, "1": 13, "2": 12, "3": 9, "5": 0}, "r1": {"0": 18, "1": 29, "2": 28, "3": 22, "5": 0}, "n": 7, "ang": 14, "fina": 1.3, "ate": 5, "fios": {"rasga": 0.7}},
+    {"forma": "estrela", "c": [0, 0], "r0": {"0": 5, "1": 9, "2": 8, "3": 6, "5": 0}, "r1": {"0": 22, "1": 40, "2": 37, "3": 27, "5": 0}, "n": 3, "ang": 40, "fina": 1.8, "ate": 5, "fios": {"rasga": 0.7}}
   ]},
-  {"nome": "estrela longa", "nome_en": "long cross flash", "tom": 4, "formas": [
-    {"forma": "estrela", "c": [0, 0], "r0": {"0": 6, "1": 11, "2": 9, "3": 6, "5": 1}, "r1": {"0": 28, "1": 47, "2": 42, "3": 30, "5": 6}, "n": 4, "fina": 2.6, "ate": 5}
+  {"nome": "estrela longa", "tom": 4, "formas": [
+    {"forma": "estrela", "c": [0, 0], "r0": {"0": 6, "1": 11, "2": 9, "3": 6, "4": 4, "5": 2.4}, "r1": {"0": 28, "1": 47, "2": 42, "3": 30, "4": 20, "5": 14}, "n": 4, "fina": 2.6, "ate": 5}
   ]},
-  {"nome": "miolo", "nome_en": "white center", "tom": 5, "formas": [
-    {"forma": "bola", "c": [0, 0], "r": {"0": 9, "1": 12, "2": 9, "3": 5, "4": 2}, "ate": 4}
+  {"nome": "miolo", "tom": 5, "formas": [
+    {"forma": "bola", "c": [0, 0], "r": {"0": 9, "1": 12, "2": 9, "3": 5, "4": 2}, "ate": 4, "fios": {"radial": true, "longo": 7, "contraste": 0.6, "rasga": 0.8}}
   ]},
-  {"nome": "lascas", "nome_en": "flying chips", "tom": 5, "formas": [
+  {"nome": "lascas", "tom": 5, "claras": true, "formas": [
     {"forma": "pedacos", "n": 12, "modo": "fora", "r": [20, 60], "tam": [2, 4], "de": 1, "semente": 5}
   ]}
  ]

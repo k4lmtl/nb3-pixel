@@ -27,10 +27,10 @@ RAMPAS = {
     "explosao": ["#1F0D0A", "#5E1220", "#C22A1C", "#F57A1C", "#FFCB3A", "#FFF9E2"],
     "cometa": ["#1C0A1C", "#6A1030", "#CF2A2C", "#FF6C22", "#FFB636", "#FFF4C2"],
     "impacto": ["#43200A", "#94540E", "#DE9A12", "#FFD230", "#FFF08C", "#FFFFF6"],
-    "raio": ["#0A1038", "#1C3AA6", "#2E86F0", "#FFD23A", "#FFF29A", "#FFFFFF"],
-    "toxico": ["#1C0B2C", "#46206E", "#3E8A22", "#80D02C", "#CDF25C", "#FAFFDC"],
+    "raio": ["#0A1038", "#2A4CC4", "#2E86F0", "#FFD23A", "#FFF29A", "#FFFFFF"],
+    "toxico": ["#1C0B2C", "#6A34A4", "#3E8A22", "#80D02C", "#CDF25C", "#FAFFDC"],
     "cura": ["#0F3324", "#1E6E3C", "#42B45A", "#98E57C", "#FFE27A", "#FFFCE4"],
-    "aco": ["#131A2A", "#2F405E", "#5B7698", "#94B2CC", "#D0E4F0", "#FFFFFF"],
+    "aco": ["#131A2A", "#40597F", "#5B7698", "#94B2CC", "#D0E4F0", "#FFFFFF"],
     "portal": ["#0C0A2A", "#2C1B7C", "#6E38DC", "#34B6F2", "#B2E6FF", "#F4FDFF"],
     "sombra": ["#0B0812", "#1C1230", "#33204E", "#523472", "#7C559C", "#B892CC"],
 }
@@ -84,7 +84,7 @@ def de_lab(lab):
 
 
 def recolore(q, de, para):
-    """A pintura q (RGBA) das rampas 'de' para as rampas 'para': cada cor vai para o mesmo degrau da rampa nova, e a que cai entre dois
+    """A figura q (RGBA) das rampas 'de' para as rampas 'para': cada cor vai para o mesmo degrau da rampa nova, e a que cai entre dois
     degraus fica entre os mesmos dois. O preto puro (um núcleo) continua preto."""
     ra, rb = [para_lab(rampa(v)) for v in de.values()], [rampa(v) for v in para.values()]
     q = q.copy()

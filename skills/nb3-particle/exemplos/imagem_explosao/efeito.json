@@ -1,0 +1,24 @@
+{
+ "nome": "imagem_explosao",
+ "titulo": "Explosão no auge, exemplo pronto",
+ "tipo": "imagem",
+ "quadros": 8,
+ "duracao": 720,
+ "repete": false,
+ "brilho": {
+  "raio": 0.14,
+  "forca": 0.9
+ },
+ "clarao": true,
+ "fumaca": "fumaca",
+ "regras": [
+  "a imagem é o auge: o maior e o mais claro",
+  "o clarão dura um quadro só",
+  "os gomos do fogo andam para fora sem girar, esfriam do amarelo ao vinho e viram fumaça, com um buraco que cresce do meio",
+  "as fagulhas voam mais longe e encolhem"
+ ],
+ "partes": [
+  {"nome": "fogo", "papel": "corpo", "fim": "gomos", "onde": {"resto": true}},
+  {"nome": "fagulhas", "papel": "soltas", "fim": "voa", "alcance": 0.4, "peso": 0.08, "onde": {"soltas": true}}
+ ]
+}

@@ -9,46 +9,48 @@
   3,
   5
  ],
- "movimento": "desce num quadro, bate no chão e se apaga de cima para baixo",
- "pintura": {
-  "en": "a lightning bolt striking straight down, splashing where it lands",
-  "cores": {"principal": "raio"},
-  "duracao": 640,
-  "partes": {
-   "halo do chão": "a flat pool of light on the ground where the bolt hits",
-   "galhos": "thin forked branches leaving the bolt",
-   "fumacinha": "small puffs of smoke",
-   "raio": "one thick jagged bolt coming down, its edges crackling with tiny forks",
-   "miolo": "a thin line of pure white light running inside the bolt",
-   "batida": "a spiky splash of electricity where it hits the ground",
-   "faíscas": "electric sparks bouncing up from the ground"
-  },
-  "energia": {"partes": {"fumacinha": "small torn puffs of dark energy", "raio": "one thick jagged bolt coming down, made of 2 or 3 strands that split and rejoin, with tiny forks snapping off its edges"}, "en": "a lightning bolt striking straight down, splashing where it lands"}
+ "movimento": "desce num quadro, bate no chão, os galhos se partem, a eletricidade corre pelo chão e o raio se apaga de cima para baixo",
+ "cores": {
+  "principal": "raio"
  },
- "fios": {"en": "a lightning bolt striking straight down, splashing where it lands", "materia": "lightning", "onde_cor": ["The bolt is pure white inside, with yellow right around it. Blue is for its outer edges and the forks. The splash on the ground mixes blue strands with yellow ones."]},
+ "duracao": 640,
+ "brilho": {
+  "raio": 0.2,
+  "forca": 1.7
+ },
+ "fios": {
+  "soltas": 14,
+  "furos": 0.01,
+  "rasga": 0.55
+ },
  "partes": [
-  {"nome": "halo do chão", "nome_en": "ground flash", "tom": 2, "formas": [
-    {"forma": "bola", "c": [-3, 30], "r": {"1": [34, 9], "2": [38, 9], "3": [30, 6], "4": [20, 4], "5": [14, 3], "7": [7, 1.5]}, "de": 1}
+  {"nome": "halo do chão", "tom": 3, "claras": true, "formas": [
+    {"forma": "raio", "pts": [[-3, 30], [-15, 26], [-24, 32], [-32, 27], [-48, 31]], "largo": {"1": [6, 2], "3": [3, 1.5], "6": [1.5, 1]}, "mostra": {"1": [0, 1], "2": [0, 1], "3": [0.25, 1], "4": [0.45, 1], "5": [0.65, 1], "6": [0.85, 1]}, "de": 1, "ate": 6},
+    {"forma": "raio", "pts": [[-3, 30], [10, 33], [17, 27], [28, 33], [42, 28]], "largo": {"1": [6, 2], "3": [3, 1.5], "6": [1.5, 1]}, "mostra": {"1": [0, 1], "2": [0, 1], "3": [0.25, 1], "4": [0.45, 1], "5": [0.65, 1], "6": [0.85, 1]}, "de": 1, "ate": 6},
+    {"forma": "raio", "pts": [[-3, 31], [-12, 37], [-18, 42], [-34, 41]], "largo": {"1": [5, 2], "3": [3, 1.5], "6": [1.5, 1]}, "mostra": {"1": [0, 1], "2": [0, 1], "3": [0.25, 1], "4": [0.45, 1], "5": [0.65, 1], "6": [0.85, 1]}, "de": 1, "ate": 6},
+    {"forma": "raio", "pts": [[-3, 31], [8, 38], [15, 42], [27, 40]], "largo": {"1": [5, 2], "3": [3, 1.5], "6": [1.5, 1]}, "mostra": {"1": [0, 1], "2": [0, 1], "3": [0.25, 1], "4": [0.45, 1], "5": [0.65, 1], "6": [0.85, 1]}, "de": 1, "ate": 6}
   ]},
-  {"nome": "fumacinha", "nome_en": "thin smoke", "tom": 1, "formas": [
+  {"nome": "fumacinha", "tom": 1, "formas": [
     {"forma": "bola", "c": {"3": [-7.5, 25], "7": [-14.700000000000001, 7]}, "r": {"3": 3, "5": 7, "7": 3.15}, "de": 3},
     {"forma": "bola", "c": {"3": [-1.5, 25], "7": [0.9000000000000004, -1]}, "r": {"3": 3, "5": 8, "7": 3.6}, "de": 3},
     {"forma": "bola", "c": {"3": [3.0, 25], "7": [12.600000000000001, 9]}, "r": {"3": 3, "5": 6, "7": 2.7}, "de": 3}
   ]},
-  {"nome": "galhos", "nome_en": "side branches", "tom": 3, "formas": [
-    {"forma": "raio", "pts": [[-3, -18], [-20, -6], [-15, -2], [-29, 12]], "largo": {"1": [7, 2], "2": [4, 1], "3": [1, 1]}, "de": 1, "ate": 2.6},
-    {"forma": "raio", "pts": [[0, 2], [16, 9], [12, 14], [25, 23]], "largo": {"1": [7, 2], "2": [4, 1], "3": [1, 1]}, "de": 1, "ate": 2.6}
+  {"nome": "galhos", "tom": 3, "claras": true, "formas": [
+    {"forma": "raio", "pts": [[-6, -27], [-22, -20], [-18, -14], [-38, -3], [-34, 3], [-44, 10]], "largo": {"1": [5.5, 1.8], "2": [3.8499999999999996, 1], "3": [1, 1]}, "mostra": {"1": [0, 1], "2": [0.2, 1], "3": [0.6, 1]}, "de": 1, "ate": 3},
+    {"forma": "raio", "pts": [[-25, -10], [-24, 0], [-30, 6]], "largo": {"1": [3, 1.4], "2": [2.0999999999999996, 1], "3": [1, 1]}, "mostra": {"1": [0, 1], "2": [0.2, 1], "3": [0.6, 1]}, "de": 1, "ate": 3},
+    {"forma": "raio", "pts": [[3, 0], [19, 3], [15, 9], [34, 15]], "largo": {"1": [5.5, 1.8], "2": [3.8499999999999996, 1], "3": [1, 1]}, "mostra": {"1": [0, 1], "2": [0.2, 1], "3": [0.6, 1]}, "de": 1, "ate": 3},
+    {"forma": "raio", "pts": [[7, -36], [16, -32], [14, -28]], "largo": {"1": [3, 1.4], "2": [2.0999999999999996, 1], "3": [1, 1]}, "mostra": {"1": [0, 1], "2": [0.2, 1], "3": [0.6, 1]}, "de": 1, "ate": 3}
   ]},
-  {"nome": "raio", "nome_en": "main bolt", "tom": 4, "formas": [
-    {"forma": "raio", "pts": [[6, -46], [-7, -26], [5, -20], [-9, 0], [4, 4], [-3, 27]], "largo": {"0": [3, 2], "1": [13, 17], "2": [10, 14], "3": [6, 9], "4": [5, 8], "5": [4, 7], "6": [3, 4]}, "mostra": {"0": [0, 0.55], "1": [0, 1], "2": [0, 1], "3": [0, 1], "4": [0.25, 1], "5": [0.58, 1], "6": [0.85, 1]}, "ate": 6}
+  {"nome": "raio", "tom": 4, "formas": [
+    {"forma": "raio", "pts": [[8, -46], [-6, -27], [5, -23], [-10, -4], [3, 0], [-6, 13], [-3, 28]], "largo": {"0": [3, 2], "1": [9.5, 8], "2": [7, 7], "3": [5, 6], "4": [4, 5], "5": [4, 5], "6": [3, 4]}, "mostra": {"0": [0, 0.55], "1": [0, 1], "2": [0, 1], "3": [0, 1], "4": [0.25, 1], "5": [0.58, 1], "6": [0.85, 1]}, "ate": 5, "fios": {"rasga": 0.45, "luz": 0.15}}
   ]},
-  {"nome": "miolo", "nome_en": "white core", "tom": 5, "formas": [
-    {"forma": "raio", "pts": [[6, -46], [-7, -26], [5, -20], [-9, 0], [4, 4], [-3, 27]], "largo": {"0": [1, 1], "1": [5, 8], "2": [4, 6], "3": [2, 3], "4": [2, 3], "5": [1, 2]}, "mostra": {"0": [0, 0.55], "1": [0, 1], "2": [0, 1], "3": [0, 1], "4": [0.25, 1], "5": [0.58, 1], "6": [0.85, 1]}, "ate": 5}
+  {"nome": "miolo", "tom": 5, "formas": [
+    {"forma": "raio", "pts": [[8, -46], [-6, -27], [5, -23], [-10, -4], [3, 0], [-6, 13], [-3, 28]], "largo": {"0": [1, 1], "1": [4.6, 4.2], "2": [3.5, 3.5], "3": [2, 2.5], "4": [2, 2.5], "5": [1, 2]}, "mostra": {"0": [0, 0.55], "1": [0, 1], "2": [0, 1], "3": [0, 1], "4": [0.25, 1], "5": [0.58, 1], "6": [0.85, 1]}, "ate": 5, "fios": {"rasga": 0.1, "luz": 0.0, "contraste": 0.5}}
   ]},
-  {"nome": "batida", "nome_en": "impact burst", "tom": 4, "formas": [
-    {"forma": "estrela", "c": [-3, 28], "r0": {"1": 9, "2": 10, "3": 6, "4": 2}, "r1": {"1": 19, "2": 21, "3": 15, "4": 6}, "n": 9, "de": 1, "ate": 4}
+  {"nome": "batida", "tom": 4, "formas": [
+    {"forma": "estrela", "c": [-3, 29], "r0": {"1": 7, "2": 8, "3": 5, "4": 2}, "r1": {"1": 18, "2": 20, "3": 14, "4": 6}, "n": 7, "ang": -90, "de": 1, "ate": 4, "fios": {"rasga": 0.7}}
   ]},
-  {"nome": "faíscas", "nome_en": "sparks", "tom": 5, "formas": [
+  {"nome": "faíscas", "tom": 5, "claras": true, "formas": [
     {"forma": "pedacos", "n": 11, "modo": "fora", "r": [12, 42], "tam": [2, 4], "c": [-3, 27], "dir": -90, "abre": 170, "peso": 16, "de": 1, "ate": 7, "semente": 2}
   ]}
  ]

@@ -10,6 +10,14 @@
   6
  ],
  "movimento": "clarão, cresce até o pico, os gomos se afastam, o meio abre e a fumaça some",
+ "cores": {
+  "principal": "explosao"
+ },
+ "duracao": 720,
+ "brilho": {
+  "raio": 0.24,
+  "forca": 2.0
+ },
  "fios": {
   "tipo": "estouro",
   "grade": [
@@ -17,53 +25,25 @@
    63
   ],
   "semente": 41,
-  "en": "a violent fiery explosion at its peak, bursting toward the viewer",
-  "en_sem_cor": "a violent explosion of raw energy at its peak, bursting toward the viewer",
-  "fluxo_en": "Turn the rough patches into crackling fire and energy: hard-edged scraps of flat color, a light one right against a dark one, with stepped, broken edges. Everything shoots away from the heart: inside every arm the strands run outward, bright at the base and deeper in color at the tip. Do not just color the sketch: bite pieces out of the edges, open dark cracks between the arms, and break the tips into chunks and splinters that fly off in the same direction. Every arm keeps its own length and thickness. Never a regular star, a flower or a ring of equal spikes, no swirl, no round puffs, no smoke.",
-  "cores": [
-   "explosao"
-  ],
-  "cor_en": [
-   "Six flat colors, nothing in between: near-black brown #1F0D0A, dark wine red #5E1220, strong red #C22A1C, hot orange #F57A1C, bright yellow #FFCB3A, white-hot cream #FFF9E2.",
-   "The jagged heart is white-hot cream, and it is the only near-white in the image. A broken ring of yellow and orange patches surrounds it and bursts outward into the arms.",
-   "Orange runs along the middle of the arms. Red covers their sides and tips, right against the background.",
-   "Yellow stays in small patches near the heart, never a whole arm and never a clean outline.",
-   "Dark wine red is only for the cracks between the arms, never a dark outline around them. The flying chunks are orange and red, and only the farthest ones are wine red. No near-black chunks."
-  ],
-  "furos": 0.3,
-  "outras_cores": [
-   {
-    "cores": [
-     "neon"
-    ],
-    "en": "an explosion of raw neon energy at its peak, bursting toward the viewer",
-    "cor_en": [
-     "Six flat colors, nothing in between: near-black #12061F, very dark purple #3B1168, electric violet #8C20CC, hot magenta #E23DEB, light neon pink #FF9BF7, near-white #FFF0FF.",
-     "The jagged heart is near-white, and it is the only near-white in the image. A broken ring of light pink and hot magenta patches surrounds it and bursts outward into the arms.",
-     "Hot magenta runs along the middle of the arms. Electric violet covers their sides and tips, right against the background.",
-     "Light neon pink stays in small patches near the heart, never a whole arm and never a clean outline.",
-     "Very dark purple is only for the cracks between the arms, never a dark outline around them. The flying chunks are violet and dark purple, a few are magenta."
-    ]
-   }
-  ]
+  "furos": 0.3
  },
  "partes": [
-  {"nome": "fumaça", "nome_en": "smoke", "tom": 1, "formas": [
+  {"nome": "fumaça", "tom": 1, "formas": [
     {"forma": "bola", "c": [0, 0], "r": {"1": 22, "2": 36, "3": 41}, "lobos": 11, "de": 1, "ate": 3.4},
     {"forma": "bola", "c": [0, 0], "r": {"4": 12, "5": 12, "6": 9, "7": 4}, "de": 3.5, "volta": {"n": 11, "r": {"4": 33, "5": 39, "6": 43, "7": 46}, "solto": 0.35}}
   ]},
-  {"nome": "pontas", "nome_en": "flame tongues", "tom": 4, "formas": [
+  {"nome": "pontas", "tom": 4, "formas": [
     {"forma": "estrela", "c": [0, 0], "r0": 18, "r1": {"1": 32, "2": 47, "3": 47}, "n": 12, "de": 1, "ate": 3.4}
   ]},
-  {"nome": "fogo", "nome_en": "fireball", "tom": 3, "formas": [
+  {"nome": "fogo", "tom": 3, "formas": [
     {"forma": "bola", "c": [0, 0], "r": {"1": 20, "2": 31, "3": 34}, "lobos": 9, "de": 1, "ate": 3.4},
     {"forma": "bola", "c": [0, 0], "r": {"4": 10, "5": 8, "6": 5, "7": 0}, "de": 3.5, "volta": {"n": 8, "r": {"4": 23, "5": 30, "6": 35, "7": 37}, "solto": 0.3}}
   ]},
-  {"nome": "miolo", "nome_en": "white-hot heart", "tom": 5, "formas": [
+  {"nome": "miolo", "tom": 5, "formas": [
     {"forma": "estrela", "c": [0, 0], "r0": 15, "r1": 42, "n": 10, "ate": 0.4},
     {"forma": "bola", "c": [0, 0], "r": {"1": 13, "2": 18, "3": 16}, "lobos": 7, "de": 1, "ate": 3.4}
   ]},
-  {"nome": "fagulhas", "nome_en": "sparks", "tom": 5, "formas": [
+  {"nome": "fagulhas", "tom": 5, "formas": [
     {"forma": "pedacos", "n": 14, "modo": "fora", "r": [34, 62], "tam": [2, 4], "de": 1, "semente": 3}
   ]}
  ]

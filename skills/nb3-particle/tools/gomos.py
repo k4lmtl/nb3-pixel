@@ -1,5 +1,5 @@
-"""O fim 'gomos': fogo e fumaça pintados em bolotas. Cada gomo da pintura anda inteiro para fora, sem girar e sem esticar (o pixel
-continua do mesmo tamanho), esfria pela rampa da própria pintura, vira uma bolota de fumaça e some roído por dentro."""
+"""O fim 'gomos': fogo e fumaça pintados em bolotas. Cada gomo da imagem anda inteiro para fora, sem girar e sem esticar (o pixel
+continua do mesmo tamanho), esfria pela rampa da própria imagem, vira uma bolota de fumaça e some roído por dentro."""
 
 import heapq
 import math
@@ -8,7 +8,7 @@ import numpy as np
 
 import camadas as K
 import cores as C
-import pintura as Z
+import imagem as Z
 
 VIZ = [(-1, 0), (1, 0), (0, -1), (0, 1)]
 
@@ -31,7 +31,7 @@ def separa(L, m, passo):
             jan = S[max(0, y - 2):y + 3, max(0, x - 2):x + 3]
             if S[y, x] >= jan.max() - 1e-9:
                 semen.append((y, x))
-    # onde a pintura é clara e lisa não há sulco: completa com pontos no meio do que ficou longe de todos
+    # onde a imagem é clara e lisa não há sulco: completa com pontos no meio do que ficou longe de todos
     while semen:
         d = np.min([(ys - a) ** 2 + (xs - b) ** 2 for a, b in semen], 0)
         i = int(d.argmax())
@@ -65,7 +65,7 @@ class Gomos:
         self.cf = cor[fogo][np.argsort(l[fogo, 0])].astype(float)
         self.lf = np.sort(l[fogo, 0])
         self.l0, self.l1 = float(self.lf[0]), float(self.lf[-1])
-        if fumo.sum() >= 2:                                     # a fumaça que a própria pintura tem na borda
+        if fumo.sum() >= 2:                                     # a fumaça que a própria imagem tem na borda
             a, b = cor[fumo][l[fumo, 0].argmin()].astype(float), cor[fumo][l[fumo, 0].argmax()].astype(float)
         else:
             a = C.de_lab(np.array([[0.32, 0.045 * T.escura[0], 0.045 * T.escura[1]]]))[0]
@@ -86,7 +86,7 @@ class Gomos:
                 continue
             px, py = xs.mean() + 0.5, ys.mean() + 0.5
             z = [float(K._sorte(semente, k, j)) for j in range(3)]
-            # inteiro e redondo: onde a divisa cortou reto, o gomo leva junto a pintura do vizinho
+            # inteiro e redondo: onde a divisa cortou reto, o gomo leva junto a imagem do vizinho
             Y, X = np.mgrid[:m.shape[0], :m.shape[1]] + 0.5
             r = r | (m & (np.hypot(X - px, Y - py) < 0.98 * math.sqrt(len(ys) / math.pi)))
             self.g.append(dict(m=r, px=px, py=py, d=math.hypot(px - cx, py - cy), a=math.atan2(py - cy, px - cx), z=z,
@@ -95,7 +95,7 @@ class Gomos:
         self.N = N
 
     def _cor(self, h):
-        """A cor de fogo da pintura com esse calor."""
+        """A cor de fogo da imagem com esse calor."""
         return self.cf[np.abs(self.lf[None] - (self.l0 + h * (self.l1 - self.l0))[:, None]).argmin(1)]
 
     def cresce(self, f, quente):
@@ -120,7 +120,7 @@ class Gomos:
         abre = p.get("abre", 0.62) * R * w
         empurra = p.get("alcance", 0.30) * R * K.freia(min(1, w * 1.1))
         sobe = p.get("sobe", 0.10) * R * w * w
-        # o fundo entre os gomos: a pintura mais aberta e mais fria, com um buraco que cresce do meio
+        # o fundo entre os gomos: a imagem mais aberta e mais fria, com um buraco que cresce do meio
         Y, X = np.mgrid[:h, :wd] + 0.5
         X, Y = X - self.cx, Y - self.cy
         d, a = np.hypot(X, Y), np.arctan2(Y, X)

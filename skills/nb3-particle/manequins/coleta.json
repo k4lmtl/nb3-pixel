@@ -9,32 +9,34 @@
   3,
   5
  ],
- "movimento": "a estrela abre, o anel sai dela e as estrelinhas sobem e se espalham",
- "pintura": {
-  "en": "a joyful item pickup sparkle",
-  "cores": {"principal": "ouro"},
-  "duracao": 640,
-  "partes": {
-   "anel": "a soft ring of light around the star, made of short curved strokes",
-   "brilho": "a wide warm burst of light behind the star",
-   "estrela": "one big four-point star of pure light, with crisp facets",
-   "estrelinhas": "six small four-point stars around it"
-  },
-  "energia": {"partes": {"brilho": "a wide burst of torn rays behind the star", "anel": "a broken ring of short curved strands around the star"}, "en": "a joyful item pickup sparkle"}
+ "movimento": "a estrela abre devagar, e as estrelinhas saem dela, sobem flutuando e piscam, umas e depois as outras, até apagar",
+ "cores": {
+  "principal": "ouro"
  },
- "fios": {"en": "a joyful item pickup sparkle", "materia": "light", "onde_cor": ["The big star is near-white and pale yellow. The ring and the small stars are gold, and amber fills the space between the rays."]},
+ "duracao": 640,
+ "brilho": {
+  "raio": 0.2,
+  "forca": 1.7
+ },
+ "fios": {
+  "soltas": 16,
+  "furos": 0.04
+ },
  "partes": [
-  {"nome": "anel", "nome_en": "soft ring", "tom": 2, "formas": [
-    {"forma": "arco", "c": [0, 0], "r": {"2": 12, "3": 17, "4": 31, "5": 38, "6": 43}, "esp": {"2": 22, "3": 31, "4": 9, "5": 4, "6": 1.5}, "de": 2, "ate": 6}
+  {"nome": "anel", "tom": 2, "formas": [
+    {"forma": "arco", "c": [0, 0], "r": {"2": 20, "3": 29, "4": 35, "6": 42}, "esp": {"2": 5, "3": 5, "4": 4.5, "6": 1.6}, "a0": {"2": -80, "6": -67}, "a1": {"2": -28, "6": -41}, "ponta": 0.7, "de": 2, "ate": 5, "fios": {"rasga": 0.6}},
+    {"forma": "arco", "c": [0, 0], "r": {"2": 22, "3": 31, "4": 37, "6": 44}, "esp": {"2": 5, "3": 5, "4": 4.5, "6": 1.6}, "a0": {"2": 14, "6": 25}, "a1": {"2": 58, "6": 47}, "ponta": 0.7, "de": 2, "ate": 5, "fios": {"rasga": 0.6}},
+    {"forma": "arco", "c": [0, 0], "r": {"2": 19, "3": 28, "4": 34, "6": 41}, "esp": {"2": 5, "3": 5, "4": 4.5, "6": 1.6}, "a0": {"2": 108, "6": 124}, "a1": {"2": 170, "6": 154}, "ponta": 0.7, "de": 2, "ate": 5, "fios": {"rasga": 0.6}},
+    {"forma": "arco", "c": [0, 0], "r": {"2": 23, "3": 32, "4": 38, "6": 45}, "esp": {"2": 5, "3": 5, "4": 4.5, "6": 1.6}, "a0": {"2": 196, "6": 205}, "a1": {"2": 232, "6": 223}, "ponta": 0.7, "de": 2, "ate": 5, "fios": {"rasga": 0.6}}
   ]},
-  {"nome": "brilho", "nome_en": "glow burst", "tom": 3, "formas": [
-    {"forma": "estrela", "c": [0, 0], "r0": {"0": 3, "2": 11, "3": 13, "4": 9, "5": 3, "6": 0}, "r1": {"0": 6, "2": 25, "3": 30, "4": 22, "5": 9, "6": 0}, "n": 8, "ang": 22, "ate": 6}
+  {"nome": "brilho", "tom": 3, "formas": [
+    {"forma": "estrela", "c": [0, 0], "r0": {"0": 3, "2": 11, "3": 13, "4": 9, "5": 3, "6": 0}, "r1": {"0": 6, "2": 24, "3": 29, "4": 22, "5": 9, "6": 0}, "n": 4, "fina": 1.6, "ang": 45, "ate": 6, "fios": {"rasga": 0.8}}
   ]},
-  {"nome": "estrela", "nome_en": "four-point star", "tom": 5, "formas": [
-    {"forma": "estrela", "c": [0, 0], "r0": {"0": 2, "2": 7, "3": 8, "4": 6, "5": 3, "6": 0}, "r1": {"0": 8, "2": 36, "3": 44, "4": 32, "5": 14, "6": 0}, "n": 4, "fina": 2.2, "ate": 6}
+  {"nome": "estrela", "tom": 5, "formas": [
+    {"forma": "estrela", "c": [0, 0], "r0": {"0": 2, "2": 7, "3": 8, "4": 6, "5": 3, "6": 0}, "r1": {"0": 8, "2": 34, "3": 41, "4": 31, "5": 14, "6": 0}, "n": 4, "fina": 3.2, "ate": 6}
   ]},
-  {"nome": "estrelinhas", "nome_en": "little stars", "tom": 4, "formas": [
-    {"forma": "estrela", "c": {"1": [0, 0], "7": [0, -12]}, "r0": {"1": 1.5, "3": 3, "5": 2.4, "7": 1.4}, "r1": {"1": 4, "3": 10, "5": 9, "7": 5}, "n": 4, "fina": 2, "de": 1, "volta": {"n": 6, "r": {"1": 12, "3": 34, "5": 44, "7": 50}, "ang": -90}}
+  {"nome": "estrelinhas", "tom": 4, "claras": true, "formas": [
+    {"forma": "estrela", "c": {"1": [0, 0], "3": [0, -4], "4": [0, -9], "5": [0, -16], "6": [0, -23], "7": [0, -30]}, "r0": {"1": 1.5, "3": 3, "5": 3, "6": 2.6, "7": 2.2}, "r1": {"1": 4, "3": 10, "5": 11, "6": 9.5, "7": 7}, "n": 4, "fina": 2, "de": 1, "volta": {"n": 6, "r": {"1": 12, "3": 39, "5": 42, "7": 43}, "ang": -62, "pisca": 0.5}}
   ]}
  ]
 }

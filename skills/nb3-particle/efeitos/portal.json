@@ -1,7 +1,6 @@
 {
  "nome": "portal",
  "titulo": "Portal",
- "en": "a standing oval portal: spiral arms of light turning inward to a dark center, with a living rim and small motes pulled in",
  "w": 48,
  "h": 64,
  "regua": 1.0,
@@ -22,14 +21,9 @@
   "o centro é escuro",
   "as partículas são puxadas para dentro"
  ],
- "regras_en": [
-  "The rim stays in place; only the inside turns",
-  "The arms turn inward, always the same way",
-  "The center is dark",
-  "Small motes are pulled toward the center"
+ "aceita": [
+  "CONTORNO CLARO"
  ],
- "momentos_en": [],
- "aceita": ["CONTORNO CLARO"],
  "camadas": [
   {"tipo": "espiral", "r": [0.0, 0.92], "achatado": 1.32, "bracos": 3, "torce": 1.1, "vao": 0, "cor": "segunda", "cor2": "principal", "mistura": "raio", "semente": 3},
   {"tipo": "anel", "parado": true, "r": [0, 0.96], "achatado": 1.32, "grosso": 0.15, "rasgo": 0.05, "tremor": 0.1, "casas": 12, "cor": "principal", "tons": [2, 4], "semente": 6},

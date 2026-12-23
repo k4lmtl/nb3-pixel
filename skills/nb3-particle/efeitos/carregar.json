@@ -1,7 +1,6 @@
 {
  "nome": "carregar",
  "titulo": "Carregar energia",
- "en": "energy gathering before an attack: motes and streaks pulled from all around into a small pulsing ball of light",
  "w": 56,
  "h": 56,
  "quadros": 8,
@@ -20,12 +19,6 @@
   "a bola pulsa e não sai do lugar",
   "as partículas clareiam quando chegam perto"
  ],
- "regras_en": [
-  "Everything moves toward the center, never outward",
-  "The ball of light pulses and stays in place",
-  "The motes get brighter as they come closer"
- ],
- "momentos_en": [],
  "camadas": [
   {"tipo": "espiral", "r": [0.2, 0.8], "bracos": 2, "torce": 1.4, "vao": 1.25, "cor": "segunda", "tons": [0, 2], "semente": 6},
   {"tipo": "particulas", "move": "junta", "forma": ["faisca", "ponto"], "n": 20, "r": [0.2, 1.0], "tam": [3, 2], "tons": [1, 5], "vida": 0.9, "cor": "segunda", "cor2": "principal", "semente": 5},

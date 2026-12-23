@@ -1,8 +1,7 @@
 """O manequim de um efeito: volumes grandes e lisos em poucos cinzas, um cinza por parte, animados por poses-chave.
 
-Serve a três coisas: julgar forma e movimento antes de gastar uma geração, guiar o site (o quadro mais cheio vai como imagem) e, na
-volta, dizer que pixel da pintura é de que parte e como ela se mexe. As medidas são em blocos da grade do site, a partir do centro:
-x para a direita, y para baixo. Ângulos em graus, 0 para a direita e 90 para baixo.
+Serve a três coisas: julgar forma e movimento em cinza, dar o desenho (o quadro mais cheio vira traço e cor) e dizer que pixel dele é
+de que parte e como ela se mexe. As medidas são em blocos de uma grade de 192x108, a partir do centro: x para a direita, y para baixo. Ângulos em graus, 0 para a direita e 90 para baixo.
 
 Todo número pode ser fixo ou uma tabela de poses, {"0": 10, "3": 24, "7": 4}, com o quadro (de 0 a 7) e o valor; entre duas poses ele
 anda em linha reta. No que repete, a pose 8 é a 0 de novo, a menos que "8" esteja escrita (uma fase que anda de 0 a 1).
@@ -20,11 +19,10 @@ TAU = 2 * math.pi
 GRADE = (192, 108)
 # do mais escuro ao mais claro; o cinza diz a parte, não a cor nem a luz
 CINZAS = [(30, 30, 34), (78, 78, 84), (118, 118, 124), (158, 158, 164), (202, 202, 206), (244, 244, 244)]
-CINZA_EN = ["near-black", "dark gray", "medium-dark gray", "medium gray", "light gray", "near-white"]
 FORMAS = {
     "bola": "c r ang lobos onda",
-    "gota": "c r comp dir curva balanco fase perfil",
-    "arco": "c r esp a0 a1 ang ponta entra",
+    "gota": "c r comp dir curva balanco fase perfil ombro",
+    "arco": "c r esp a0 a1 ang ponta entra dentro",
     "estrela": "c r0 r1 n ang fina",
     "raio": "pts largo mostra",
     "poligono": "pts c escala ang",
@@ -66,8 +64,8 @@ def le(p):
     m = json.load(open(p, encoding="utf-8"))
     ruim = [f"falta {k}" for k in ("nome", "titulo", "repete", "cheio", "partes") if k not in m]
     for q in m.get("partes", []):
-        if not q.get("nome") or not q.get("nome_en") or not q.get("formas") or "tom" not in q:
-            ruim.append(f"parte {q.get('nome')}: precisa de nome, nome_en, tom (0 a 5) e formas")
+        if not q.get("nome") or not q.get("formas") or "tom" not in q:
+            ruim.append(f"parte {q.get('nome')}: precisa de nome, tom (0 a 5) e formas")
             continue
         for f in q["formas"]:
             if f.get("forma") not in FORMAS:
@@ -112,12 +110,14 @@ class Gota:
     def __init__(self, f):
         self.c, self.r, self.L = f.get("c", [0, 0]), max(1e-3, f["r"]), max(1e-3, f["comp"])
         self.g, self.k, self.b, self.f = math.radians(f.get("dir", -90)), f.get("curva", 0), f.get("balanco", 0), f.get("fase", 0)
-        self.p = f.get("perfil", "chama")
+        self.p, self.o = f.get("perfil", "chama"), f.get("ombro", 0.74)
 
     def w(self, s):
         s = np.clip(s, 0, 1)
         if self.p == "cristal":
             return self.r * np.where(s < 0.45, 0.62 + 0.38 * s / 0.45, (1 - s) / 0.55)
+        if self.p == "prisma":                                             # lados quase paralelos e uma ponta reta: um cristal, não uma folha
+            return self.r * np.where(s < self.o, 0.84 + 0.16 * s / self.o, (1 - s) / (1 - self.o))
         if self.p == "folha":
             return self.r * np.sin(math.pi * np.clip(s, 0.02, 1)) ** 0.8
         if self.p == "cauda":
@@ -134,7 +134,7 @@ class Gota:
         w = np.maximum(self.w(s), 0.12 * self.r)
         v = (y - self.yc(s)) / w
         corpo = (s >= 0) & (s <= 1) & (np.abs(y - self.yc(s)) <= np.maximum(self.w(s), 0.45))
-        if self.p in ("cristal", "folha"):
+        if self.p in ("cristal", "folha", "prisma"):
             return corpo, (s > -0.1) & (s < 1.12) & (np.abs(v) < 1.35), s, v
         cab = np.hypot(x, y) <= self.w(0.0)
         return corpo | cab, ((s >= 0) & (s < 1.18) & (np.abs(v) < 1.5)) | (np.hypot(x, y) <= 1.4 * self.w(0.0)), s, v
@@ -153,6 +153,7 @@ class Arco:
         self.r = [max(1e-3, a) for a in (r if isinstance(r, list) else [r, r])]
         self.c, self.e, self.g = f.get("c", [0, 0]), max(1e-3, f["esp"]), math.radians(f.get("ang", 0))
         self.a0, self.a1, self.p, self.i = f.get("a0", 0), f.get("a1", 360), f.get("ponta", 0), f.get("entra", 0)
+        self.d = 1 if f.get("dentro") else 0                               # a beira de fora é a curva exata, e só a de dentro engrossa: uma lua fina
 
     def _t(self, u):
         t = np.sin(math.pi * np.clip(u, 0, 1)) ** self.p if self.p else np.ones_like(u)
@@ -170,15 +171,15 @@ class Arco:
         u = ((a - self.a0) % 360 if d > 0 else (self.a0 - a) % 360) / abs(d)
         cheio = abs(d) >= 359.9
         rm = m * (1 - self.i * np.clip(u, 0, 1))
-        v = (np.hypot(x, y) - rm) / self._t(u)
+        v = (np.hypot(x, y) - rm) / self._t(u) + self.d
         ok = np.ones(X.shape, bool) if cheio else u <= 1
-        return ok & (np.abs(v) <= 1), ok & (np.abs(v) <= 1.45), u, v
+        return ok & (np.abs(v) <= 1), ok & (np.abs(v) <= 1.45) & (v <= (1 if self.d else 1.45)), u, v
 
     def xy(self, u, v):
         m = max(self.r)
         d = self.a1 - self.a0
         a = np.radians(self.a0 + u * d)
-        p = m * (1 - self.i * np.clip(u, 0, 1)) + v * self._t(u)
+        p = m * (1 - self.i * np.clip(u, 0, 1)) + (v - self.d) * self._t(u)
         x, y = _gira(p * np.cos(a) * self.r[0] / m, p * np.sin(a) * self.r[1] / m, -self.g)
         return x + self.c[0], y + self.c[1]
 
@@ -303,6 +304,10 @@ def formas_de(m, t):
                 elif f["forma"] == "bola" and vt.get("solto"):
                     q = 1 + 0.5 * z
                     h["r"] = [x * q for x in g["r"]] if isinstance(g["r"], list) else g["r"] * q
+                if vt.get("pisca") and f["forma"] == "estrela" and t > m["cheio"]:    # umas crescem enquanto as vizinhas encolhem
+                    w = t - m["cheio"]
+                    q = 1 - vt["pisca"] * min(1.0, w) * (0.5 - 0.5 * math.cos(math.pi * (w + k % 2)))
+                    h["r0"], h["r1"] = h["r0"] * q, h["r1"] * q
                 out.append((i, (j, k), CLASSE[f["forma"]](h), int(f.get("tom", p["tom"]))))
     return out
 

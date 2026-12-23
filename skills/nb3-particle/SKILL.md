@@ -1,18 +1,13 @@
 ---
 name: nb3-particle
-description: "Efeitos (VFX) e partículas em pixel art para o jogo: explosão, impacto, projétil, buraco negro, portal, magia, fogo, cura, veneno, gelo, aura ou qualquer outro que o usuário descrever, em 4, 8, 12 ou 16 quadros. Primeiro faz o manequim cinza animado do efeito, por código, para julgar forma e movimento; depois o site grátis do Gemini (Nano Banana) pinta uma imagem só, por cima de uma guia em fios rasgados tirada dele, nas cores que combinam com o efeito; a skill confere a pintura e a anima por código, com folha, brilho em separado e GIF. Analisa um efeito de referência quadro a quadro, traz quatro efeitos só por código (buraco negro, portal, corte de lâmina, carregar energia) e faz partículas soltas para o motor. Use ao pedir manequim de efeito, efeito, VFX, partícula, magia, explosão ou aura em pixel art, ou ao animar uma pintura de efeito que o usuário já tem. Para um objeto que se mexe (baú, moeda, tocha com o cabo) use a nb3-objects; para o corpo do personagem, a nb3-complement."
+description: "Efeitos (VFX) e partículas em pixel art para o jogo: explosão, impacto, projétil, buraco negro, portal, magia, fogo, cura, veneno, gelo, aura ou qualquer outro que o usuário descrever, em 4, 8, 12 ou 16 quadros. Desenha, colore e anima tudo por código, nas cores que combinam com o efeito, e entrega folha, brilho em separado e GIF; traz 15 efeitos prontos, em qualquer cor e tamanho, para usar, mudar ou combinar. Também faz o manequim cinza para julgar forma e movimento, analisa um efeito de referência quadro a quadro, anima uma imagem de efeito que o usuário já tem e faz partículas soltas para o motor. Use ao pedir efeito, VFX, partícula, magia, explosão ou aura em pixel art, manequim de efeito, ou ao animar o desenho de um efeito. Para um objeto que se mexe (baú, moeda, tocha com o cabo) use a nb3-objects; para o corpo do personagem, a nb3-complement."
 ---
 
 # Efeitos e partículas em pixel art
 
-**A guia manda, o Gemini pinta, o código anima.** O site pinta bem uma imagem e não mantém o desenho de um quadro para o outro; o código faz movimento exato, volta que fecha e tempo certo. O caminho é um só:
+**Tudo sai de código**: a pessoa pede o efeito, e a skill desenha, colore e anima, sem imagem de fora. Um efeito é um `manequim.json`: poucos volumes e o movimento deles. Dele saem o traço, a cor e os quadros.
 
-1. um **manequim cinza** animado, por código, para aprovar forma e movimento;
-2. dele sai a **guia rasgada**: os mesmos volumes em fios cinza, com a borda partida, no pixel certo;
-3. o usuário gera **uma pintura só** no site, por cima da guia;
-4. daqui saem os **4 ou 8 quadros**, com as cores e os traços da pintura.
-
-Ferramentas: `python <pasta desta skill>/tools/fx.py <comando>` (a pasta onde está este SKILL.md), com `--help` em cada comando. Precisa só de Python com `pillow` e `numpy`. Um efeito mora em `pixel_efeitos/<nome>/`: `efeito.json`, `analise/`, `raw/`, `partes/` e `out/`. Num projeto Godot, ponha um `.gdignore` em `pixel_efeitos/` e copie para o jogo só as folhas prontas.
+Ferramentas: `python <pasta desta skill>/tools/fx.py <comando>` (a pasta onde está este SKILL.md), com `--help` em cada comando. Precisa só de Python com `pillow` e `numpy`. Um efeito mora em `pixel_efeitos/<nome>/`: `efeito.json`, `manequim.json`, `analise/`, `partes/` e `out/`. Num projeto Godot, ponha um `.gdignore` em `pixel_efeitos/` e copie para o jogo só as folhas prontas.
 
 ## O que decide se um efeito é bom
 
@@ -27,28 +22,36 @@ Ferramentas: `python <pasta desta skill>/tools/fx.py <comando>` (a pasta onde es
 0. **Conferir o ambiente**, uma vez em cada sessão nova: `fx.py doctor`. Pronto quando sai `DOCTOR OK`.
 1. **Entender o pedido.** O que é o efeito, onde aparece no jogo (chão, mão, alvo, tela), se repete ou toca uma vez, o tamanho ao lado do personagem e as cores. Leia o projeto e o `pixel_estilo.json` antes de perguntar (`fx.py style --from <pasta do jogo>`). **Quadros: 4 ou 8** (padrão 8, como os personagens; `animate` também faz 12 e 16). Diga o que escolheu.
 2. **Analisar a referência**, se houver. Peça um GIF, uma folha ou uma captura, e **o que** o usuário gosta nela; um vídeo não dá para abrir. `fx.py analyze --effect pixel_efeitos/<nome> --ref <arquivo> [--cols 8 --rows 1] [--crop x,y,w,h]`. Abra `analise/<ref>_quadros.png` e olhe um a um. Pronto quando você tem de 3 a 5 regras conferíveis ("o núcleo não muda de tamanho", "a cauda se divide em línguas"). A referência ensina tempo, forma e cor; **não copie o desenho**.
-3. **Manequim.** `fx.py mannequins` lista os 15 prontos (projétil, cometa, explosão, impacto, raio, gelo, fogo, cura, veneno, coleta, poeira, corte, portal, buraco negro, carregar). `fx.py mannequin --effect pixel_efeitos/<nome> --from <o mais parecido> [--frames 4|8|ambos]` cria `manequim.json` e a prévia. Para um efeito novo, mude partes, formas e poses seguindo [MANEQUIM.md](MANEQUIM.md) e rode de novo sem `--from`. Abra `manequim/quadros.png` quadro a quadro: o efeito se reconhece sem legenda, cada um tem um movimento **dele** (nem tudo gira), as partes se tocam sem vão. Envie `manequim/previa.gif` e pergunte se o movimento é esse. **Só gaste uma geração depois do sim.** Quem pediu só o manequim para por aqui.
-   Depois, `fx.py paint --effect <a mesma pasta> --from manequim` escreve `efeito.json`. O visual é **energia**: seis cores chapadas, claro contra escuro, borda rasgada. **As cores combinam com o efeito**, e cada manequim já traz a sua rampa: fogo em amarelo, laranja e vermelho, gelo em azuis, veneno em verde com sombra roxa, cura em verde e dourado (a tabela está no PINTURA.md). **Quem põe a cor é o Gemini**: o prompt diz as seis cores em hex, onde cada uma fica e um fundo que não some com elas. `--colors neon`, ou qualquer rampa de `fx.py effects`, muda o pedido inteiro; use neon quando o usuário pedir, ou no que for mágico. Num efeito novo, escolha a rampa pelo que ele é, ou escreva em `cores` uma lista de seis cores hex, da mais escura à mais clara. Num efeito novo, escreva `en` em inglês (o que vier como `ESCREVA` é obrigatório). `exemplos/buraco_negro_neon/` (fios finos), `exemplos/projetil_neon/` e `exemplos/explosao_fogo/` (pixel grosso) mostram o resultado.
-   - `--look pintado` é a outra escolha, para efeito grande com volume e muitos tons: vai o manequim liso, e aí `cor_en` e o `en` de cada parte entram no pedido, no jeito do [PINTURA.md](PINTURA.md) (`exemplos/buraco_negro/`, `exemplos/explosao/`).
-4. **Entregar o pedido.** Confira antes se as cores são as que o usuário quer: elas vão no prompt. `fx.py prompt --effect <pasta>` grava `refs/guia.png` e escreve o prompt. **Abra a guia antes de entregar**: o site pinta por cima dela quase pixel a pixel, então o que não estiver vivo nela também não estará na pintura. Para mudar, mexa em `fios` no `manequim.json` (MANEQUIM.md), nunca descreva formas no texto. Passe ao usuário o roteiro curto (conversa nova no site, anexar a guia, escolher o `FORMATO`, colar o prompt, devolver a imagem original aqui) e o prompt sozinho num bloco ` ```text `. Nunca anexe um desenho pronto nem a folha de quadros: o site copia o primeiro e repete a segunda.
-5. **Conferir e separar.** Salve a imagem no caminho de `SALVAR COMO` e rode `fx.py check --effect <pasta> [--size 64]`. Ele mede o pixel e o fundo que vieram, limpa a borda, encaixa a pintura na guia e mostra as partes.
-   - `GERAR DE NOVO` (`FUNDO`, `CORTADO`, `VÁRIOS`, `VAZIO`): diga o que falhou e entregue o mesmo prompt numa conversa nova.
-   - **Abra `partes/partes.png` e `partes/mapa.png` sempre.** Cada célula tem de mostrar a parte inteira e só ela. O que veio colado, separe com `onde` e rode `fx.py parts` até ficar certo. Partes encostadas são o normal: o que as divide é cor e forma. Um arco que nasce do disco não se corta: os dois são uma parte com `flui` (PINTURA.md, `trilhos`). Mostre as partes ao usuário quando a divisa for escolha sua.
-   - Com a guia rasgada, ele diz quanto a pintura ficou no lugar da guia. No buraco negro e na explosão não há partes a separar: a própria guia diz por onde a luz corre e para onde os pedaços voam.
-   - Com manequim, as partes saem dele, e o `check` diz quanto a pintura o cobre. Abaixo de 80%, olhe se a pose mudou. `MANEQUIM` quer dizer que o site devolveu o cinza: mesmo pedido, conversa nova.
-   - `--fill` fecha os vãos vazios em volta do núcleo, quando o `check` avisa deles.
-   - `--size` leva o desenho ao tamanho do jogo; sem ele fica o tamanho pintado. Rodar `check` de novo refaz a proposta; `--keep` mantém o seu `onde` (só no mesmo tamanho).
-6. **Animar.** `fx.py animate --effect <pasta> [--frames 4|8]`. Abra `out/quadros.png` ao lado de `partes/limpa.png`: a cor e os traços são os da pintura, nada pula, e o que devia ficar parado ficou. A pintura faz o movimento do manequim: a cauda do projétil se desfaz em pedaços (`desfaz`), a do cometa e a chama ondulam, no buraco negro a luz corre pelos fios sem mexer neles, e a explosão racha em pedaços que voam e somem. Pintura que o usuário já tem, sem manequim: use `flui`. Ajuste os movimentos pela tabela do fim do PINTURA.md. Pronto quando sai `ANIMACAO OK` e você olhou os quadros.
-   - **Outra cor?** O caminho é o pedido: `fx.py prompt --effect <pasta> --colors <rampa>` entrega a guia e o prompt com as cores novas, e o Gemini pinta com elas. Extra, para uma pintura que já agrada e só precisa mudar de cor: `fx.py recolor --effect <pasta> --colors <rampa> [--to <pasta nova>]` troca por código, sem gerar de novo; depois, `animate`.
-7. **Mostrar.** O GIF **e** `quadros.png`, com a pintura ao lado. Diga com franqueza o que o código não alcança: se o efeito precisa trocar de forma no meio, ofereça uma segunda pintura.
+3. **Desenhar, colorir e animar.** `fx.py mannequins` lista os 15 prontos (projétil, cometa, explosão, impacto, raio, gelo, fogo, cura, veneno, coleta, poeira, corte, portal, buraco negro, carregar); `exemplos/<nome>.gif` mostra cada um. `fx.py make --effect pixel_efeitos/<nome> --from <o mais parecido>` faz tudo e grava em `out/`. Um pronto sai com o desenho dele, sempre igual ao exemplo. `--colors`, `--size` e `--frames 4|8|12|16` mudam a cor, o tamanho e os quadros; rode de novo na mesma pasta para trocar.
+   - **As cores combinam com o efeito** (a tabela abaixo). `neon` só quando o usuário pedir ou no que for mágico. Duas rampas (`--colors brasa,gelo`): a segunda fica no que está longe do miolo. Cores próprias: em `efeito.json`, `cores.principal` pode ser uma lista de seis hex, da mais escura à mais clara.
+   - **`--size`** é o lado maior do desenho, de 16 a 256 pixels; sem ele, cada um sai no tamanho em que foi desenhado, de 50 a 95 (o buraco negro, 160). Nos prontos feitos de um desenho só, menos de uns 40 pixels perde detalhe: olhe antes de mostrar.
+   - **Efeito novo:** parta do mais parecido, mude partes, formas, poses e cores em `manequim.json` seguindo [MANEQUIM.md](MANEQUIM.md) e rode `make` de novo, sem `--from`. Mudou só a pose, o desenho do pronto continua; mudou a forma, ele é refeito em fios, e o `make` diz qual usou. Um efeito que troca de forma (bolha que estoura, nuvem que se abre, braços que giram) fica melhor **desenhado quadro a quadro**: `"quadro_a_quadro": true` e um `traco` em cada forma, como em veneno, portal, carregar e poeira.
+   - **Dúvida sobre forma ou movimento?** Antes da cor, `fx.py mannequin --effect <pasta> [--from <pronto>] [--frames 4|8|ambos]` faz a prévia cinza (`manequim/previa.gif`). Quem pediu só o manequim para por aqui.
+4. **Conferir.** Abra `out/quadros.png` e olhe um a um: o efeito se reconhece sem legenda, nada pula na volta, o que devia ficar parado ficou, e a cor mais escura aparece num fundo escuro. Se algo falhar, mude o `manequim.json` e rode de novo. Pronto quando sai `ANIMACAO OK` e você olhou os quadros.
+5. **Mostrar** o GIF e `quadros.png`, e perguntar se ficou como o usuário queria.
 
-## Só por código
+| Efeito | Rampa | Cores |
+|---|---|---|
+| fogo, cometa, explosão | `brasa`, `cometa`, `explosao` | vinho, vermelho, laranja, amarelo, branco quente |
+| impacto, coleta | `impacto`, `ouro` | bronze, amarelo e branco; âmbar e dourado |
+| raio | `raio` | azul por fora, amarelo e branco por dentro |
+| gelo, corte | `gelo`, `aco` | azul-escuro a branco; azul-acinzentado e branco |
+| cura, veneno | `cura`, `toxico` | verde com realce dourado; verde-limão com sombra roxa |
+| poeira | `poeira` | marrom, areia e creme |
+| portal, carregar | `portal`, `eletrico` | violeta e ciano; azul elétrico |
+| projétil, buraco negro | `neon`; `neon` e `eletrico` | roxo e magenta; com azul do outro lado |
 
-`fx.py effects` lista os quatro prontos: buraco negro, portal, corte de lâmina e carregar energia. Servem quando o usuário não quer passar pelo site. `fx.py new --effect <pasta> --from portal [--colors brasa,ouro]` e `fx.py draw --effect <pasta> [--frames 4|8|12|16] [--size 96]`; os campos estão em [EFEITOS.md](EFEITOS.md). Para um efeito que não é um destes, vá pela pintura.
+`fx.py effects` lista todas as rampas. `BRILHO`, em `tools/cores.py`, diz a cor da luz em volta quando a média da rampa não serve (o raio brilha em azul).
+
+**O usuário já tem a imagem do efeito** e quer animá-la: siga [IMAGEM.md](IMAGEM.md) (`fx.py check`, `parts` e `animate`).
+
+## Efeitos em camadas e partículas soltas
+
+Um segundo jeito, mais simples, só por código: `fx.py effects` lista quatro efeitos em camadas (buraco negro, portal, corte de lâmina e carregar energia), menores e mais lisos que os do `make`. `fx.py new --effect <pasta> --from portal [--colors brasa,ouro]` e `fx.py draw --effect <pasta> [--frames 4|8|12|16] [--size 96]`; os campos estão em [EFEITOS.md](EFEITOS.md). Para um efeito que não é um destes, use o `make`.
 
 **Partículas soltas** para o motor (`CPUParticles2D`, `GPUParticles2D`): `fx.py particles --out <pasta> --colors brasa,gelo [--shapes faisca,estrela] [--cell 9] [--life 6]`. Cada linha é uma partícula, as colunas são a vida dela. Serve para o que muda de lugar a cada vez: chuva de fagulhas, rastro do personagem.
 
-`--lock`, no `draw` e no `animate`, leva as cores à paleta do projeto; olhe depois, porque uma paleta sem cores vivas apaga o efeito.
+`--lock`, no `make`, no `draw` e no `animate`, leva as cores à paleta do projeto; olhe depois, porque uma paleta sem cores vivas apaga o efeito.
 
 ## Entrega
 

@@ -1,4 +1,4 @@
-"""O movimento próprio do visual 'energia': poucas cores chapadas, então a luz anda de degrau em degrau, e não por mistura.
+"""O movimento da luz nos efeitos em corpo inteiro (projétil, cometa, fogo): poucas cores chapadas, então a luz anda de degrau em degrau, e não por mistura.
 
 Depois que o corpo se deformou (segue.Corpo), quatro coisas acontecem por cima, todas com volta exata em 8 tempos:
 - corre: um trecho aceso desce por cada fio claro, da base para a ponta;
@@ -17,18 +17,6 @@ import cores as C
 
 def _cod(a):
     return a[..., 0].astype(int) * 65536 + a[..., 1].astype(int) * 256 + a[..., 2]
-
-
-def leva(q, cores, perto=0.09):
-    """(pintura nas cores exatas das rampas, % que já estava perto delas). Só troca se quase tudo já era delas."""
-    pal = np.unique(np.concatenate([np.round(C.rampa(v)) for v in cores.values()]), axis=0)
-    o = q[..., 3] > 0
-    d = np.linalg.norm(C.para_lab(q[o][:, :3].astype(float))[:, None] - C.para_lab(pal)[None], axis=2)
-    bate = float((d.min(1) < perto).mean())
-    if bate >= 0.9:
-        q = q.copy()
-        q[o, :3] = pal[d.argmin(1)].astype(np.uint8)
-    return q, bate
 
 
 def _viz(b):
@@ -111,6 +99,16 @@ class Energia:
         dentro = cheio & ~b1
         borda = b1 | (dentro & (_viz(dentro) < 4))
         px, py = X * s, Y * s
+        if not corpo.bolas:                                          # chama: não há núcleo parado, e o calor sobe pelos fios em línguas de um tom mais claro
+            ex = px * math.cos(G.g) + py * math.sin(G.g)
+            al = -px * math.sin(G.g) + py * math.cos(G.g)
+            l = K.ruido([(ex + 3.0 * K.ruido([al / 2.1, al * 0], [0, 0], 23) - 2.0 * t) / 4.0, al / 2.0], [4, 0], 37)
+            T1 = T.copy()
+            T[(T1 == 4) & (_viz(T1 == 5) >= 1) & (l > 0.60)] = 5
+            T[(T1 == 3) & (_viz(T1 >= 4) >= 1) & (l > 0.66)] = 4
+            T[(T1 == 2) & (_viz(T1 >= 3) >= 2) & (l > 0.72)] = 3
+            T[(T1 == 5) & (l < 0.40)] = 4
+            T[(T1 == 4) & (_viz(T1 <= 3) >= 1) & (l < 0.32)] = 3
         eixo = px * math.cos(G.g) + py * math.sin(G.g)               # cresce da base para a ponta
         alto = -px * math.sin(G.g) + py * math.cos(G.g)
         torto = 3.0 * K.ruido([alto / 2.1, alto * 0], [0, 0], 23)      # cada fio parte num lugar, não numa linha reta
@@ -152,8 +150,8 @@ class Energia:
 
     def desfaz(self, q, t, d, solta=True, cabeca=True):
         """A cauda não balança: ela corre para trás e se parte. d: {"anda": pixels numa volta (múltiplo de 8), "rasga": 0 a 1}.
-        A pintura desliza da cabeça para a ponta; a de agora some aos pedaços enquanto a que vem atrás ocupa o lugar dela, e no fim
-        da volta a que chegou é a própria pintura. Buracos correm junto, maiores perto da ponta, e soltam blocos. A cabeça fica."""
+        A figura desliza da cabeça para a ponta; a de agora some aos pedaços enquanto a que vem atrás ocupa o lugar dela, e no fim
+        da volta a que chegou é a própria figura. Buracos correm junto, maiores perto da ponta, e soltam blocos. A cabeça fica."""
         corpo, s = self.corpo, self.s
         h, w = q.shape[:2]
         anda, forte, p = d.get("anda", 16), d.get("rasga", 0.6), (t / 8) % 1.0
@@ -173,7 +171,7 @@ class Energia:
         ponta = np.clip((eixo - R * 0.8) / max(1, comp), 0, 1)
 
         def pega(quanto):
-            """O tom da pintura deslocada para trás; perto da cabeça ela quase não anda, então nunca descola."""
+            """O tom da figura deslocada para trás; perto da cabeça ela quase não anda, então nunca descola."""
             k = quanto * longe(eixo, alto)
             a, b = np.round(yy - k * ey).astype(int), np.round(xx - k * ex).astype(int)
             ok = (a >= 0) & (a < h) & (b >= 0) & (b < w)
@@ -193,7 +191,8 @@ class Energia:
         U[(r > 1.12 - 0.72 * forte * (0.25 + ponta) / 0.75) & ~cab] = -1
         # a luz corre para trás em blocos, um degrau de cada vez, e o fim da cauda esfria
         l = K.ruido([(eixo + torto - 2 * anda * p) / 8.0, alto / 3.5], [anda // 4, 0], 11)
-        U[(U == 3) & (l > 0.68) & (ponta < 0.7)] = 4
+        brasa = bool(T[(np.hypot(eixo, alto) < max(g.r) * s - 0.7) & (T >= 0)].mean() > 2.2)       # a cabeça é clara, não um núcleo escuro
+        U[(U == 3) & (l > 0.68) & (ponta < 0.7) & (not brasa or _viz(U == 4) < 2)] = 4
         U[(U == 4) & (l < 0.36)] = 3
         U[(U >= 3) & (ponta > 0.72) & (l < 0.6)] -= 1
         # a cabeça: fica no lugar; manchas de luz correm pelo anel e a meia-lua respira
@@ -211,6 +210,16 @@ class Energia:
             T1[dentro & (T <= 1) & (T >= 0) & (_viz(T == 5) >= 1) & (dx > 0) & (np.abs(alto) < 0.62 * max(g.r) * s) & (np.pad(T, 1)[1:-1, 2:] == 5)] = 5
         elif lua < -0.5:
             T1[dentro & (T == 5) & (_viz(T == 5) <= 2)] = 4
+        if brasa:                            # cabeça em brasa: o calor corre por ela para trás, e o contorno escuro se abre em trechos
+            bl = K.ruido([(eixo + torto - 8 * p) / 4.0, alto / 2.4], [2, 0], 53)
+            T1 = T.copy()
+            T1[cab & (T == 4) & (_viz(T == 5) >= 1) & (bl > 0.60)] = 5
+            T1[cab & (T == 3) & (_viz(T >= 4) >= 1) & (bl > 0.62)] = 4
+            T1[cab & (T == 2) & (_viz(T >= 3) >= 1) & (bl > 0.60)] = 3
+            T1[cab & (T == 5) & (_viz(T == 5) <= 3) & (bl < 0.38)] = 4
+            T1[cab & (T == 4) & (_viz(T <= 3) >= 1) & (bl < 0.36)] = 3
+            T1[cab & (T == 1) & (la > 0.40)] = 2
+            U[(eixo < -0.35 * R) & (rho > R + 1.6 + 0.9 * np.sin(5 * np.arctan2(alto, eixo)))] = -1      # nada vai na frente da cabeça
         U = np.where(cab, T1 if cabeca else T, U)
         ff = np.where(cab, f, ff)
         # um pixel sozinho não é bloco: some, a não ser um ou outro

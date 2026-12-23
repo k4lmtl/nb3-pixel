@@ -4,38 +4,33 @@
  "repete": true,
  "cheio": 0,
  "movimento": "o núcleo fica parado; a matéria passa na frente, sobe pelos lados e volta pelo arco",
+ "cores": {
+  "principal": "neon",
+  "segunda": "eletrico"
+ },
+ "duracao": 800,
+ "brilho": {
+  "raio": 0.27,
+  "forca": 2.4
+ },
  "fios": {
   "tipo": "orbita",
   "grade": [
    192,
    108
-  ],
-  "en": "a black hole made of blazing neon energy, spinning fast",
-  "fluxo_en": "Turn the rough noise into clean, sharp, flowing strands, one pixel thick, sweeping around the core like a whirlpool, brilliant ones right against deep dark ones. Let them come loose, curl and snap at both ends of the disc.",
-  "cores": [
-   "neon",
-   "eletrico"
-  ],
-  "cor_en": [
-   "Left side: icy cyan and electric sky blue in the light strands, blue-violet and deep indigo in the dark ones.",
-   "Right side: electric magenta and orchid pink in the light strands, always leaning toward violet and never toward red or rose, with violet and dark purple in the dark ones.",
-   "Lavender and bright violet cover the whole top of the arch and the middle of the disc, in front of the core: violet is as present as the blue and the pink.",
-   "The hottest zones, right beside the core at the lower left and at the right, burn to almost white. From there the light falls off fast, but the strands stay visible, violet and purple, all the way to both tips.",
-   "The core is pure flat black. The thin broken line around it is pale pink.",
-   "The short white strokes stay almost white: sparks of light riding on the disc. The loose bits are violet, pink and pale blue."
   ]
  },
  "partes": [
-  {"nome": "soltas", "nome_en": "loose debris", "tom": 3, "formas": [
+  {"nome": "soltas", "tom": 3, "formas": [
     {"forma": "pedacos", "n": 12, "modo": "orbita", "r": [10, 80], "tam": [3, 5], "achatado": 0.33, "peso": 1, "semente": 4}
   ]},
-  {"nome": "anel de baixo", "nome_en": "lower arc", "tom": 2, "formas": [
+  {"nome": "anel de baixo", "tom": 2, "formas": [
     {"forma": "arco", "c": [0, 0], "r": 33, "esp": 14, "a0": 15, "a1": 165},
     {"forma": "arco", "c": [0, 0], "r": 35, "esp": 4, "a0": {"0": 10, "8": 60}, "a1": {"0": 34, "8": 84}, "ponta": 0.6, "tom": 3},
     {"forma": "arco", "c": [0, 0], "r": 35, "esp": 4, "a0": {"0": 60, "8": 110}, "a1": {"0": 84, "8": 134}, "ponta": 0.6, "tom": 3},
     {"forma": "arco", "c": [0, 0], "r": 35, "esp": 4, "a0": {"0": 110, "8": 160}, "a1": {"0": 134, "8": 184}, "ponta": 0.6, "tom": 3}
   ]},
-  {"nome": "disco e arco, atrás", "nome_en": "disc and arch, behind", "tom": 3, "formas": [
+  {"nome": "disco e arco, atrás", "tom": 3, "formas": [
     {"forma": "arco", "c": [0, 0], "r": [46, 11.5], "esp": 42, "a0": 180, "a1": 360},
     {"forma": "arco", "c": [0, 0], "r": 34, "esp": 17, "a0": 172, "a1": 368},
     {"forma": "gota", "c": [-28, -3], "r": 13, "comp": 38, "dir": 176, "perfil": "cauda"},
@@ -56,13 +51,13 @@
     {"forma": "arco", "c": [0, 0], "r": [52, 13.0], "esp": 6, "a0": {"0": 140, "8": 20}, "a1": {"0": 192, "8": 72}, "ponta": 0.6, "so": "cima", "tom": 4},
     {"forma": "arco", "c": [0, 0], "r": [52, 13.0], "esp": 6, "a0": {"0": 260, "8": 140}, "a1": {"0": 312, "8": 192}, "ponta": 0.6, "so": "cima", "tom": 4}
   ]},
-  {"nome": "núcleo", "nome_en": "core", "tom": 0, "formas": [
+  {"nome": "núcleo", "tom": 0, "formas": [
     {"forma": "bola", "c": [0, 0], "r": 25}
   ]},
-  {"nome": "aro", "nome_en": "bright rim", "tom": 5, "formas": [
+  {"nome": "aro", "tom": 5, "formas": [
     {"forma": "arco", "c": [0, 0], "r": 26, "esp": 3.4}
   ]},
-  {"nome": "disco, na frente", "nome_en": "disc, in front", "tom": 3, "formas": [
+  {"nome": "disco, na frente", "tom": 3, "formas": [
     {"forma": "arco", "c": [0, 0], "r": [46, 11.5], "esp": 42, "a0": 0, "a1": 180},
     {"forma": "arco", "c": [0, 0], "r": [40, 10.0], "esp": 7, "a0": {"0": 0, "8": -120}, "a1": {"0": 52, "8": -68}, "ponta": 0.6, "so": "baixo", "tom": 4},
     {"forma": "arco", "c": [0, 0], "r": [40, 10.0], "esp": 7, "a0": {"0": 120, "8": 0}, "a1": {"0": 172, "8": 52}, "ponta": 0.6, "so": "baixo", "tom": 4},

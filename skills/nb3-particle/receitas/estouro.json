@@ -1,0 +1,20 @@
+{
+ "nome": "estouro",
+ "titulo": "Energia que abre e some",
+ "tipo": "imagem",
+ "quadros": 8,
+ "duracao": 640,
+ "repete": false,
+ "brilho": {
+  "raio": 0.14,
+  "forca": 0.85
+ },
+ "clarao": true,
+ "regras": [
+  "a imagem é o auge; depois ela abre do meio e some"
+ ],
+ "partes": [
+  {"nome": "corpo", "papel": "corpo", "fim": "abre"},
+  {"nome": "soltas", "papel": "soltas", "fim": "voa", "alcance": 0.4, "peso": 0.08}
+ ]
+}

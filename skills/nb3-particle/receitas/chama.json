@@ -1,0 +1,19 @@
+{
+ "nome": "chama",
+ "titulo": "Chama, cauda ou vapor",
+ "tipo": "imagem",
+ "quadros": 8,
+ "duracao": 800,
+ "repete": true,
+ "brilho": {
+  "raio": 0.14,
+  "forca": 0.85
+ },
+ "regras": [
+  "a base fica no lugar e a ponta corre e se rasga"
+ ],
+ "partes": [
+  {"nome": "soltas", "papel": "soltas", "move": "sobe", "altura": 0.35},
+  {"nome": "corpo", "papel": "corpo", "move": "corre", "direcao": -90}
+ ]
+}

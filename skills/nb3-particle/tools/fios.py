@@ -1,11 +1,11 @@
-"""A guia rasgada: o manequim em fios, no lugar de volumes lisos. É ela que vai ao site no visual 'energia'.
+"""O desenho em fios de um manequim: volumes lisos viram traço, no quadro mais cheio.
 
-O site copia o que a guia tem de solto. Uma forma lisa volta comportada; fios de um pixel, claros contra escuros, com a borda
-partida e lascas em volta, voltam vivos. Aqui cada forma do manequim diz para onde a matéria corre, um ruído é arrastado ao longo
-dessa direção (cada pixel é a média do ruído no caminho dele) e vira fios contínuos; outro ruído, mais longo, parte as pontas.
+Fios de um pixel, claros contra escuros, com a borda partida e lascas em volta. Cada forma do manequim diz para onde a matéria corre, um
+ruído é arrastado ao longo dessa direção (cada pixel é a média do ruído no caminho dele) e vira fios contínuos; outro ruído, mais longo,
+parte as pontas. Serve aos efeitos novos; os prontos têm o desenho aprovado em desenhos/.
 
 O buraco negro tem um campo próprio, a Orbita: um disco inclinado visto quase de lado, com a parte de trás subindo por cima do
-núcleo. O mesmo campo que desenha a guia depois leva a luz pela pintura, porque a pintura volta no lugar da guia."""
+núcleo. O mesmo campo que o desenha depois leva a luz por ele."""
 
 import math
 
@@ -18,7 +18,7 @@ import manequim as M
 TAU = 2 * math.pi
 S = K._sorte
 CINZAS = [(8, 8, 10), (58, 58, 64), (98, 98, 104), (146, 146, 152), (196, 196, 202), (246, 246, 250)]
-# lascas soltas: nenhuma igual à outra na mesma guia, porque o site copia a forma delas
+# lascas soltas: nenhuma igual à outra no mesmo desenho
 LASCAS = [[(0, 0)], [(0, 0), (1, 0)], [(0, 0), (1, 1)], [(0, 0), (1, 0), (0, 1), (1, 1)], [(0, 0), (1, 0), (2, -1)], [(0, 0), (0, 1), (1, 1)],
           [(0, 0), (1, 0), (1, -1), (2, -1), (3, -2)], [(0, 0), (1, 0), (2, 0), (3, 0)], [(0, 0), (1, 0), (2, 0), (1, 1), (2, 1)],
           [(0, 0), (0, 1), (1, 1), (1, 2)], [(0, 0), (1, 0), (2, 1), (3, 1), (4, 1)], [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 1)]]
@@ -175,7 +175,7 @@ class Orbita:
 
 
 # ---------------------------------------------------------------- qualquer outro manequim
-PADRAO = {"grade": [112, 63], "fio": 2.0, "longo": 13, "rasga": 0.6, "furos": 0.0, "contraste": 1.15, "luz": 0.7, "soltas": 14, "radial": False, "retalhos": False, "vento": None, "partida": None}
+PADRAO = {"grade": [112, 63], "fio": 2.0, "longo": 13, "rasga": 0.6, "furos": 0.0, "contraste": 1.15, "luz": 0.7, "soltas": 14, "radial": False, "retalhos": False, "vento": None, "partida": None, "facetas": False}
 
 
 def _corrente(o, X, Y):
@@ -198,6 +198,47 @@ def _corrente(o, X, Y):
         a, r = np.arctan2(v, u), np.hypot(u, v)
         return a * 0.75 * max(o.r), r * max(o.r), np.zeros(u.shape)
     return v * o.s, u * o.s, np.zeros(u.shape)                              # polígono: facetas que sobem
+
+
+def _facetas(T, o, den, u, v, s, tom, sem, k):
+    """Um cristal: faces chapadas divididas por quinas retas da base à ponta, a luz vindo da esquerda, e lascas tiradas da beira."""
+    z = [float(S(sem, e)) for e in range(6)]
+    a, b = -0.42 + 0.3 * z[0], 0.3 + 0.3 * z[1]                            # as duas quinas: três faces, nenhuma do tamanho da outra
+    if math.cos(o.g) > 0.25:                                               # deitado para a direita, a face de cima é a da esquerda dele
+        a -= 0.12
+    cara = np.where(v < a, tom + 1, np.where(v < b, tom, tom - 2))
+    ombro = o.o + 0.10 * (z[2] - 0.5) + 0.10 * v                           # a ponta tem faces próprias, cortadas de viés
+    cara = np.where(u > ombro, np.where(v < 0.5 * (a + b), tom + 2, tom - 1), cara)
+    w = np.maximum(o.w(u), 0.12 * o.r) * k
+    quina = (np.abs(v - a) * w < 0.55) & (u < ombro) & (u > 0.12)
+    cara = np.where(quina & (K.ruido([s / 5.0, np.zeros(s.shape)], [0, 0], sem) > 0.42), tom + 2, cara)
+    # uma trinca de viés atravessa duas faces
+    r = u - (0.28 + 0.25 * z[3]) - (0.10 + 0.08 * z[4]) * v
+    cara = np.where((np.abs(r) * o.L * k < 0.6) & (v > a), tom - 2, cara)
+    lasc = K.ruido([s / 3.2, np.sign(v) * 3.0 + 0 * s], [0, 0], sem + 1)
+    vivo = den & ~((np.abs(v) * w > w - 1.1) & (lasc > 0.74) & (u > 0.2))  # mordidas retas na beira, sem tirar a forma do lugar
+    T[vivo] = np.clip(cara, 1, 5).astype(int)[vivo]
+
+
+def _volume(T, o, den, u, v, tom, sem, modo):
+    """Uma bola com volume, em vez de fios em volta (que viram caracol): a luz vem de cima e da esquerda, em faixas de borda recortada.
+    bolha: miolo escuro, aro claro e um brilho no alto; luz: clarão no meio, em degraus de borda dentada; senão, nuvem: topo claro e barriga escura."""
+    rho = np.hypot(u, v)
+    if modo == "luz":
+        a = np.arctan2(v, u)
+        d = rho + 0.34 * (K.ruido([a * 3.2, rho * 1.5], [0, 0], sem) - 0.5)
+        cara = np.where(d < 0.40, 5, np.where(d < 0.66, 4, np.where(d < 0.88, 3, 2)))
+        cara = np.maximum(cara, 4 if tom >= 5 else 2)                      # o núcleo não ganha beira escura: viraria um olho
+    elif modo == "bolha":
+        cara = np.where(rho > 0.74, tom + 1, tom - 1)
+        cara = np.where((rho > 0.74) & (0.6 * u + 0.8 * v > 0.35), tom - 1, cara)
+        cara = np.where((rho <= 0.74) & (0.6 * u + 0.8 * v > 0.22), tom, cara)
+        cara = np.where((np.abs(u + 0.34) < 0.24) & (np.abs(v + 0.38) < 0.22), 5, cara)
+    else:
+        n = K.ruido([u * 2.2 + 9, v * 2.2 + 9], [0, 0], sem) - 0.5
+        l = -0.30 * u - 0.95 * v + 0.45 * n
+        cara = np.where(l > 0.42, tom + 1, np.where(l > -0.12, tom, np.where(l > -0.58, tom - 1, tom - 2)))
+    T[den] = np.clip(cara, 1, 5).astype(int)[den]
 
 
 def _partida(m, T, k, t):
@@ -224,6 +265,9 @@ def guia_de(m, grade=None):
     """Os tons (-1 no vazio) da guia rasgada de um manequim, no quadro mais cheio."""
     cf = {**PADRAO, **(m.get("fios") or {})}
     grade = tuple(grade or cf["grade"])
+    if m.get("quadro_a_quadro"):                                           # a guia é o próprio desenho, no quadro cheio
+        import traco
+        return traco.quadro(m, m["cheio"], grade)
     if cf.get("tipo") == "orbita":
         return Orbita(cf, grade).guia()
     if cf.get("tipo") == "estouro":
@@ -232,7 +276,7 @@ def guia_de(m, grade=None):
     k = w / M.GRADE[0]
     Yp, Xp = np.mgrid[:h, :w] + 0.5
     X, Y = (Xp - w / 2) / k, (Yp - h / 2) / k
-    T = np.full((h, w), -1)
+    T, fixo = np.full((h, w), -1), np.full((h, w), -1)                     # fixo: o símbolo chapado, que nenhuma limpeza nem lasca morde
     t = m["cheio"]
     for n, (i, ch, o, tom) in enumerate(M.formas_de(m, t)):
         f = {**cf, **(m["partes"][i]["formas"][ch[0]].get("fios") or {})}
@@ -246,6 +290,19 @@ def guia_de(m, grade=None):
         if f["radial"] and type(o).__name__ == "Bola":                      # do meio para fora, em vez de em volta
             s, c, ponta = c, s * 1.3, np.clip(np.hypot(u, v), 0, 1) ** 2
         s, c, sem = s * k, c * k, 11 * n + 5 * i + 3
+        if f["facetas"] and type(o).__name__ == "Gota":
+            _facetas(T, o, den, u, v, s, tom, sem, k)
+            continue
+        if f["facetas"] and type(o).__name__ == "Bola":
+            _volume(T, o, den, u, v, tom, sem, f["facetas"])
+            continue
+        if f["facetas"] and type(o).__name__ == "Poligono":                 # um símbolo: chapado, com a beira de baixo e da direita mais escura
+            p = np.pad(den, 1)
+            beira = den & ~(p[2:, 1:-1] & p[1:-1, 2:])
+            T[den] = tom
+            T[beira] = max(1, tom - 2)
+            fixo[den] = T[den]
+            continue
         lar, com = max(1.0, f["fio"]), f["longo"]
         torto = 0.9 * lar * np.sin(s / com * 2.1 + 1.7 * n)                 # os fios serpenteiam, não são réguas
         a = K.ruido([s / com, (c + torto) / lar], [0, 0], sem) + 0.45 * (K.ruido([s / com * 2.1, (c + torto) / lar * 1.9], [0, 0], sem + 1) - 0.5)
@@ -295,7 +352,9 @@ def guia_de(m, grade=None):
             e = 2.5 + 6 * float(S(q, 42)) ** 2
             lasca(T, xs[z] + dx / d * e, ys[z] + dy / d * e, max(1, min(4, int(T[ys[z], xs[z]]) + (q % 3) - 1)), j, q % 3 == 1)
             j += 1
-    return T
+    if (fixo >= 0).any():                                                  # um pixel de folga em volta, para o símbolo se ler
+        T[(_viz8(fixo >= 0) > 0) & (fixo < 0)] = -1
+    return np.where(fixo >= 0, fixo, T)
 
 
 
@@ -421,7 +480,7 @@ def anima_orbita(q, o, enc, n):
     trás e no anel de baixo, sempre para o mesmo lado. Os riscos brancos do disco correm pela órbita, as pontas se desfazem em
     lascas e os pedaços soltos giram no mesmo sentido."""
     import anima as N
-    import pintura as Z
+    import imagem as Z
     h, w = q.shape[:2]
     O = Orbita(o, (w, h), enc[0], (enc[1], enc[2]))
     q = q.copy()
@@ -578,7 +637,7 @@ def anima_orbita(q, o, enc, n):
 
 
 def cobre(q, m, grade, enc):
-    """Quanto a pintura e a guia rasgada se sobrepõem (0 a 1), com a guia posta em enc."""
+    """Quanto a figura e a guia rasgada se sobrepõem (0 a 1), com a guia posta em enc."""
     g = guia_de(m, grade) >= 0
     return _nota(q[..., 3] > 0, g, enc)
 
@@ -586,19 +645,12 @@ def cobre(q, m, grade, enc):
 def _nota(op, g, enc):
     s, x0, y0 = enc
     h, w = g.shape
-    f = w / M.GRADE[0] / s                                                 # pixels da guia por pixel da pintura
+    f = w / M.GRADE[0] / s                                                 # pixels da guia por pixel da figura
     Y, X = np.mgrid[:op.shape[0], :op.shape[1]] + 0.5
     i, j = np.floor((Y - y0) * f + h / 2).astype(int), np.floor((X - x0) * f + w / 2).astype(int)
     ok = (i >= 0) & (i < h) & (j >= 0) & (j < w)
     v = ok & g[i.clip(0, h - 1), j.clip(0, w - 1)]
     return float((v & op).sum() / max(1, (v | op).sum()))
-
-
-def registra(q, m, grade, enc):
-    """O encaixe exato, com um acerto de até 3 pixels se o site deslocou o desenho. None quando ele não ficou sobre a guia."""
-    op, g = q[..., 3] > 0, guia_de(m, grade) >= 0
-    n, a, b = max((_nota(op, g, (enc[0], enc[1] + a, enc[2] + b)) - 0.004 * (abs(a) + abs(b)), a, b) for a in range(-3, 4) for b in range(-3, 4))
-    return (enc[0], enc[1] + a, enc[2] + b) if n > 0.5 else None
 
 
 def _pedacos_de(T, cx, cy, sem):
@@ -630,7 +682,7 @@ def _pedacos_de(T, cx, cy, sem):
 def _reparte(lab, vivo, cx, cy, maximo=34):
     """O escuro é rachadura: cada pedaço se divide por ela. E o que ainda é grande demais racha ao meio, no rumo mais comprido."""
     out, n = np.full(lab.shape, -1), 0
-    import pintura as Z
+    import imagem as Z
     fila = []
     for g in np.unique(lab[lab >= 0]):
         co, t = Z.comp8(vivo & (lab == g))
@@ -650,10 +702,10 @@ def _reparte(lab, vivo, cx, cy, maximo=34):
 
 
 def anima_estouro(q, cores, enc, n):
-    """(quadros, quadro do clarão). Um quadro de clarão; a energia abre; a pintura é o auge; depois ela racha em pedaços que voam para
+    """(quadros, quadro do clarão). Um quadro de clarão; a energia abre; a figura é o auge; depois ela racha em pedaços que voam para
     fora sem girar, com as rachaduras vindo do meio, perdem um tom de cada vez, encolhem pela borda e somem. Só as cores das rampas."""
     import anima as N
-    import pintura as Z
+    import imagem as Z
     fam = [np.round(C.rampa(v)).astype(int) for v in cores.values()]
     pal = np.concatenate(fam)
     lp = C.para_lab(pal.astype(float))
@@ -665,7 +717,7 @@ def anima_estouro(q, cores, enc, n):
     cx, cy = enc[1], enc[2]
     quente = T == 5
     lb, tam = Z.comp8(quente)
-    if len(tam) > 1 and max(tam[1:]) >= 6:                                  # o centro é o núcleo que o site pintou
+    if len(tam) > 1 and max(tam[1:]) >= 6:                                  # o centro é o núcleo mais claro do desenho
         g = 1 + int(np.argmax(tam[1:]))
         cy, cx = np.nonzero(lb == g)[0].mean() + 0.5, np.nonzero(lb == g)[1].mean() + 0.5
     Y, X = np.mgrid[:h, :w] + 0.5
@@ -678,7 +730,7 @@ def anima_estouro(q, cores, enc, n):
     lab, np_ = _reparte(lab, corpo & (T > 1), cx, cy)
     solto = (T >= 0) & ~corpo
     lab[solto] = np_ + comp[solto]
-    # a casca: o escuro que o site põe em volta dos ramos. Ela não abre com a energia e é a primeira coisa a rachar
+    # a casca: o escuro em volta dos ramos. Ela não abre com a energia e é a primeira coisa a rachar
     perto_fora, casca = ~corpo, np.zeros((h, w), bool)
     for _ in range(3):
         p = np.pad(perto_fora | casca, 1, constant_values=True)

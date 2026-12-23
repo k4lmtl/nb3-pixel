@@ -1,10 +1,10 @@
-"""Animar uma pintura única: cada parte tem um movimento, e a cor continua a da pintura.
+"""Animar uma imagem única: cada parte tem um movimento, e a cor continua a da imagem.
 
-Numa que se repete, a cor e a sombra de cada lugar ficam (é a pintura borrada na direção do movimento) e os fios, que são a
-diferença entre a pintura e esse borrão, andam. Assim o lado dourado continua dourado enquanto a matéria passa por ele. O desenho
+Numa que se repete, a cor e a sombra de cada lugar ficam (é a imagem borrada na direção do movimento) e os fios, que são a
+diferença entre a imagem e esse borrão, andam. Assim o lado dourado continua dourado enquanto a matéria passa por ele. O desenho
 dos fios se repete k vezes no caminho e anda um passo por volta: o último quadro emenda no primeiro.
 
-Numa que toca uma vez, a pintura é o pico: o código faz o clarão, o crescer e, depois, os pedaços que se soltam, voam, esfriam e somem.
+Numa que toca uma vez, a imagem é o pico: o código faz o clarão, o crescer e, depois, os pedaços que se soltam, voam, esfriam e somem.
 """
 
 import math
@@ -14,13 +14,12 @@ import numpy as np
 import camadas as K
 import cores as C
 import grade as G
-import pintura as Z
+import imagem as Z
 
 TAU = 2 * math.pi
 # o que cada movimento lê, além de nome, papel, en, onde, vez, move
 MOVES = {
     "parado": "",
-    "segue": "",                                    # o movimento do manequim (segue.py)
     "pulsa": "forca voltas",
     "gira": "elipse vezes sentido fio forca frente_de rasgo",
     "flui": "trilhos circulos sentido fios riscos forca semente reto",
@@ -31,7 +30,6 @@ MOVES = {
     "pisca": "voltas",
 }
 FINS = {
-    "segue": "",                                    # o movimento do manequim (segue.py)
     "abre": "alcance sobe torce vaza grao",         # matéria mole: fogo, energia, fumaça
     "gomos": "tamanho alcance abre sobe esfria",    # fogo e fumaça em bolotas: cada gomo anda inteiro, sem girar
     "voa": "pedacos alcance peso",                  # matéria dura: gelo, pedra, cacos
@@ -42,9 +40,9 @@ FIM_COMUM = "fim demora"
 
 # ---------------------------------------------------------------- cor
 class Tinta:
-    """A pintura em OKLab e a paleta dela, para voltar toda conta a uma cor que ela tem (ou um tom mais escuro dela)."""
+    """A imagem em OKLab e a paleta dela, para voltar toda conta a uma cor que ela tem (ou um tom mais escuro dela)."""
 
-    def __init__(self, q, escuros=False, fumaca=None):
+    def __init__(self, q, escuros=False, fumaca=None, exata=False):
         self.q, self.op = q, q[..., 3] > 0
         self.lab = C.para_lab(q[..., :3].astype(float))
         l = self.lab[self.op]
@@ -60,7 +58,10 @@ class Tinta:
             p = np.concatenate([p] + [C.de_lab(gira(*x)) for x in ((0.72, 0.95, 0.5), (0.5, 0.8, 0.8), (0.32, 0.6, 0.95))])
             if fumaca is not None:
                 p = np.concatenate([p, fumaca])
-            p = np.unique(np.round(p / 4) * 4, axis=0).clip(0, 255)
+            d = np.round(p / 4) * 4
+            if exata:                                                # as cores da imagem ficam como são: arredondadas, daqui() não as acha
+                d[:len(l)] = p[:len(l)]
+            p = np.unique(d, axis=0).clip(0, 255)
         self.pal, self.plab = p, C.para_lab(p)
 
     def daqui(self, ys, xs, raio=12):
@@ -78,7 +79,7 @@ class Tinta:
         return -np.log(np.maximum(0.0, parte) + 0.002) + 40.0 * ((sujas | (parte < 0.008)) & ~dela)
 
     def acha_ali(self, lab, custo, peso=0.0026, matiz=1.0):
-        """Como acha(), mas entre as cores que a pintura usa naquela região: o ouro clareia para ouro, nunca para o rosa do outro lado."""
+        """Como acha(), mas entre as cores que a imagem usa naquela região: o ouro clareia para ouro, nunca para o rosa do outro lado."""
         d = ((lab[:, None] - self.plab) ** 2 * [1.6, matiz, matiz]).sum(-1) + peso * custo
         return self.plab[d.argmin(1)]
 
@@ -147,7 +148,7 @@ class Fios:
         self.base = np.where((den > 0.02)[..., None], self.base, longe)
         self.cobre = den / np.maximum(_borra(np.ones_like(V), s0, longo, volta), 1e-6)
         det, alf = (lab[..., 0] - self.base[..., 0]) * V, V - self.cobre
-        # os fios se repetem k vezes: cada trecho soma os k da pintura, com peso onde ela é visível
+        # os fios se repetem k vezes: cada trecho soma os k da imagem, com peso onde ela é visível
         p = n / k
         som = peso = pes2 = sal = 0.0
         for i in range(k):
@@ -161,7 +162,7 @@ class Fios:
         visto = V > 0
         alvo = float(np.std(((lab[..., 0] - self.base[..., 0]))[visto])) if visto.any() else 0.05
         tem = float(np.std(d2[visto])) if visto.any() else 1.0
-        self.det = d2 * forca * min(4.0, alvo / max(tem, 1e-4))                 # os fios saem com o contraste que a pintura tinha
+        self.det = d2 * forca * min(4.0, alvo / max(tem, 1e-4))                 # os fios saem com o contraste que a imagem tinha
         self.alf = _borra(sal / math.sqrt(k), 0.6 / passo, fio * 1.4, True)
 
     def le(self, i, j, t, sentido=1):
@@ -231,7 +232,7 @@ class Corre:
         onda = self.p.get("ondula", 0.05) * self.L * pr ** 1.4 * np.sin(TAU * (self.p.get("ondas", 1.0) * pr - t))
         i, j = (self.q - onda) * 2, self.s / self.L * self.n
         lab, c, al = self.f.le(i, j, t)
-        # perto da base o contorno é o da pintura; para a ponta ele se rasga e corre
+        # perto da base o contorno é o da imagem; para a ponta ele se rasga e corre
         X = np.clip(np.floor((self.s + self.s0) * self.ex[0] + (self.q - onda + self.q0) * self.ey[0]).astype(int), 0, self.m.shape[1] - 1)
         Y = np.clip(np.floor((self.s + self.s0) * self.ex[1] + (self.q - onda + self.q0) * self.ey[1]).astype(int), 0, self.m.shape[0] - 1)
         fixo = self.m[Y, X].astype(float)
@@ -241,7 +242,7 @@ class Corre:
         return K.limpa(dentro, 2), lab
 
 
-# ---------------------------------------------------------------- matéria que segue a forma da pintura
+# ---------------------------------------------------------------- matéria que segue a forma da imagem
 N_VOLTA = 480        # colunas de uma volta
 
 
@@ -254,7 +255,7 @@ def _borra_volta(v, s):
 
 class Trilhos:
     """As linhas por onde a matéria corre: uma volta fechada entre a curva de dentro e a de fora. 'trilhos' são degraus dessa
-    escada, [x dentro, y dentro, x fora, y fora], na ordem em que a matéria anda. Depois as linhas são ajustadas à pintura: a borda
+    escada, [x dentro, y dentro, x fora, y fora], na ordem em que a matéria anda. Depois as linhas são ajustadas à imagem: a borda
     de fora vai até onde há desenho, e as do meio se dobram até acompanhar os fios pintados."""
 
     def __init__(self, T, m, trilhos, ajusta=True):
@@ -314,7 +315,7 @@ class Trilhos:
             self.a, self.b = a * (1 - dentro)[:, None] + b * dentro[:, None], a * (1 - fora)[:, None] + b * fora[:, None]
 
     def _fios(self, T):
-        """Dobra as linhas do meio até a pintura desdobrada ter os fios deitados: procura, coluna a coluna, a dobra que mais
+        """Dobra as linhas do meio até a imagem desdobrada ter os fios deitados: procura, coluna a coluna, a dobra que mais
         parece com as vizinhas, primeiro com vizinhança larga e depois estreita."""
         n = N_VOLTA
         R = np.linspace(0, 1, 61)
@@ -376,7 +377,7 @@ class Trilhos:
 
 
 class Flui:
-    """A pintura fica intacta, com todos os fios dela, e a luz corre por eles: cada fio leva riscos claros, de cabeça viva e cauda
+    """A imagem fica intacta, com todos os fios dela, e a luz corre por eles: cada fio leva riscos claros, de cabeça viva e cauda
     longa, seguidos de um trecho mais escuro. Os de dentro andam mais depressa. Cada risco anda até o lugar do seguinte numa volta da
     animação, e por isso o fim emenda no começo."""
 
@@ -407,7 +408,7 @@ class Flui:
             luz += peso * amp * (1.25 * x ** 2.2 - 0.42 - 0.35 * np.exp(-((x - 0.12) / 0.13) ** 2))
         lab = np.zeros(self.m.shape + (3,))
         l = self.T.lab[self.ys, self.xs].copy()
-        vivo = 0.35 + 0.65 * np.clip(l[:, 0] / 0.75, 0, 1)                 # no escuro a luz mexe menos: a pintura não acende
+        vivo = 0.35 + 0.65 * np.clip(l[:, 0] / 0.75, 0, 1)                 # no escuro a luz mexe menos: a imagem não acende
         l[:, 0] = np.clip(l[:, 0] + 0.13 * self.forca * luz * vivo, 0, 1)
         lab[self.ys, self.xs] = self.T.acha_ali(l, self.custo)
         return self.m, lab
@@ -446,8 +447,8 @@ class Pulsa:
 
 
 class Soltas:
-    """Os pedacinhos da pintura, cada um com a vida dele: nasce encolhido, anda um trecho e some. Há sempre duas cópias de cada um em
-    horas opostas, em volta do lugar em que ele foi pintado: a pintura nunca fica sem os pedaços dela."""
+    """Os pedacinhos da imagem, cada um com a vida dele: nasce encolhido, anda um trecho e some. Há sempre duas cópias de cada um em
+    horas opostas, em volta do lugar em que ele foi pintado: a imagem nunca fica sem os pedaços dela."""
 
     def __init__(self, T, p, m, base=None):
         self.T, self.p = T, p
@@ -517,7 +518,7 @@ class Soltas:
 
 
 def repete(q, partes, masc, n):
-    """Os quadros de uma pintura que se repete. partes: de trás para a frente."""
+    """Os quadros de uma imagem que se repete. partes: de trás para a frente."""
     T = Tinta(q)
     h, w = T.op.shape
     vivos, giro = [], None
@@ -601,15 +602,15 @@ def completa(partes):
     return partes
 
 
-# ---------------------------------------------------------------- pintura no pico
+# ---------------------------------------------------------------- imagem no pico
 def horas(n):
-    """O que cada quadro é: o clarão, os que crescem, o pico (a pintura) e os de depois."""
+    """O que cada quadro é: o clarão, os que crescem, o pico (a imagem) e os de depois."""
     pico = {4: 1, 8: 2, 12: 3, 16: 4}.get(n, max(1, round(n * 0.26)))
     return pico
 
 
 def _escala(q, f, cx, cy):
-    """A pintura encolhida em volta do centro, sem cor nova."""
+    """A imagem encolhida em volta do centro, sem cor nova."""
     h, w = q.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
     out = np.zeros_like(q)
@@ -666,7 +667,7 @@ def _fundura(m):
 
 
 def pico(q, partes, masc, n, centro, clarao=True, fumaca=None, semente=3):
-    """(quadros, índice do clarão ou None) de uma pintura que é o auge de um efeito que toca uma vez."""
+    """(quadros, índice do clarão ou None) de uma imagem que é o auge de um efeito que toca uma vez."""
     ramp = C.rampa(fumaca) if fumaca else None
     T = Tinta(q, True, ramp)
     h, w = T.op.shape
@@ -768,7 +769,7 @@ def pico(q, partes, masc, n, centro, clarao=True, fumaca=None, semente=3):
 
 
 def _esfria(lab, v, lsm, escura):
-    """v de 0 a 1 por pixel: a cor escurece andando para a matiz que a própria pintura usa nos escuros (o amarelo vira vermelho,
+    """v de 0 a 1 por pixel: a cor escurece andando para a matiz que a própria imagem usa nos escuros (o amarelo vira vermelho,
     não oliva) e, com fumaça, perde a cor até virar cinza."""
     v = np.asarray(v, float)[..., None]
     lab = lab.copy()
@@ -787,7 +788,7 @@ def _esfria(lab, v, lsm, escura):
 
 def _abre_se(T, Q, p, m, w0, cx, cy, raio, lsm, semente):
     """A matéria mole depois do pico: cresce mais um pouco, esvazia do meio para fora, enrola e se rasga em línguas, sem rachar.
-    A pintura é esticada para fora; quem decide onde ela some é um ruído que corre junto com ela."""
+    A imagem é esticada para fora; quem decide onde ela some é um ruído que corre junto com ela."""
     h, w = m.shape
     v = float(np.clip((w0 - p.get("demora", 0.0)) / (1 - p.get("demora", 0.0)), 0, 1))
     X, Y = _grade_px((h, w))
@@ -805,7 +806,7 @@ def _abre_se(T, Q, p, m, w0, cx, cy, raio, lsm, semente):
     if not vivo.any():
         return
     rs = np.hypot(sx - cx, sy - cy) / raio
-    # ruído preso à pintura, comprido na direção em que a matéria sai
+    # ruído preso à imagem, comprido na direção em que a matéria sai
     e = p.get("grao", 1.0) * raio / 26.0
     q1 = K.nuvens([ang / TAU * 14 + 0.3, rs * raio / (9 * e) - v * 0.7], [14, 0], semente + 5)
     q2 = K.nuvens([(sx + 50) / (5.5 * e), (sy + 50) / (5.5 * e)], [0, 0], semente + 6)
@@ -825,7 +826,7 @@ def _abre_se(T, Q, p, m, w0, cx, cy, raio, lsm, semente):
 
 
 def _clarao(T, cx, cy, raio, semente, pontas=()):
-    """O quadro branco, com pontas, nos tons mais claros da pintura."""
+    """O quadro branco, com pontas, nos tons mais claros da imagem."""
     h, w = T.op.shape
     X, Y = _grade_px((h, w))
     X, Y = X - cx, Y - cy

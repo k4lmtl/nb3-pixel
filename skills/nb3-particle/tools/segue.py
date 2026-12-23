@@ -1,4 +1,4 @@
-"""A pintura no movimento do manequim. O manequim do quadro mais cheio foi a guia: cada pixel da pintura sabe a que parte pertence e
+"""O desenho no movimento do manequim. Ele foi feito sobre o quadro mais cheio: cada pixel da figura sabe a que parte pertence e
 em que lugar da forma está. Em cada quadro a forma do manequim diz onde esse lugar foi parar, e o pixel vai junto; a grade de pixels
 não muda de tamanho. Por cima, a luz corre no sentido da matéria, e no que toca uma vez a cor esfria no fim."""
 
@@ -8,49 +8,14 @@ import numpy as np
 
 import anima as N
 import camadas as K
+import cores as C
 import energia as EN
 import manequim as M
-import pintura as Z
+import imagem as Z
 
 
 def _soltas(p):
     return all(f["forma"] == "pedacos" for f in p["formas"])
-
-
-def encaixa(q, m):
-    """(escala, x0, y0): pixel da pintura = bloco da guia (a partir do centro) * escala + origem. O corpo é medido sem os pedacinhos."""
-    lab, _, _ = M.desenha(m, m["cheio"])
-    gy, gx = np.nonzero(lab >= 0)
-    mapa = Z.pedacos(q)
-    c = mapa > 0 if (mapa > 0).any() else q[..., 3] > 0
-    qy, qx = np.nonzero(c)
-    corta = lambda v: np.percentile(v, [1, 99])                       # uma ponta mais comprida não estica o resto
-    (ax, bx), (ay, by) = corta(gx), corta(gy)
-    (cx, dx), (cy, dy) = corta(qx), corta(qy)
-    s = math.sqrt(max(dx - cx, 1) / max(bx - ax, 1) * max(dy - cy, 1) / max(by - ay, 1))
-    w, h = M.GRADE
-    x0, y0 = (cx + dx + 1) / 2 - ((ax + bx + 1) / 2 - w / 2) * s, (cy + dy + 1) / 2 - ((ay + by + 1) / 2 - h / 2) * s
-    # acerto fino: a escala e o lugar em que guia e pintura mais se cobrem
-    Y, X = np.mgrid[:q.shape[0], :q.shape[1]] + 0.5
-    g = lab >= 0
-
-    def nota(s, x0, y0):
-        i, j = np.floor((Y - y0) / s + h / 2).astype(int), np.floor((X - x0) / s + w / 2).astype(int)
-        ok = (i >= 0) & (i < h) & (j >= 0) & (j < w)
-        v = ok & g[i.clip(0, h - 1), j.clip(0, w - 1)]
-        return (v & c).sum() / max(1, (v | c).sum())
-    melhor = (nota(s, x0, y0), s, x0, y0)
-    passo = max(1.0, 0.04 * max(dx - cx, dy - cy))
-    while passo >= 0.5:
-        _, s1, a1, b1 = melhor
-        for ks in (0.96, 0.98, 1, 1.02, 1.04):
-            for ex in (-passo, 0, passo):
-                for ey in (-passo, 0, passo):
-                    n = nota(s1 * ks, a1 + ex, b1 + ey)
-                    if n > melhor[0]:
-                        melhor = (n, s1 * ks, a1 + ex, b1 + ey)
-        passo /= 2
-    return tuple(float(v) for v in melhor[1:])
 
 
 def rotula(q, m, enc):
@@ -83,7 +48,7 @@ def rotula(q, m, enc):
         ref = novo
         falta = op & (ref < 0)
     out = np.where(op, ref, -1)
-    vista = {i for i, *_ in M.pedacos_de(m, m["cheio"])}               # só as que o site viu na guia
+    vista = {i for i, *_ in M.pedacos_de(m, m["cheio"])}               # só as que estão no desenho
     sol = [i for i, p in enumerate(m["partes"]) if _soltas(p) and i in vista]
     if sol:
         out[Z.pedacos(q) == -1] = sol[-1]
@@ -129,10 +94,10 @@ def folga(m, enc):
 
 
 def anima(q, m, enc, masc, n, cores=None):
-    """Os n quadros. cores: as rampas do efeito, no visual 'energia' (energia.py). No que toca uma vez, o quadro mais cheio é a pintura sem mudar nada."""
+    """Os n quadros. cores: as rampas do efeito (energia.py). No que toca uma vez, o quadro mais cheio é a figura sem mudar nada."""
     s, x0, y0 = enc
     h, w = q.shape[:2]
-    T = N.Tinta(q, not m["repete"])
+    T = N.Tinta(q, not m["repete"], exata=True)
     Yp, Xp = np.mgrid[:h, :w] + 0.5
     X, Y = (Xp - x0) / s, (Yp - y0) / s
     F = m["cheio"]
@@ -156,9 +121,19 @@ def anima(q, m, enc, masc, n, cores=None):
                 ps.append((a[o], b[o], a.mean(), b.mean()))
         trapos[i] = sorted(ps, key=lambda e: -len(e[0]))
     out = []
+    rampas = np.concatenate([np.round(C.rampa(v)) for v in cores.values()]) if cores else None
+    if rampas is not None and not {tuple(c) for c in np.unique(q[op][:, :3], axis=0)} <= {tuple(c) for c in rampas.astype(int)}:
+        rampas = None
+    lrampas = C.para_lab(rampas) if rampas is not None else None
     corpo = Corpo(m, q, partes, X, Y, s) if m["repete"] and any(p.get("corpo") for p in m["partes"]) else None
     deriva = [i for i, p in enumerate(m["partes"]) if m["repete"] and _soltas(p) and all(f.get("modo") in ("rastro", "sobe", "cai") for f in p["formas"])]
     en = EN.Energia(q, cores, corpo, s, x0, y0) if cores and corpo else None
+    if en and en.serve and m.get("desfaz") and corpo.bolas:               # o que está na frente da cabeça não é rastro
+        g, d = max(corpo.bolas, key=lambda b: max(b.r)), math.radians(m["desfaz"].get("dir", 180))
+        for i in deriva:
+            trapos[i] = [e for e in trapos[i] if ((e[3] - x0) / s - g.c[0]) * math.cos(d) + ((e[2] - y0) / s - g.c[1]) * math.sin(d) > -0.3 * max(g.r)]
+    quebra = Quebra(m, q, partes, s, x0, y0) if m.get("quebra") and not m["repete"] else None
+    golpe = Varre(m, q, partes, X, Y, s) if m.get("varre") and not m["repete"] else None
     hs = M.horas(m, n)
     for t in hs:
         if not m["repete"] and abs(t - F) < 1e-6:
@@ -166,8 +141,11 @@ def anima(q, m, enc, masc, n, cores=None):
             continue
         frio = 0.0 if m["repete"] else 0.75 * max(0.0, (t - F) / (7 - F)) ** 1.3
         Q = np.zeros((h, w, 4), np.uint8)
-        fs, pd = M.formas_de(m, t), M.pedacos_de(m, t)
+        fs, pd, lisos = M.formas_de(m, t), M.pedacos_de(m, t), []
+        parte_se = quebra if quebra and t > F + 1e-6 else None
         for i, _ in enumerate(m["partes"]):
+            if (parte_se and i in parte_se.i) or (golpe and i in golpe.i):
+                continue
             if corpo and i in corpo.i:
                 if i == corpo.i[0]:
                     _poe_corpo(Q, T, q, custo, corpo, t, s, x0, y0, en if en and en.serve else None)
@@ -179,6 +157,12 @@ def anima(q, m, enc, masc, n, cores=None):
                 continue
             for ii, ch, o, _ in fs:
                 if ii != i:
+                    continue
+                if isinstance(o, M.Poligono) and (m["partes"][i]["formas"][ch[0]].get("fios") or {}).get("facetas"):
+                    b = base.get((i, ch))
+                    if not b or area[(i, ch)] < 12:                   # não estava inteiro na guia: veste a cor do maior irmão
+                        b = max((base[k] for k in base if k[0] == i), key=lambda z: z.s)
+                    lisos.append((partes[i], o, b))
                     continue
                 den, ext, u, v = o.uv(X, Y)
                 cc = M.corta(m, i, ch[0], Y)
@@ -210,8 +194,14 @@ def anima(q, m, enc, masc, n, cores=None):
                 yy, xx = yy[usa], xx[usa]
                 lab = T.lab[py, px].copy()
                 luz = _luz(o, u[yy, xx], v[yy, xx], t / 8 if m["repete"] else t / 7 * 1.5, i, ch)
+                if (m.get("fios") or {}).get("facetas"):              # face chapada não tem fio por onde a luz corra
+                    luz = 0 * luz
                 lab[:, 0] = np.clip(lab[:, 0] + luz * (0.35 + 0.65 * np.clip(lab[:, 0] / 0.75, 0, 1)), 0, 1)
-                if frio > 0:
+                piso = 3 if m["partes"][i].get("claras") else 1       # brilho que pisca até apagar não escurece: só encolhe
+                if frio > 0 and rampas is not None:                   # esfria pela rampa, um degrau de cada vez: misturado, o claro viraria cinza
+                    z = ((lab[:, None] - lrampas) ** 2).sum(-1).argmin(1)
+                    cor = rampas[z - z % 6 + np.maximum(np.minimum(z % 6, piso), z % 6 - int(4.4 * frio * (0.5 if piso > 1 else 1)))]
+                elif frio > 0:
                     cor = T.acha(N._esfria(lab, np.full(len(lab), frio), None, T.escura))
                 else:
                     from cores import de_lab
@@ -227,15 +217,148 @@ def anima(q, m, enc, masc, n, cores=None):
                     c = max(1, min(len(a), round((tam * s) ** 2 * 0.7)))
                     yy, xx = np.round(a[:c] - ay + y * s + y0).astype(int), np.round(b[:c] - bx + x * s + x0).astype(int)
                     ok = (yy >= 0) & (yy < h) & (xx >= 0) & (xx < w)
-                    Q[yy[ok], xx[ok]] = q[a[:c][ok], b[:c][ok]]
+                    R = q[a[:c][ok], b[:c][ok]].copy()
+                    if rampas is not None and m["partes"][i].get("claras") and t < 6:    # um pixel escuro sozinho some no fundo escuro
+                        z = ((R[:, None, :3].astype(float) - rampas) ** 2).sum(-1).argmin(1)
+                        R[:, :3] = rampas[z - z % 6 + np.maximum(z % 6, 3 if t < 4 else 2)]
+                    Q[yy[ok], xx[ok]] = R
+        if golpe:
+            golpe.quadro(Q, t, rampas)
+        if parte_se:
+            parte_se.quadro(Q, t - F, 7 - F, rampas)
         # furinhos e pixels soltos do redesenho
         a = K.limpa(Q[..., 3] > 0, 1)
         fura = a & (Q[..., 3] == 0)
         if fura.any():
             ty, tx = _perto_de(Q[..., 3] > 0)
             Q[fura] = Q[ty[fura], tx[fura]]
+        for l in lisos:                                               # por cima de tudo, para nenhum risco cortar o símbolo
+            _simbolo(Q, q, *l, s, x0, y0)
         out.append(Q)
     return out
+
+
+def _simbolo(Q, q, parte, o, b, s, x0, y0):
+    """Um símbolo liso (a cruz da cura) sobe inteiro: anda e cresce em pixels exatos, então os braços ficam sempre iguais. As cores
+    são as que a figura deu ao corpo e à beira de baixo."""
+    h, w = parte.shape
+    Yp, Xp = np.mgrid[:h, :w] + 0.5
+
+    def forma(z, exato):
+        n = max(0, round(2 * z.s * s)) if exato else 2 * z.s * s      # pixels do braço, que tem duas unidades
+        if n < 1:
+            return np.zeros((h, w), bool)
+        meio = 0.5 * (n % 2) if exato else 0
+        cx, cy = z.c[0] * s + x0, z.c[1] * s + y0
+        if exato:
+            cx, cy = round(cx - meio) + meio, round(cy - meio) + meio
+        return z._in((Xp - cx) * 2 / n + 1e-6, (Yp - cy) * 2 / n + 1e-6)
+
+    def beira(d):
+        p = np.pad(d, 1)
+        return d & ~(p[2:, 1:-1] & p[1:-1, 2:])
+
+    cor = []
+    d0 = forma(b, False) & (q[..., 3] > 0) & parte
+    for m in (d0 & ~beira(d0), beira(d0)):
+        c, n = np.unique(q[m][:, :3], axis=0, return_counts=True) if m.any() else (q[parte][:1, :3], [1])
+        cor.append(c[int(np.argmax(n))])
+    d = forma(o, True)
+    Q[d, 3], Q[d, :3] = 255, cor[0]
+    if d.sum() > 12:
+        Q[beira(d), :3] = cor[1]
+
+
+class Varre:
+    """Um golpe: a figura não estica nem encolhe. A lâmina passa por cima dela e a descobre, e o que ficou para trás esfria, abre em
+    riscos e some, sempre no rumo do golpe. m["varre"]: {"partes": [nomes]}, todas de `arco` com a mesma curva."""
+
+    def __init__(self, m, q, partes, X, Y, s):
+        self.m, self.q, self.X, self.Y = m, q, X, Y
+        self.i = [i for i, p in enumerate(m["partes"]) if p["nome"] in m["varre"]["partes"]]
+        self.meu = np.any([partes[i] for i in self.i], 0) & (q[..., 3] > 0)
+        F, i0 = m["cheio"], self.i[0]
+        o = next(o for i, _, o, _ in M.formas_de(m, F) if i == i0)
+        _, _, u, v = o.uv(X, Y)
+        ang = o.a0 + np.where(u > 1.5, u - 360 / abs(o.a1 - o.a0), u) * (o.a1 - o.a0)
+        ts = np.linspace(0, F, 25)                                    # quando a ponta passou por cada ângulo
+        frente = [next(o for i, _, o, _ in M.formas_de(m, t) if i == i0).a1 for t in ts]
+        self.passou = np.interp(ang, frente, ts)
+        c = (np.hypot(X - o.c[0], Y - o.c[1])) * s
+        self.risco = K.ruido([np.radians(ang) * max(o.r) * s / 30, c / 1.25], [0, 0], 77)
+        self.fundo = np.clip(1 - v, 0, 2) / 2                         # 0 no fio de fora, 1 na beira de dentro
+
+    def quadro(self, Q, t, rampas):
+        den = np.zeros(self.meu.shape, bool)
+        for i, _, o, _ in M.formas_de(self.m, t):
+            if i in self.i:
+                den |= o.uv(self.X, self.Y)[0]
+        idade = np.maximum(0, t - self.passou) if t > self.m["cheio"] else np.zeros(den.shape)
+        abre = np.clip(0.24 * (idade - 0.8), 0, 0.8) * np.clip(0.30 + 1.5 * self.fundo, 0, 1)
+        d = den & self.meu & (self.risco > abre)
+        yy, xx = np.nonzero(d)
+        cor = self.q[yy, xx].copy()
+        if rampas is not None:
+            z = ((cor[:, None, :3].astype(float) - rampas) ** 2).sum(-1).argmin(1)
+            cor[:, :3] = rampas[z - z % 6 + np.maximum(np.minimum(z % 6, 1), z % 6 - np.floor(0.75 * np.maximum(0, idade[yy, xx] - 0.6 - 1.1 * self.risco[yy, xx])).astype(int))]
+        Q[yy, xx] = cor
+
+
+class Quebra:
+    """O que é duro não encolhe nem derrete: racha. A própria figura se parte em cacos pontudos, que voam, caem e diminuem.
+    m["quebra"]: {"partes": [nomes], "cacos": quantos, "voa": blocos do manequim no primeiro quadro, "cai": peso, "chao": y do chão}."""
+
+    def __init__(self, m, q, partes, s, x0, y0):
+        o = m["quebra"]
+        self.i = [i for i, p in enumerate(m["partes"]) if p["nome"] in o["partes"]]
+        self.q, self.s, self.o = q, s, o
+        ys, xs = np.nonzero(np.any([partes[i] for i in self.i], 0) & (q[..., 3] > 0))
+        self.chao = int(round(o.get("chao", 36) * s + y0))
+        n = int(o.get("cacos", 22))
+        ces = []
+        for j in range(n * 12):                                       # sementes afastadas umas das outras
+            k = int(float(K._sorte(j, 61)) * len(ys)) % len(ys)
+            if all((ys[k] - a) ** 2 + (xs[k] - b) ** 2 > 0.55 * len(ys) / n for a, b in ces):
+                ces.append((ys[k], xs[k]))
+            if len(ces) == n:
+                break
+        d = []
+        for j, (a, b) in enumerate(ces):                              # cada caco é comprido num rumo seu: as divisas saem de viés, não redondas
+            g = math.radians(-90 + 70 * (float(K._sorte(j, 62)) - 0.5))
+            al, tr = (xs - b) * math.cos(g) + (ys - a) * math.sin(g), -(xs - b) * math.sin(g) + (ys - a) * math.cos(g)
+            d.append(np.abs(al) / 1.7 + np.abs(tr))
+        d = np.array(d)
+        dono = d.argmin(0)
+        ox, oy = x0, self.chao + 4 * s
+        self.c = []
+        for j in range(len(ces)):
+            k = np.nonzero(dono == j)[0]
+            if len(k) < 3:
+                continue
+            k = k[np.argsort(d[j][k], kind="stable")]
+            cy, cx = ys[k].mean(), xs[k].mean()
+            r = max(1.0, math.hypot(cx - ox, cy - oy))
+            f = 0.75 + 0.6 * float(K._sorte(j, 63))
+            self.c.append((ys[k], xs[k], f * (cx - ox) / r * 1.25, f * (cy - oy) / r, r))
+        self.c.sort(key=lambda c: -c[4])
+
+    def quadro(self, Q, w, fim, rampas):
+        h, l = Q.shape[:2]
+        voa, cai = self.o.get("voa", 11) * self.s, self.o.get("cai", 3.2) * self.s
+        fica = float(np.interp(w / max(1e-6, fim), [0, 0.34, 0.67, 1], [1, 0.72, 0.36, 0.12]))
+        for ys, xs, dx, dy, _ in self.c:
+            n = max(2, int(round(len(ys) * fica)))
+            a, b = ys[:n], xs[:n]
+            anda = voa * (1.5 * w - 0.12 * w * w)
+            py = np.round(a + dy * anda + cai * w * w).astype(int)
+            px = np.round(b + dx * anda).astype(int)
+            py -= max(0, int(py.max()) - self.chao)                   # bate no chão e fica
+            ok = (py >= 0) & (py < h) & (px >= 0) & (px < l)
+            cor = self.q[a, b].copy()
+            if rampas is not None and w >= fim - 1e-6:                # o último quadro escurece um degrau, mas não some
+                z = ((cor[:, None, :3].astype(float) - rampas) ** 2).sum(-1).argmin(1)
+                cor[:, :3] = rampas[z - z % 6 + np.maximum(np.minimum(z % 6, 2), z % 6 - 1)]
+            Q[py[ok], px[ok]] = cor[ok]
 
 
 def _poe_corpo(Q, T, q, custo, corpo, t, s, x0, y0, en=None):

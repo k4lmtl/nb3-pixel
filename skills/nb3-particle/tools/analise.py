@@ -249,10 +249,6 @@ def nomes_matizes(hs):
     return out
 
 
-def _seq(v, casas=0):
-    return " ".join(f"{x:.{casas}f}" for x in v)
-
-
 def leitura(r):
     """O que a referência ensina, em frases curtas: [(assunto, frase)]."""
     n, fr, c = r["quadros"], r["por_quadro"], r["cor"]

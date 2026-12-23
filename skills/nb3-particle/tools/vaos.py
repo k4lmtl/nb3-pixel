@@ -1,4 +1,4 @@
-"""Fecha os vãos vazios que o site deixou entre o núcleo e o que gira em volta dele, com fios nas cores da própria pintura."""
+"""Fecha os vãos vazios de uma imagem entre o núcleo e o que gira em volta dele, com fios nas cores da própria imagem."""
 
 import math
 
@@ -6,7 +6,7 @@ import numpy as np
 
 import anima as N
 import cores as C
-import pintura as Z
+import imagem as Z
 
 TAU = 2 * math.pi
 
@@ -39,8 +39,8 @@ def _por_angulo(t, v, fn, n=180):
 
 
 def fecha(q, mascaras, c, semente=5):
-    """A pintura com cada máscara cheia de fios de 1 px que acompanham o círculo: mais claros para fora, escuros junto do aro. A cor
-    é a que a pintura tem no mesmo ângulo. Onde ela muda (do dourado ao rosa), cada fio muda num ponto diferente e passa pelas
+    """A imagem com cada máscara cheia de fios de 1 px que acompanham o círculo: mais claros para fora, escuros junto do aro. A cor
+    é a que a imagem tem no mesmo ângulo. Onde ela muda (do dourado ao rosa), cada fio muda num ponto diferente e passa pelas
     cores do meio, para não aparecer um corte."""
     T = N.Tinta(q)
     h, w = q.shape[:2]

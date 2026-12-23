@@ -4,34 +4,29 @@
  "repete": true,
  "cheio": 0,
  "movimento": "a base fica no lugar e as línguas sobem ondulando, cada uma na sua hora",
- "pintura": {
-  "en": "a tall living flame",
-  "cores": {"principal": "brasa"},
-  "duracao": 800,
-  "partes": {
-   "chama de fora": "the outer flame, with curling, pointed tongues of different heights",
-   "chama do meio": "a brighter flame inside it, its tongues leaning their own way",
-   "miolo": "the hottest heart, low in the flame",
-   "fagulhas": "small embers rising above the tips"
-  },
-  "energia": {"en": "a tall living flame, torn and restless", "partes": {"chama de fora": "the outer flame: torn, pointed ribbons of very different heights that curl and snap at the tips, with a dark tone filling the space between them", "chama do meio": "brighter and thicker ribbons inside it, leaning their own way, light strands right against dark ones"}}
+ "cores": {
+  "principal": "brasa"
  },
- "fios": {"en": "a tall living flame, torn and restless", "materia": "fire", "onde_cor": ["The heart of the flame, low in the middle, is near-white and golden yellow. Orange fills the body, and red is for the tips and the outer tongues."]},
+ "duracao": 800,
+ "brilho": {
+  "raio": 0.2,
+  "forca": 1.7
+ },
  "partes": [
-  {"nome": "chama de fora", "nome_en": "outer flame", "tom": 2, "corpo": true, "formas": [
+  {"nome": "chama de fora", "tom": 2, "corpo": true, "formas": [
     {"forma": "gota", "c": [-15, 30], "r": 10, "comp": 44, "dir": -90, "balanco": 0.13, "fase": {"0": 0.3, "8": 1.3}},
     {"forma": "gota", "c": [15, 30], "r": 10, "comp": 40, "dir": -90, "balanco": 0.13, "fase": {"0": 0.75, "8": 1.75}},
     {"forma": "gota", "c": [0, 30], "r": 17, "comp": 72, "dir": -90, "balanco": 0.1, "fase": {"0": 0, "8": 1}}
   ]},
-  {"nome": "chama do meio", "nome_en": "middle flame", "tom": 3, "corpo": true, "formas": [
+  {"nome": "chama do meio", "tom": 3, "corpo": true, "formas": [
     {"forma": "gota", "c": [-9, 30], "r": 8, "comp": 30, "dir": -90, "balanco": 0.12, "fase": {"0": 0.4, "8": 1.4}},
     {"forma": "gota", "c": [9, 30], "r": 8, "comp": 28, "dir": -90, "balanco": 0.12, "fase": {"0": 0.85, "8": 1.85}},
     {"forma": "gota", "c": [0, 30], "r": 12, "comp": 48, "dir": -90, "balanco": 0.1, "fase": {"0": 0.1, "8": 1.1}}
   ]},
-  {"nome": "miolo", "nome_en": "hot heart", "tom": 5, "corpo": true, "formas": [
+  {"nome": "miolo", "tom": 5, "corpo": true, "formas": [
     {"forma": "gota", "c": [0, 30], "r": 8, "comp": 25, "dir": -90, "balanco": 0.08, "fase": {"0": 0.2, "8": 1.2}}
   ]},
-  {"nome": "fagulhas", "nome_en": "embers", "tom": 4, "formas": [
+  {"nome": "fagulhas", "tom": 4, "formas": [
     {"forma": "pedacos", "n": 9, "modo": "sobe", "r": [17, 46], "tam": [2, 3], "c": [0, -8], "semente": 3}
   ]}
  ]

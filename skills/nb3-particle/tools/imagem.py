@@ -1,8 +1,7 @@
-"""A pintura única que veio do site: ler no pixel dela, tirar o fundo e separar em partes.
+"""A imagem que a pessoa já tem: ler no pixel dela, tirar o fundo e separar em partes.
 
-O site nem sempre obedece: a grade pode vir mais fina, o fundo pode não ser a cor pedida e as partes podem encostar. Por isso
-nada aqui supõe a grade nem a cor de fundo do pedido: as duas são medidas na imagem. As partes que saem sozinhas são os pedaços
-separados por fundo; o que veio colado se separa em 'onde', com elipses, faixas, luz e matiz (veja PINTURA.md).
+Nada aqui supõe a grade nem a cor de fundo: as duas são medidas na imagem. As partes que saem sozinhas são os pedaços
+separados por fundo; o que veio colado se separa em 'onde', com elipses, faixas, luz e matiz (veja IMAGEM.md).
 """
 
 import math
@@ -50,27 +49,6 @@ def _amostra(rgb, per, onde=(0.3, 0.5, 0.7)):
     return np.median(np.stack(pts), 0)
 
 
-def junta_blocos(q, z):
-    """Reduz z vezes sem inventar cor: cada bloco vira o pixel dele mais parecido com a média do bloco."""
-    if z == 1:
-        return q
-    h, w = q.shape[0] // z * z, q.shape[1] // z * z
-    b = q[:h, :w].reshape(h // z, z, w // z, z, q.shape[2]).transpose(0, 2, 1, 3, 4).reshape(h // z, w // z, z * z, q.shape[2])
-    if q.shape[2] == 4:
-        op = b[..., 3:] > 0
-        cheio = op.mean(2)[..., 0] >= 0.5
-        med = (b[..., :3] * op).sum(2) / np.maximum(op.sum(2), 1)
-        d = np.abs(b[..., :3].astype(float) - med[:, :, None]).sum(-1) + 1e4 * ~op[..., 0]
-    else:
-        cheio = None
-        d = np.abs(b.astype(float) - b.mean(2)[:, :, None]).sum(-1)
-    k = d.argmin(-1)
-    out = np.take_along_axis(b, k[..., None, None], 2)[:, :, 0].copy()
-    if cheio is not None:
-        out[~cheio] = 0
-    return out
-
-
 def reduz_para(q, lado):
     """Reduz para o lado maior pedido, em qualquer razão, sem inventar cor: cada pixel é a amostra mais parecida com a média dele."""
     h, w = q.shape[:2]
@@ -88,6 +66,47 @@ def reduz_para(q, lado):
     out = np.take_along_axis(b, d.argmin(-1)[..., None, None], 2)[:, :, 0].copy()
     out[op.mean(2) < 0.45] = 0
     return out
+
+
+def sem_ampliar(im):
+    """(desenho no pixel dele, ampliação) de uma imagem recortada: se cada bloco de z x z é de uma cor só, ele vale um pixel."""
+    q = im.copy()
+    q[..., 3] = np.where(q[..., 3] >= 128, 255, 0)
+    q[q[..., 3] == 0] = 0
+    H, W = q.shape[:2]
+    for z in range(min(H, W) // 8, 1, -1):
+        if H % z == 0 and W % z == 0:
+            b = q[::z, ::z]
+            if (np.repeat(np.repeat(b, z, 0), z, 1) == q).all():
+                return b.copy(), z
+    return q, 1
+
+
+def _dobra(q):
+    """O dobro do tamanho sem serrilhar a diagonal (Scale2x), só com as cores que já existem."""
+    c = q.astype(np.int64) @ np.array([1 << 24, 1 << 16, 1 << 8, 1])
+    p = np.pad(c, 1, mode="edge")
+    cima, baixo, esq, dire = p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]
+    ok = (cima != baixo) & (esq != dire)
+    out = np.repeat(np.repeat(c, 2, 0), 2, 1)
+    out[::2, ::2] = np.where(ok & (esq == cima), esq, c)
+    out[::2, 1::2] = np.where(ok & (dire == cima), dire, c)
+    out[1::2, ::2] = np.where(ok & (esq == baixo), esq, c)
+    out[1::2, 1::2] = np.where(ok & (dire == baixo), dire, c)
+    return np.stack([(out >> e) & 255 for e in (24, 16, 8, 0)], -1).astype(np.uint8)
+
+
+def muda_tamanho(q, f):
+    """(desenho f vezes maior ou menor, escala em y, escala em x). Aumenta aos dobros e reduz para o tamanho exato, sem inventar cor."""
+    h, w = q.shape[:2]
+    alvo = round(max(h, w) * f)
+    if alvo == max(h, w):
+        return q, 1.0, 1.0
+    g = q
+    while max(g.shape[:2]) < alvo:
+        g = _dobra(g)
+    g = reduz_para(g, alvo)
+    return g, g.shape[0] / h, g.shape[1] / w
 
 
 def _viz(m):
@@ -253,7 +272,7 @@ def pedacos(q):
 
 
 def desenhos(q):
-    """Quantos desenhos separados há: numa pintura só, as partes ficam umas dentro das outras; numa folha, lado a lado."""
+    """Quantos desenhos separados há: numa imagem só, as partes ficam umas dentro das outras; numa folha, lado a lado."""
     lab, tam = comp8(q[..., 3] > 0)
     grandes = [i for i in range(1, len(tam)) if tam[i] > 0.35 * max(tam)]
     cx = []
@@ -522,7 +541,7 @@ def propoe(q, mapa, partes):
                     papeis["aro"]["circulos"] = c0 + [r, round(float(r + esp + 0.6), 1)]
             if "anel" in papeis:
                 papeis["anel"].update(onde={"resto": True}, circulos=c0 + [round(float(r + esp), 1), round(max(ra, r + esp + 1.5), 1)])
-            aviso = ["arco e disco são uma parte só, com os trilhos achados na pintura; confira no mapa a divisa com o aro e o anel"]
+            aviso = ["arco e disco são uma parte só, com os trilhos achados na imagem; confira no mapa a divisa com o aro e o anel"]
         elif "disco" in papeis:
             papeis["disco"]["onde"] = {"resto": True}
             papeis["disco"]["elipse"] = c0 + [round(rx, 1), round(ry, 1), round(inc, 1)]
@@ -559,7 +578,7 @@ def _fonte(t):
 
 
 def mapa_figura(q, mapa, caminho):
-    """A pintura e os pedaços numerados, com régua de coordenadas: é onde se lê um x,y para 'onde'."""
+    """A imagem e os pedaços numerados, com régua de coordenadas: é onde se lê um x,y para 'onde'."""
     h, w = mapa.shape
     z = max(3, min(14, 1500 // (2 * w)))
     a = np.where(q[..., 3:] > 0, q[..., :3], [20, 18, 30]).astype(np.uint8)
@@ -591,7 +610,7 @@ def partes_figura(q, masc, sobra, caminho):
     """Uma célula por parte, com o resto apagado."""
     h, w = sobra.shape
     z = max(2, min(8, 480 // w))
-    cel = [("a pintura", q[..., 3] > 0)] + list(masc.items()) + ([("SEM PARTE", sobra)] if sobra.any() else [])
+    cel = [("a imagem", q[..., 3] > 0)] + list(masc.items()) + ([("SEM PARTE", sobra)] if sobra.any() else [])
     col = min(3, len(cel))
     li = -(-len(cel) // col)
     im = Image.new("RGB", (col * (w * z + 8) + 8, li * (h * z + 30) + 6), (44, 42, 54))
