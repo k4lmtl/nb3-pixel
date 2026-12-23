@@ -984,8 +984,12 @@ def cmd_check_cmd(a):
 
 # ---------------------------------------------------------------- extract
 def purple_fringe(a):
+    """O arroxeado que o fundo magenta deixa no contorno: só o pixel que encosta no transparente ou no fim do quadro. O de
+    dentro, como uma cor vinho ou rosada, é cor do desenho e fica como o site desenhou."""
     x = a.astype(int)
-    return (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
+    out = np.pad(x[..., 3] == 0, 1, constant_values=True)
+    edge = out[:-2, 1:-1] | out[2:, 1:-1] | out[1:-1, :-2] | out[1:-1, 2:]
+    return edge & (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
 
 
 def finish(img, outline, pal):
