@@ -2,13 +2,13 @@
 
 [← Voltar ao início](../../README.md) · [Todas as skills](README.md)
 
-<img src="../img/nb3-objects-beta.gif" width="480" alt="Ícones de espada, escudo, moeda, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção">
+<img src="../img/nb3-objects-beta.gif" width="480" alt="Ícones de espada, escudo, moeda girando, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção">
 
 `nb3-objects-beta`
 
 Faz os objetos do mundo e os ícones do inventário, vários numa imagem só. Trabalha nos mesmos quatro tamanhos dos personagens: 32, 48, 64 e 128 px. Também anima um objeto da folha em 8 quadros, como um baú abrindo.
 
-<img src="../img/bau_abrindo.gif" width="215" alt="Baú de carvalho abrindo a tampa e fechando de volta"> <img src="../img/tocha_acesa.gif" width="75" alt="Tocha de ferro acesa, com a chama balançando">
+<img src="../img/bau_abrindo.gif" width="215" alt="Baú de carvalho abrindo a tampa e fechando de volta"> <img src="../img/tocha_acesa.gif" width="75" alt="Tocha de ferro acesa, com a chama balançando"> <img src="../img/moeda_girando.gif" width="100" alt="Moeda de ouro com estrela girando no lugar">
 
 ## O que pedir
 
@@ -18,6 +18,10 @@ Faça um baú, um barril, um caixote e uma tocha em 32 px, com a mesma luz dos p
 
 ```text
 Anime o baú abrindo.
+```
+
+```text
+Anime a moeda girando.
 ```
 
 ```text
@@ -58,7 +62,7 @@ São medidas de partida; você pode pedir outras, até 128×128.
 
 ## O que já foi testado
 
-Folhas de objetos e de ícones, e o baú abrindo em 8 quadros numa imagem só, certo na primeira geração. Esse baú é do tamanho 128. Em 32, 48 e 64 a folha saiu certa na primeira, e o baú também em 32 e 48. O de 64 precisou de uma segunda geração, porque o fecho pulou para cima da tampa; o pedido foi corrigido. A tocha acesa saiu certa na primeira, no tamanho 128. Porta, moeda, brilho e alavanca usam o mesmo método, mas ainda não foram testados com imagem do Gemini, nem as animações em duas metades. Por isso ela ainda é beta.
+Folhas de objetos e de ícones, e o baú abrindo em 8 quadros numa imagem só, certo na primeira geração. Esse baú é do tamanho 128. Em 32, 48 e 64 a folha saiu certa na primeira, e o baú também em 32 e 48. O de 64 precisou de uma segunda geração, porque o fecho pulou para cima da tampa; o pedido foi corrigido. A tocha acesa saiu certa na primeira, no tamanho 128. A moeda girando acertou o giro na primeira, mas precisou de mais duas gerações para o contorno, a luz e o aro ficarem iguais nos 8 quadros; o pedido foi corrigido. Porta, brilho e alavanca usam o mesmo método, mas ainda não foram testados com imagem do Gemini, nem as animações em duas metades. Por isso ela ainda é beta.
 
 ## Limites
 
@@ -69,4 +73,4 @@ Folhas de objetos e de ícones, e o baú abrindo em 8 quadros numa imagem só, c
 
 ## Detalhes
 
-[`SKILL.md`](../../skills/nb3-objects-beta/SKILL.md) tem o método, e [`PROMPTS.md`](../../skills/nb3-objects-beta/PROMPTS.md) explica a ficha dos itens. O pedido completo do baú está em [`cards/exemplos/bau_abrindo`](../../skills/nb3-objects-beta/cards/exemplos/bau_abrindo).
+[`SKILL.md`](../../skills/nb3-objects-beta/SKILL.md) tem o método, e [`PROMPTS.md`](../../skills/nb3-objects-beta/PROMPTS.md) explica a ficha dos itens. Os pedidos completos do baú e da moeda estão em [`cards/exemplos`](../../skills/nb3-objects-beta/cards/exemplos).

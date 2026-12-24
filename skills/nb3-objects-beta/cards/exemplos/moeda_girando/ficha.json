@@ -1,0 +1,32 @@
+{
+  "name": "moeda_exemplo",
+  "kind": "icone",
+  "view": "",
+  "arch": "",
+  "palette": "",
+  "items": [
+    {
+      "id": "moeda",
+      "what": "a round gold coin with a raised rim and one plain five-pointed star in the middle",
+      "w": 25,
+      "h": 26,
+      "nome": "gold coin"
+    }
+  ],
+  "anims": [
+    {
+      "id": "moeda_girando",
+      "item": "moeda",
+      "template": "moeda",
+      "nome": "gold coin",
+      "curto": "coin",
+      "como_esta": "the gold coin with the star",
+      "igual": "raised rim, star, golden tones",
+      "materiais": "the rim, the star, the edge, highlights",
+      "aparencia": "a round gold coin: a smooth bright yellow raised rim, a thin orange groove inside it, a flat orange-gold field, and ONE raised yellow five-pointed star in the middle, with one point straight up. Dark brown outline.",
+      "beirada": "one plain band of darker orange-gold, 2 flat tones, lighter at the top and darker at the bottom, with ZERO ridges and ZERO lines",
+      "marca": "estrela"
+    }
+  ],
+  "style": "none"
+}

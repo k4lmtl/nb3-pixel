@@ -372,16 +372,27 @@ def _m_porta(d, fr):
 def _m_moeda(d, fr):
     c, w = d["curto"], [int(f.any(0).sum()) for f in fr]
     face = ["face-on, exactly as in Image 1: a full round {c}", "turned a little: a thin edge shows on the right", "turned halfway: a clear oval, with its edge on the right",
-            "almost edge-on: a narrow oval, with its edge on the right", "EDGE-ON: a thin vertical bar, with no face", "almost edge-on from the other side: a narrow oval, with its edge on the left",
+            "almost edge-on: a narrow oval, with its edge on the right", "EDGE-ON: a thin vertical bar, with its edge between 2 outlines and no face", "almost edge-on from the other side: a narrow oval, with its edge on the left",
             "turned halfway back: a clear oval, with its edge on the left", "almost face-on: a thin edge shows on the left"]
+    from manequins import ARO
+    aro = any((f == ARO).any() for f in fr)
+    marca = "star" if d.get("marca") == "estrela" else "mark"
+    onde = "highlight of the rim" if aro else "highlight of the face"
     return {
-        "acao": "is spinning in place", "conta": [f"the {c} is {max(d['w'], d['h'])} tall in every frame. Only its width changes. Outline 1."],
+        "acao": "is spinning in place", "conta": [f"the {c} is {d['h']} tall in every frame. Only its width changes. Outline 1."],
         "junto": f"The edge of the {c} uses blocks as big as the ones of its face.", "lugares": "places, sizes and turns",
-        "tons": [f"medium grey and white = the FACE of the {c}; dark grey = its thin EDGE."],
+        "tons": ([f"FACE of the {c}: pale grey ring = the raised RIM; darkest grey ring = the thin groove inside the rim; medium grey = the flat field;"] if aro else [f"medium grey = the FACE of the {c};"])
+                + [f"white in the middle = the {marca.upper()}; white at the UPPER LEFT = the one pale {onde}. Dark grey at one side = the thin EDGE of the {c}."],
         "movimento": f"half a turn around its vertical axis; the back of the {c} looks the same as its front",
         "quadros": [f"{t.format(c=c)}. {n} blocks wide." for t, n in zip(face, w)],
-        "fixo": f"The {c} has the same height, the same colors and the same mark on its face in every frame; the mark only gets narrower with the turn. Its center stays in the same place.",
-        "extra": [f"THE EDGE of the {c} is one plain darker band. ZERO text, ZERO tiny ornaments."],
+        "fixo": f"The {c} has the same height, the same colors, the same outline color and the same {marca} on its face in every frame; the {marca} only gets narrower with the turn. Its center stays in the same place.",
+        "extra": ([f"THE RIM is clean in every frame: one smooth ring in ONE flat color, with ONE unbroken pale highlight along the upper left, only where Image 2 marks it.\n"
+                   f"  The lower half of the rim is plain: ZERO pale blocks, ZERO broken streaks, ZERO zigzag, ZERO glints, even if Image 1 has some."] if aro else [])
+                 + [f"THE FIELD is ONE flat tone, and the {marca} is ONE clean shape. ZERO loose blocks around it. In the narrow frames it is very narrow but never broken into pieces.",
+                    f"FRAMES 6, 7 and 8 show the BACK of the {c}: it has the same {marca} as the front, upright.",
+                    f"THE LIGHT does NOT turn with the {c}: in all 8 frames, 6, 7 and 8 included, the pale {onde} is at the UPPER LEFT, and so is the bright side of the {marca}.\n"
+                    f"  Frames 6, 7 and 8 are NOT frames 4, 3 and 2 mirrored: only the edge changes side. ZERO pale highlight at the upper right.",
+                    f"THE EDGE of the {c}: {d.get('beirada', 'one plain darker band')}. ZERO text, ZERO tiny ornaments."],
         "so_mexe": f"The {c} only turns: it does not move up, down or sideways.",
         "avanca": "turns", "avanco": f"The {c} turns little by little", "metades": None, "meio": None, "volta": None,
     }
@@ -537,6 +548,15 @@ def anim_manequim(sheet, style, gen, an, frames, medidas, papel, nomes=None, src
     luz = {"top-left": "Light from the top-left.", "top-right": "Light from the top-right.", "top": "Light from straight above.", "front": "Soft front light."}[luz]
     contorno = "1-block PURE BLACK outline" if (style or {}).get("outline") == "black" or sheet.get("view") == "side2" else "1-block closed dark outline"
     corpo = "\n".join
+    cores, tinta = "Use only the flat colors of Image 1.", d.get("contorno")
+    if tinta and not t.get("contorno"):       # contorno claro no item: o site misturou as duas cores entre os quadros da moeda (24/12/2026)
+        nome = "dark brown" if tinta[0] > tinta[1] >= tinta[2] else "dark"
+        cores = "Except for the outline, use only the flat colors of Image 1."
+        contorno = (f"OUTLINE: ONE single color in all 8 frames, {nome} RGB({tinta[0]}, {tinta[1]}, {tinta[2]}), 1 block wide, closed"
+                    f" all the way around the {c}.\n  The outline of Image 1 is lighter: do NOT copy it. Frame 1 has the SAME {nome} outline as the other frames, and ZERO frame mixes two outline colors")
+        linhas = [x.replace(", exactly as in Image 1", ", as in Image 1 but with the outline color given below") for x in linhas]
+        img1[-1] += f" Do NOT copy its outline color."
+        t["contorno"] = contorno + "."
     return f"""Create a NEW {gen['aspect']} pixel-art image: {forma}
 The {d['nome']}{'' if papel == 'look' else ' from Image 1'} {t['acao']}. Draw the same {c} {n} times, once on each grey mannequin of Image 2.
 
@@ -567,7 +587,7 @@ SAME {c.upper()} IN ALL 8 FRAMES OF THE ANIMATION:
 - {t['fixo']}
 {corpo('- ' + x for x in t['extra'])}
 - {t['so_mexe']}
-- Use only the flat colors of Image 1. {t.get("contorno") or contorno + " all the way around."} {luz}
+- {cores} {t.get("contorno") or contorno + " all the way around."} {luz}
 
 ORDER:
 {corpo(ordem)}

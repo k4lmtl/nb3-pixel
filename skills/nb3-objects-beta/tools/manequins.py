@@ -9,10 +9,11 @@ import math
 
 import numpy as np
 
-VAZIO, FIXO, MOVE, DENTRO, FUNDO, CLARO, TRACO = range(7)
+VAZIO, FIXO, MOVE, DENTRO, FUNDO, CLARO, TRACO, LUZ, ARO, SULCO = range(10)
 TOM = {FIXO: (214, 218, 224), MOVE: (150, 153, 160), DENTRO: (98, 102, 112), FUNDO: (48, 50, 60),
-       CLARO: (246, 246, 242), TRACO: (18, 18, 22)}
-XADREZ = (FIXO, MOVE, CLARO)      # a régua só vai nas partes claras: numa parte pequena e escura o site copiou o xadrez
+       CLARO: (246, 246, 242), TRACO: (18, 18, 22), LUZ: (246, 246, 242),
+       ARO: (196, 200, 208), SULCO: (74, 77, 86)}
+XADREZ = (FIXO, MOVE, CLARO, LUZ, ARO)      # a régua só vai nas partes claras: numa parte pequena e escura o site copiou o xadrez
 QUADROS = 8
 
 
@@ -237,21 +238,41 @@ def porta(k, w, h, **_):
 
 
 # ---------------------------------------------------------------- moeda: meia volta em 8 quadros; frente e verso iguais
-def moeda(k, w, h, **_):
-    d = max(w, h)
-    al, r = math.pi * k / QUADROS, d / 2
-    cc, e, lado = abs(math.cos(al)), d * 3 / 17 * abs(math.sin(al)), 1 if k <= 4 else -1
-    y, x = np.mgrid[0:d, 0:d] + .5
-    X, Y = x - r, y - r
-    a = np.zeros((d, d), int)
-    q = np.sqrt(np.clip(1 - (Y / r) ** 2, 0, 1)) * r
-    a[np.abs(X) <= np.maximum(q * cc + e / 2, .5 * (q > 1))] = DENTRO
-    if k == 4:
+def estrela(u, v, R=.56, r=.27):
+    """Dentro de uma estrela de 5 pontas em pé? u, v: o ponto na face, de -1 a 1, com v para cima."""
+    t = np.degrees(np.arctan2(u, v)) % 72
+    t, q = np.radians(np.minimum(t, 72 - t)), np.hypot(u, v)
+    bx, by = r * math.sin(math.radians(36)), r * math.cos(math.radians(36))
+    return bx * (q * np.cos(t) - R) - (by - R) * q * np.sin(t) <= 0
+
+
+def moeda(k, w, h, marca="", **_):
+    """marca: o desenho da face, "estrela" ou um círculo. De 20 px para cima a face tem aro e sulco."""
+    al, rx, ry = math.pi * k / QUADROS, w / 2, h / 2
+    cc, e, lado = abs(math.cos(al)), max(w, h) * 3 / 17 * abs(math.sin(al)), 1 if k <= 4 else -1
+    y, x = np.mgrid[0:h, 0:w] + .5
+    X, Y = x - rx, y - ry
+    a = np.zeros((h, w), int)
+    if k == 4:                       # de lado: a espessura, com o contorno de cada lado e sempre alguma cor no meio
+        a[np.abs(X) <= max(e / 2 + .6, 1.5)] = DENTRO
         return contorno(a)
+    q = np.sqrt(np.clip(1 - (Y / ry) ** 2, 0, 1)) * rx
+    a[np.abs(X) <= np.maximum(q * cc + e / 2, .5 * (q > 1))] = DENTRO
     a[(np.abs(X + lado * e / 2) <= q * cc) & (a > 0)] = MOVE
     o = contorno(a, (MOVE,) if k else ())
-    q = np.sqrt(np.clip(1 - (Y / (r * .5)) ** 2, 0, 1)) * r * .5
-    o[(q > 0) & (np.abs(X + lado * e / 2) <= q * cc) & (o == MOVE)] = CLARO
+    face, meio = o == MOVE, round((rx - lado * e / 2) * 2) / 2
+    u, v = (x - meio) / (rx * cc), -Y / ry
+    raio, ang, grande = np.hypot((X + lado * e / 2) / (rx * cc), v), np.degrees(np.arctan2(v, u)), min(w, h) >= 20
+    if grande:
+        o[face & (raio >= .66)] = SULCO
+        o[face & (raio >= .76)] = ARO
+    o[face & (raio >= (.76 if grande else .72)) & (ang >= 100) & (ang <= 170)] = LUZ      # a luz não gira: sempre no alto à esquerda
+    n = np.zeros((h, w))
+    for dy in np.linspace(-.4, .4, 5):
+        for dx in np.linspace(-.4, .4, 5):
+            p, t = u + dx / (rx * cc), v - dy / ry
+            n += estrela(p, t + .02) if marca == "estrela" else np.hypot(p, t) <= .5
+    o[(o == MOVE) & (n >= 11)] = CLARO
     return o
 
 
@@ -318,7 +339,8 @@ def serve(modelo, view, w=None, h=None):
 
 def quadros(modelo, w, h, **op):
     """Os 8 quadros, todos cortados na mesma caixa (a menor em que cabem os 8). w, h: o objeto parado, em pixels do desenho.
-    op: corpo e fecho (baú), chama (fogo), forma (fogo e brilho: a silhueta do objeto da folha)."""
+    op: corpo e fecho (baú), chama (fogo), forma (fogo e brilho: a silhueta do objeto da folha),
+    marca (moeda)."""
     fs = [FAZ[modelo](k, w, h, **op) for k in range(QUADROS)]
     m = np.stack(fs).max(0) > 0
     y, x = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))

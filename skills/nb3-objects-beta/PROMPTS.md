@@ -33,7 +33,7 @@ O tamanho manda no quanto de detalhe cabe: um item de 8×8 é uma silhueta e dua
 
 ### Cada animação
 
-Com um modelo pronto, a animação sai em 8 quadros sobre manequins. O exemplo completo, testado, está em `cards/exemplos/bau_abrindo/ficha.json`.
+Com um modelo pronto, a animação sai em 8 quadros sobre manequins. Os exemplos completos, testados, estão em `cards/exemplos/bau_abrindo/ficha.json` e `cards/exemplos/moeda_girando/ficha.json`.
 
 | Campo | O que diz | Exemplo |
 |---|---|---|
@@ -46,10 +46,11 @@ Com um modelo pronto, a animação sai em 8 quadros sobre manequins. O exemplo c
 | `aparencia` | o objeto em uma frase, com as cores e os detalhes que não podem mudar; padrão, o `what` do item | `oak planks in a few flat browns, grey iron edges...` |
 | `fixo` | os detalhes da parte parada que têm de ser iguais nos 8 quadros | `same planks, same iron corners, same lock plate` |
 | `materiais` | de que o desenho é feito, na regra do pixel | `planks, iron bands, brass, highlights` |
+| `contorno` | a cor do contorno nos 8 quadros, `[r, g, b]`; padrão, se o contorno do item for claro, um tom mais escuro dele, escrito no prompt | `[75, 37, 11]` |
 | `fina` | `true` leva a animação de um objeto pequeno para a grade de 256×144, quando o site não segura o pixel na de 160×90 | `true` |
 | `ms`, `loop`, `anchor` | tempo por quadro, se repete e o apoio; padrão, os do modelo | `90`, `false`, `chao` |
 
-Só do modelo `bau`: `corpo` (a altura da frente do corpo; padrão, metade do baú), `fecho` (`false` num baú sem fecho, ou a largura dele em blocos, com o contorno, quando a da folha não é a do manequim), `metal` (`brass`), `beirada` (`iron edge`), `forro` (o avesso da tampa), `dentro` (o que há no baú; padrão, vazio e escuro) e `pecas` (a conta de blocos das peças pequenas). Da `porta`: `dentro` (o que se vê no vão). Do `fogo`: `chama` (quantas linhas, de cima para baixo, podem ser da chama). Com a folha extraída, a ferramenta separa a chama do suporte pela cor quente, deixa as faíscas soltas de fora e mantém as garras ao lado da chama paradas; com uma chama de outra cor, como azul, escreva `chama`, senão ela conta 38% da altura. Num baú com uma chapa só, por cima da linha da tampa, diga na `aparencia` que ela se abre em duas: a parte de cima vai com a tampa e a de baixo fica no corpo. Com um cadeado pendurado, diga que ele fica no corpo e não sobe com a tampa: sem isso, o site levou o cadeado para cima dela. No `forro`, escreva a cor (`dark green #2F5A33`): só com "2 tons mais escuro", o avesso de um baú verde saiu cinza. O que a folha não mostra, como o avesso da tampa, precisa estar escrito, senão muda de um quadro para outro.
+Só do modelo `bau`: `corpo` (a altura da frente do corpo; padrão, metade do baú), `fecho` (`false` num baú sem fecho, ou a largura dele em blocos, com o contorno, quando a da folha não é a do manequim), `metal` (`brass`), `beirada` (`iron edge`), `forro` (o avesso da tampa), `dentro` (o que há no baú; padrão, vazio e escuro) e `pecas` (a conta de blocos das peças pequenas). Da `porta`: `dentro` (o que se vê no vão). Da `moeda`: `marca` (`estrela` desenha a estrela no manequim; sem ela, um círculo marca o lugar do desenho da face) e `beirada` (como é a espessura vista de lado). Do `fogo`: `chama` (quantas linhas, de cima para baixo, podem ser da chama). Com a folha extraída, a ferramenta separa a chama do suporte pela cor quente, deixa as faíscas soltas de fora e mantém as garras ao lado da chama paradas; com uma chama de outra cor, como azul, escreva `chama`, senão ela conta 38% da altura. Num baú com uma chapa só, por cima da linha da tampa, diga na `aparencia` que ela se abre em duas: a parte de cima vai com a tampa e a de baixo fica no corpo. Com um cadeado pendurado, diga que ele fica no corpo e não sobe com a tampa: sem isso, o site levou o cadeado para cima dela. No `forro`, escreva a cor (`dark green #2F5A33`): só com "2 tons mais escuro", o avesso de um baú verde saiu cinza. O que a folha não mostra, como o avesso da tampa, precisa estar escrito, senão muda de um quadro para outro.
 
 O tamanho não se escreve: vem do objeto na folha. Sem `item`, dê `what` e o `porte`, ou `w` e `h`, do objeto parado.
 
@@ -80,6 +81,9 @@ Como na tabela de problemas do original (`references/prompt-templates.md` da nb3
 | Cinza ou xadrez do manequim num quadro | `MANEQUIM` | O site copiou a Imagem 2 | Gere de novo numa conversa nova; se for um quadro só, peça a correção na mesma conversa |
 | A parte parada muda num quadro | `DESTOA` com o quadro | O site redesenhou aquela parte | Olhe ampliado; se muda mesmo, peça na mesma conversa para copiar a parte de outro quadro |
 | Os últimos quadros do baú altos demais, com o fecho em pé em cima da tampa | `SAIU DA CAIXA` nesses quadros | O site levou o cadeado junto com a tampa | Diga na `aparencia` que o cadeado fica no corpo e gere de novo numa conversa nova |
+| O contorno muda de cor entre os quadros | (o `check` passa; aparece no GIF, piscando) | O contorno do item é claro e o texto pedia escuro | O prompt já dita uma cor só nos 8 quando o contorno do item é claro; `contorno` na ficha escolhe a cor |
+| O brilho da moeda troca de lado | (o `check` passa) | O site espelhou os quadros 2 a 4 | O manequim marca a luz e o texto proíbe o espelho; se ainda vier, uma imagem para acabar (passo 5 do SKILL.md) |
+| Uma mancha do item em todos os quadros | (o `check` passa) | O site copia a Imagem 1 | Conserte o item antes; ou uma imagem para acabar, com essa parte em manequim |
 | Um quadro fora de ordem | `ORDEM` com o quadro | O site trocou as poses | Gere de novo numa conversa nova |
 | Os itens saem um pouco menores ou maiores que a ficha | `GRADE: o site desenhou em blocos de...` | O site usou outro pixel, também exato | Nada: o item sai como foi desenhado. `--escala 1` força a grade da carta, e repete linhas e colunas |
 | A mesma imagem de antes | `CÓPIA` | Mesma conversa | Conversa nova |

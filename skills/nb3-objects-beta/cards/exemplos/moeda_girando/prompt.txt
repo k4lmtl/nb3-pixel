@@ -1,0 +1,38 @@
+Create a NEW 16:9 pixel-art image: a grid of 8 frames of one animation, 2 rows of 4, read left to right, top row first (frames 1 to 4 on top, 5 to 8 below).
+It is a gold coin spinning in place. Image 1 shows this same image UNFINISHED. Finish it: the same 8 coins, in the same places and with the same sizes.
+
+WHAT IMAGE 1 SHOWS:
+- Frame 8 (bottom row, last) is the FINISHED MODEL. Keep it exactly as it is, block for block. All the other faces must look like it.
+- Frame 5 is FINISHED: keep it exactly as it is.
+- In frames 1, 2, 3, 4, 6 and 7 the dark brown outline and the orange edge are FINISHED: keep them exactly as they are. Only the FACE of the coin is still a grey
+  mannequin. Replace every grey and white block with the finished gold face of frame 8. No grey may be left. What each tone means:
+  pale grey ring = the raised RIM, yellow; white arc at the UPPER LEFT of the ring = the one pale highlight of the rim; dark grey ring = the thin orange groove
+  inside the rim; medium grey = the flat orange-gold field; white star = the yellow STAR.
+
+PIXEL SIZE, THE MOST IMPORTANT RULE:
+- The whole image is ONE grid of 160x90 square blocks. In a 1344x756 image each block is 8.4 x 8.4 image pixels.
+- One block is the SMALLEST thing you can draw. Everything is made of whole blocks of this one size. ZERO smaller pixels anywhere, ZERO half blocks, ZERO fine detail.
+- Image 1 is drawn on this same 160x90 grid. Do NOT make the coins bigger and do NOT add detail. The pale checkerboard is ONLY a ruler: each little square of it is ONE
+  block. The finished coins have ZERO checkerboard and ZERO dithering.
+- Every coin is 26 blocks tall. Widths, from frame 1 to frame 8: 25, 25, 21, 13, 5, 13, 21, 25 blocks.
+
+THE RIM, THE REASON FOR THIS IMAGE. In all 7 faces it is as clean as in frame 8:
+- One smooth yellow ring, in ONE flat yellow, with ONE unbroken pale highlight along the upper left, only where the white arc is.
+- The lower half of the rim is plain yellow all the way around: ZERO pale blocks, ZERO broken streaks, ZERO zigzag, ZERO glints at the lower right or at the lower left.
+- ZERO pale highlight at the upper right.
+
+THE FIELD AND THE STAR:
+- The field is ONE flat orange-gold tone. ZERO loose yellow blocks around the star, ZERO spots, ZERO streaks.
+- The star has the same bright yellow as in frame 8 in every frame, a thin darker orange line along its lower right sides, and a small pale highlight only on its upper
+  left point. It stands upright: one point straight up.
+- The star follows the white star of the mannequin: the same height in every frame, only narrower with the turn. In frames 4 and 6 it is very narrow but still
+  one clean yellow star on the orange field: a 1-block point at the top, wider arms, then two short legs. ZERO broken pieces.
+
+LIGHT: it does NOT turn with the coin. In all 8 frames it comes from the top-left. Frames 6, 7 and 8 are NOT frames 4, 3 and 2 mirrored: only the edge changes side.
+OUTLINE: the same single dark brown of Image 1 in all 8 frames, 1 block wide, closed all the way around.
+COLORS: use only the flat colors of frames 5 and 8 of Image 1. ZERO text, ZERO sparkles.
+
+The animation loops: after frame 8 comes frame 1 again. Frame 1 is frame 8 seen straight from the front, with no edge.
+
+BACKGROUND: 100% flat solid pure magenta (#FF00FF) everywhere between and around the coins. The coins NEVER touch each other. ZERO floor, ZERO shadow, ZERO glow,
+ZERO blur, ZERO anti-aliasing, ZERO numbers.

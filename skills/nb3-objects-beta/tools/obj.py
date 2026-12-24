@@ -441,6 +441,16 @@ def item_shape(g, an):
     return px[..., 3] > 0, fire
 
 
+def outline_ink(px):
+    """A cor escura a pedir para o contorno, quando o do item é claro (None se ele já é escuro): o prompt pede contorno escuro, e com
+    um item de contorno claro o site desenha uns quadros de um jeito e outros do outro."""
+    m = px[..., 3] > 0
+    p = np.pad(m, 1)
+    c = px[m & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])][:, :3].astype(float)
+    lum = c @ (.3, .59, .11)
+    return None if np.median(lum) <= 60 else [int(round(v * .55)) for v in np.median(c[lum <= np.percentile(lum, 40)], axis=0)]
+
+
 def anim_frames(g, an, size=None):
     """Os 8 manequins de uma animação e a medida do objeto parado. size: a medida já usada nas imagens geradas."""
     shape, fire = item_shape(g, an)
@@ -448,7 +458,7 @@ def anim_frames(g, an, size=None):
     if not M.serve(an["template"], None, w, h):
         raise SystemExit(f"a animação {an['id']}: o objeto tem {w}x{h}, e o manequim de {an['template']} precisa de pelo menos "
                          f"{M.MENOR[an['template']][0]}x{M.MENOR[an['template']][1]}; escreva 'frames' (2 a 6) para usar caixas")
-    op = {k: an[k] for k in ("corpo", "fecho", "chama") if k in an}
+    op = {k: an[k] for k in ("corpo", "fecho", "chama", "marca") if k in an}
     if shape is not None and shape.shape == (h, w):
         op["forma"] = shape
         if fire is not None:
@@ -787,6 +797,10 @@ def mannequin_prompt(g, gen, an, imagem1):
     if src:
         for b in src["boxes"]:
             names.setdefault(b["id"], b["id"].replace("_", " "))
+    if "contorno" not in an and an.get("item") and papel != "look":
+        px = item_pixels(g, an["item"])
+        ink = outline_ink(px) if px is not None else None
+        an = dict(an, contorno=ink) if ink else an
     return (path, what), P.anim_manequim(g.sheet, g.style, gen, an, frames, size, papel, names, src)
 
 

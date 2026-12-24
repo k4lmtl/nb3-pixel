@@ -48,7 +48,7 @@ Toque numa imagem para abrir a página da skill.
       Bichos, monstros e fantasmas, com ataque, dano e morte.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-objects-beta.md"><img src="docs/img/nb3-objects-beta.gif" width="100%" alt="Ícones de espada, escudo, moeda, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção"></a><br>
+      <a href="docs/skills/nb3-objects-beta.md"><img src="docs/img/nb3-objects-beta.gif" width="100%" alt="Ícones de espada, escudo, moeda girando, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção"></a><br>
       <strong><a href="docs/skills/nb3-objects-beta.md">Objetos e ícones</a></strong> · <code>nb3-objects-beta</code> (beta)<br>
       Até 12 itens numa imagem só, e animações curtas.
     </td>
