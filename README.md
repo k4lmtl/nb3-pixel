@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/capa.gif" width="768" alt="Uma menina de cabelo preto, suéter azul e mochila anda por uma caverna, passa por um caixote, tochas, um baú e um vaso, e chega a um portal azul e roxo">
+  <img src="docs/img/capa.gif" width="768" alt="Uma menina de cabelo preto, suéter azul e mochila anda por uma caverna, passa por um caixote, tochas acesas, um baú que se abre e um vaso, e chega a um portal azul e roxo">
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ Toque numa imagem para abrir a página da skill.
       Bichos, monstros e fantasmas, com ataque, dano e morte.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-objects-beta.md"><img src="docs/img/nb3-objects-beta.png" width="100%" alt="Ícones de espada, escudo, moeda, chave, diamante e pergaminho, e objetos: tocha, barril, baú, vaso e poção"></a><br>
+      <a href="docs/skills/nb3-objects-beta.md"><img src="docs/img/nb3-objects-beta.gif" width="100%" alt="Ícones de espada, escudo, moeda, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção"></a><br>
       <strong><a href="docs/skills/nb3-objects-beta.md">Objetos e ícones</a></strong> · <code>nb3-objects-beta</code> (beta)<br>
       Até 12 itens numa imagem só, e animações curtas.
     </td>

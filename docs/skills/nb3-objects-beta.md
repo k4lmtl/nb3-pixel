@@ -2,7 +2,7 @@
 
 [← Voltar ao início](../../README.md) · [Todas as skills](README.md)
 
-<img src="../img/nb3-objects-beta.png" width="480" alt="Ícones de espada, escudo, moeda, chave, diamante e pergaminho, e objetos: tocha, barril, baú, vaso e poção">
+<img src="../img/nb3-objects-beta.gif" width="480" alt="Ícones de espada, escudo, moeda, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção">
 
 `nb3-objects-beta`
 
