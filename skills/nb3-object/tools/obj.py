@@ -220,7 +220,7 @@ class Group:
     def look_image(self, gen=None):
         a = ES.anchor_path(self.style) if self.style else None
         if a:
-            return a, "a imagem âncora do projeto (só o visual: pixel, contorno, sombra, luz e cores)"
+            return self.on_card(a, gen, "a imagem âncora do projeto (só o visual: contorno, sombra, luz e cores)")
         sheet = os.path.join(STYLE_CARDS, "objetos_exemplo.png")
         if gen is not None and self.kind != "icone" and self.view != "side2" and not self.fine():
             return self.right_pixel(gen), ("a imagem de acabamento no pixel da grade: um personagem de exemplo (só o tamanho do pixel,"
@@ -238,13 +238,47 @@ class Group:
             p = os.path.join(STYLE_CARDS, "studio_64.png" if arch == "heroic_128" else "cozy_48.png")
         if os.path.basename(p) == "lado.png":
             return p, "a imagem de acabamento, um personagem de lado (só o tamanho do pixel, o contorno e o sombreado; o personagem não vai para a folha)"
-        return p, "a imagem de acabamento, com objetos de exemplo (só o tamanho do pixel, o contorno e o sombreado; os objetos dela não vão para a folha)"
+        return self.on_card(p, gen, "a imagem de acabamento, com objetos de exemplo (só o visual, com o contorno e o sombreado; os objetos dela não vão para a folha)")
+
+    def on_card(self, path, gen, what):
+        """Uma Imagem 1 de pixel mais fino que o da carta puxa o site para o pixel fino, porque ele copia o pixel que recebe. Aqui
+        ela vai para a grade da carta, 1 pixel dela por bloco (o desenho inteiro ou, se não couber, a maior figura dele). Quando
+        não dá para medir o pixel dela, vai como está, e o prompt manda tirar o tamanho do pixel só da Imagem 2."""
+        if gen is None:
+            return path, what
+        arr = np.asarray(Image.open(path).convert("RGB"))
+        H, W = arr.shape[:2]
+        gw, gh = gen["grid"]
+        p, clear = G.pixel_rhythm(arr.astype(int), min(3.0, W / gw), max(20.0, 2 * W / gw))
+        if clear and p and W / p <= 1.1 * gw:
+            return path, what
+        own = what + "; o pixel dela não é o da carta"
+        edge = np.concatenate([arr[:2].reshape(-1, 3), arr[-2:].reshape(-1, 3), arr[:, :2].reshape(-1, 3), arr[:, -2:].reshape(-1, 3)])
+        if not clear or not p or PAL.is_magenta(edge.astype(int)).mean() < .95:
+            return path, own
+        nw, nh = round(W / p), round(H / p)
+        px = G.remove_magenta(G.sample(path, nw, nh, centered=True)[0])
+        if G.fine_detail(path, nw, nh, px[..., 3] > 0) > FINE_GRID:
+            return path, own
+        lab, sizes = G.components(px[..., 3] > 0)
+        whole = [px[..., 3] > 0] + [lab == i for i in sorted(range(1, len(sizes)), key=lambda i: -sizes[i])[:6]]
+        for m in whole:
+            ys, xs = np.nonzero(m)
+            if len(ys) < 60 or xs.max() - xs.min() >= gw - 4 or ys.max() - ys.min() >= gh - 4:
+                continue
+            fig = px[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+            fig[~m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]] = 0
+            out = on_canvas(fig, (gw, gh), self.p("cards", f"{os.path.splitext(os.path.basename(path))[0]}_{gw}x{gh}.png"))
+            Image.open(out).resize(L.SITE[gen["aspect"]], Image.NEAREST).save(out)
+            return out, what + ", posta no tamanho de pixel desta carta"
+        return path, own
 
     def fine(self):
-        """O grupo já tem folha extraída no pixel fino do site (escala 2 ou mais)?"""
+        """As folhas extraídas do grupo estão todas no pixel fino do site (escala 2 ou mais)? Uma só no meio das outras não conta."""
         fp = self.p("plan.json")
         gens = json.load(open(fp, encoding="utf-8"))["gens"] if os.path.exists(fp) else []
-        return any(g["type"] == "itens" and g.get("extracted") and g.get("escala", 1) > 1 for g in gens)
+        done = [g.get("escala", 1) > 1 for g in gens if g["type"] == "itens" and g.get("extracted")]
+        return bool(done) and all(done)
 
     def right_pixel(self, gen):
         """O personagem de exemplo desenhado na grade desta carta: 1 pixel dele = 1 quadrado do xadrez. Com a folha de
@@ -294,7 +328,9 @@ def rgba(path):
 
 
 def pixel_of(what):
-    """O que a Imagem 1 diz do pixel: 'grid' (o da carta), True (o que o site costuma desenhar, mais fino) ou nada."""
+    """O que a Imagem 1 diz do pixel: 'grid' (o da carta), 'other' (outro, que o site não deve copiar), True (o que o site costuma desenhar, mais fino) ou nada."""
+    if "não é o da carta" in what:
+        return "other"
     return "grid" if "pixel da grade" in what else "mesmo pixel" in what
 
 
@@ -659,7 +695,7 @@ def compose_sheet(g, gen):
     itens de items/, cada um na caixa dele, no tamanho do site."""
     if not gen.get("picked"):
         return Image.open(g.raw(gen["id"])).convert("RGB")
-    k = gen.get("escala", 1)
+    k = 1 if gen.get("fina") else gen.get("escala", 1)
     gen = regrid(gen, gen["lida"]) if gen.get("lida") else gen
     gw, gh = gen["grid"][0] * k, gen["grid"][1] * k
     base = Image.new("RGBA", (gw, gh), (255, 0, 255, 255))
@@ -748,7 +784,7 @@ def on_canvas(px, grid, path):
 def sheet_area(g, src):
     """A largura e a altura, em blocos, do que está desenhado numa folha de objetos."""
     path = g.raw(src["id"])
-    sg = at_drawn_grid(scale_gen(src, src.get("escala", 1)), path)
+    sg = as_read(src, path)
     fg = ~G.is_magenta_bg(G.sample(path, *sg["grid"])[0])[0]
     y, x = np.flatnonzero(fg.any(1)), np.flatnonzero(fg.any(0))
     return int(x[-1] - x[0] + 1), int(y[-1] - y[0] + 1)
@@ -758,7 +794,7 @@ def sheet_on_grid(g, src, grid):
     """A folha aprovada, inteira, na grade da animação: cada bloco dela continua um bloco, só a tela em volta muda.
     None se ela não couber (folha de pixel fino)."""
     sheet = approved_sheet(g, src)
-    sg = at_drawn_grid(scale_gen(src, src.get("escala", 1)), sheet)
+    sg = as_read(src, sheet)
     gw, gh = sg["grid"]
     px = G.sample(sheet, gw, gh)[0]
     strong, _ = G.is_magenta_bg(px)
@@ -904,7 +940,106 @@ def content_image(r):
 
 
 FINE_MAX = 20      # % do miolo com detalhe menor que o pixel acima do qual a grade não serve
-SCALES = (1, 2, 3)
+FINE_LOOSE = 10    # o mesmo numa folha sem um ritmo claro de pixels; na grade certa, as folhas de objetos ficam abaixo de 2%
+FINE_ITEM = 8      # num item sozinho, contando a borda; nas folhas certas, até 3%
+FINE_RATIO = 1.5   # quantas vezes o pixel do desenho pode ser menor que o pedido antes de a folha ser barrada
+FINE_GRID = 5      # a % máxima na grade do desenho, para ler a folha nela
+FINEST = 2.5       # o menor pixel do desenho que se procura, em px da imagem
+ESCALAS = ("auto", "desenho", "1", "2", "3")
+
+
+def grid_of(gen, W, p):
+    """A grade do formato da folha em que cada bloco tem p px da imagem, ou None se p não dá uma grade inteira."""
+    a, b = (4, 3) if gen["aspect"] == "4:3" else (16, 9)
+    m = round(W / p / a)
+    return (m * a, m * b) if m and abs(W / p - m * a) < .012 * m * a else None
+
+
+def fine_pixel(g, gen, image):
+    """O site desenhou com pixel mais fino que o pedido? None se não, ou {"px": o pixel do desenho na imagem (None sem um ritmo
+    claro), "pede": o da folha, "grade": a grade do desenho ou None, "pct": % do miolo com detalhe menor que o pixel da folha,
+    "itens": os itens finos, quando não é a folha inteira}.
+    Quem decide é o ritmo das bordas, procurado até FINEST px. Só a % de detalhe não basta: em 24/12/2026 uma folha pedida em
+    9,6 px voltou em 4,5, deu 16% e foi extraída com 4 ou 5 pixels do desenho dentro de cada pixel do item."""
+    arr = np.asarray(Image.open(image).convert("RGB")).astype(int)
+    W = arr.shape[1]
+    block = W / gen["grid"][0]
+    ys, xs = np.nonzero(~PAL.is_magenta(arr))
+    if not len(ys) or block / FINE_RATIO <= FINEST:
+        return None
+    lo, hi = FINEST, block * 1.6
+    p, clear = G.pixel_rhythm(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1], lo, hi)
+    fg = G.remove_magenta(G.sample(image, *gen["grid"])[0])[..., 3] > 0
+    out = {"px": None, "pede": block, "grade": None, "pct": G.fine_detail(image, *gen["grid"], fg), "itens": []}
+    if clear and p and block / p >= FINE_RATIO:
+        grid = grid_of(gen, W, p)
+        if grid and G.fine_detail(image, *grid, G.remove_magenta(G.sample(image, *grid)[0])[..., 3] > 0) > FINE_GRID:
+            grid = None         # quase uma grade inteira, mas a leitura nela ainda junta pixels: fica com o snapper
+        return dict(out, px=p, grade=grid)
+    if gen.get("manequim"):
+        return None
+    if not clear:
+        # um ritmo perto do pedido (blocos de 9 px no lugar de 8), claro só na busca estreita, não é pixel fino
+        return out if out["pct"] > FINE_LOOSE and not drawn_grid(image, gen) else None
+    spread = G.block_spread(image, *gen["grid"])
+    for b in gen["boxes"]:
+        x0, y0, x1, y1 = L.slot(b, gen["grid"])
+        m = fg[y0:y1, x0:x1]
+        if not m.any() or (spread[y0:y1, x0:x1][m] > 45).mean() * 100 <= FINE_ITEM:
+            continue
+        q, ok = G.pixel_rhythm(arr[int(y0 * block):int(y1 * block), int(x0 * block):int(x1 * block)], lo, hi)
+        if ok and q and block / q >= FINE_RATIO:
+            out["itens"].append((b["id"], q))
+    return out if out["itens"] else None
+
+
+def num(v):
+    return f"{v:.1f}".replace(".", ",")
+
+
+def say_fine(f):
+    """A linha GRADE (pixel fino) do check, do extract e do pick."""
+    if f["itens"]:
+        who = ", ".join(f"{i} ({num(q)} px)" for i, q in f["itens"])
+        return f"GRADE (pixel fino): a folha pede {num(f['pede'])} px por pixel do desenho, e estes itens vieram mais finos: {who}"
+    if not f["px"]:
+        return (f"GRADE (pixel fino): {f['pct']:.0f}% do miolo tem detalhe menor que o pixel da folha ({num(f['pede'])} px na imagem), e os "
+                "pixels do desenho não seguem uma grade regular")
+    return (f"GRADE (pixel fino): cada pixel do desenho tem {num(f['px'])} px na imagem, e a folha pede {num(f['pede'])}: no tamanho da "
+            f"ficha, uns {num((f['pede'] / f['px']) ** 2)} pixels do desenho virariam 1, e o detalhe se perde")
+
+
+def fine_ways(gen, f):
+    """O que fazer com uma folha de pixel fino."""
+    gid, k = gen["id"], num(f["pede"] / f["px"]) if f["px"] else "2"
+    if gen.get("manequim"):
+        return (f"  1. gerar de novo numa conversa nova: obj.py plan --redo {gid}\n"
+                "  2. se repetir, \"fina\": true na animação e plan --redo: ela vai para a grade de 256x144\n"
+                f"  3. extract --gen {gid} --escala 1: na grade dos manequins, com o detalhe borrado")
+    out = [f"  1. gerar de novo numa conversa nova: obj.py plan --redo {gid}. É o que deixa os itens no tamanho da ficha e nítidos"]
+    if f["itens"]:
+        out.append(f"     para trocar só os itens finos: extract --gen {gid} --escala 1 nesta imagem e, com a nova, pick --item <id>")
+    else:
+        out.append(f"  2. extract --gen {gid} --escala desenho: nítidos, mas uns {k}x maiores que a ficha e com pixel mais fino que o resto do jogo")
+    out.append(f"  {len(out) + (not f['itens'])}. extract --gen {gid} --escala 1: no tamanho da ficha, com o detalhe borrado")
+    return "\n".join(out)
+
+
+def keeps_fine(g, gen):
+    """Folha já extraída no pixel fino, ou grupo todo nele: segue assim, para os itens novos combinarem com os prontos."""
+    return gen["type"] == "itens" and ((gen.get("extracted") and gen.get("escala", 1) > 1) or g.fine())
+
+
+def at_fine_grid(gen, grid):
+    """A folha lida na grade em que o site a desenhou, mais fina que a da carta: 1 pixel do desenho por pixel do item."""
+    return dict(regrid(gen, grid), _k=2)
+
+
+def as_read(gen, path):
+    """Uma folha já extraída, na grade em que ela foi lida."""
+    if gen.get("fina"):
+        return at_fine_grid(gen, gen["lida"])
+    return at_drawn_grid(scale_gen(gen, gen.get("escala", 1)), path)
 
 
 def drawn_grid(image, gen):
@@ -918,9 +1053,7 @@ def drawn_grid(image, gen):
     p, clear = G.pixel_rhythm(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1], block * .6, block * 1.6)
     if not clear or not p:
         return None
-    a, b = (4, 3) if gen["aspect"] == "4:3" else (16, 9)
-    m = round(W / p / a)
-    return (m * a, m * b) if abs(W / p - m * a) < .012 * m * a else None
+    return grid_of(gen, W, p)
 
 
 def regrid(gen, grid):
@@ -942,7 +1075,7 @@ def at_drawn_grid(gen, image, say=False):
     if gen["type"] != "itens" and not man:
         return gen
     grid = drawn_grid(image, gen)
-    if not grid or not .03 < abs(grid[0] / gen["grid"][0] - 1) < (.15 if man else .4):
+    if not grid or not .03 < abs(grid[0] / gen["grid"][0] - 1) < (.15 if man else FINE_RATIO - 1):
         return gen
     new = regrid(gen, grid)
     fine = [G.fine_detail(image, *s["grid"], G.remove_magenta(G.sample(image, *s["grid"])[0])[..., 3] > 0) for s in (gen, new)]
@@ -974,16 +1107,16 @@ def fine_at(g, gen, image, k):
 def choose_scale(g, gen, image, asked):
     """Em que grade extrair: a da folha (1) ou a do pixel que o site desenhou (2), pelo detalhe que cabe em cada bloco.
     Como no extract_nb3_strip.py --auto-pitch do original: extrai no pixel que o site desenhou, não no pedido.
-    asked: "auto" ou 1, 2, 3. Devolve (k, {k: % de detalhe fino})."""
+    asked: "auto", "desenho" ou 1, 2, 3. Devolve (k, {k: % de detalhe fino})."""
     fines = {1: fine_at(g, gen, image, 1)}
     if gen.get("manequim"):         # a grade dos manequins já é a do pixel do site
         return 1, fines
-    if asked != "auto":
+    if asked not in ("auto", "desenho"):
         k = int(asked)
         if k != 1:
             fines[k] = fine_at(g, gen, image, k)
         return k, fines
-    if fines[1] <= FINE_MAX:
+    if fines[1] <= (FINE_LOOSE if asked == "desenho" else FINE_MAX):
         return 1, fines
     fines[2] = fine_at(g, gen, image, 2)
     return 2, fines
@@ -1079,13 +1212,26 @@ def cmd_check(a):
     if pure < 95:
         print("FUNDO: a borda não é magenta liso (chão, cenário, degradê ou outra cor)   <- a extração precisa de #FF00FF chapado")
         problems.append("fundo")
-    if a.escala == "auto":
+    asked, base, k = a.escala, gen, 1
+    fino = fine_pixel(g, gen, image) if a.escala in ("auto", "desenho", "1") else None
+    if fino:
+        print(say_fine(fino))
+        keep = not fino["itens"] and not gen.get("manequim") and (asked == "desenho" or asked == "auto" and keeps_fine(g, gen))
+        if keep:
+            print("  os itens saem no pixel do desenho" + (f" ({num(fino['pede'] / fino['px'])}x a ficha)" if fino["px"] else " (uns 2x a ficha)")
+                  + (", como as outras folhas do grupo" if asked == "auto" else ""))
+            notes.append("pixel fino: itens maiores que a ficha")
+        else:
+            print(fine_ways(gen, fino))
+            problems.append("pixel fino")
+        if asked != "1" and not fino["itens"]:      # as caixas conferem no pixel do desenho
+            gen = at_fine_grid(gen, fino["grade"]) if fino["grade"] else scale_gen(gen, 2)
+    elif a.escala == "auto":
         gen = at_drawn_grid(gen, image, say=True)
     block = W / gen["grid"][0]
     fig = ~PAL.is_magenta(arr)
     ys, xs = np.nonzero(fig)
-    k = 1
-    if len(ys):
+    if len(ys) and not fino:
         k, fines = choose_scale(g, gen, image, a.escala)
         print(f"detalhe menor que o pixel da folha ({block:.1f} px na imagem): {fines[1]:.0f}% do miolo"
               + (f"; no pixel {k}x mais fino ({block / k:.1f} px): {fines[k]:.0f}%" if k != 1 else ""))
@@ -1093,12 +1239,7 @@ def cmd_check(a):
             print("GRADE: detalhe mais fino que o pixel da folha   <- extraindo na grade da folha (--escala 1), esse detalhe borra")
             problems.append("grade")
         elif k != 1:
-            how = "o site desenhou com pixel menor que o da folha" if a.escala == "auto" else f"--escala {k}"
-            print(f"GRADE (pixel fino): {how}; o extract tira no pixel do desenho ({block / k:.1f} px), como o --auto-pitch do original:"
-                  f" os itens saem {k}x maiores que a ficha, com o detalhe")
-            print("  para itens no tamanho da ficha: gere de novo (PROMPTS.md, \"Quando der errado\"), ou force com --escala 1, com borrão")
-            if a.escala == "auto":
-                print("  o extract usa o snapper nesse caso (os passos do Pixel Snapper, sem o fundo); --sem-snap volta à extração anterior")
+            print(f"GRADE (pixel fino): --escala {k}; o extract lê a folha num pixel {k}x mais fino ({block / k:.1f} px): os itens saem {k}x maiores que a ficha")
             notes.append(f"pixel fino: itens {k}x maiores que a ficha")
         else:
             p = G.native_period(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1], block * 0.5, block * 2.0)
@@ -1451,6 +1592,16 @@ def snap_steps(gen, st, out, info, path, bx, by):
     return path
 
 
+def stop_fine(g, gen, fino, asked, cmd="extract"):
+    """Diz que a folha veio com pixel fino e para antes de gravar, a não ser que a escala tenha sido pedida ou que o grupo
+    inteiro já esteja nesse pixel."""
+    print(say_fine(fino))
+    if asked == "1" or (not fino["itens"] and not gen.get("manequim") and (asked == "desenho" or keeps_fine(g, gen))):
+        return
+    print(fine_ways(gen, fino))
+    raise SystemExit(f"{cmd.upper()}: NADA GRAVADO (pixel fino)")
+
+
 def cmd_extract(a):
     g = Group(a.set)
     gen = get_gen(g, a.gen)
@@ -1463,17 +1614,26 @@ def cmd_extract(a):
     default_colors(g, a)
     g.outline(image)                    # a cor do contorno sai da imagem do site, antes da limpeza
     asked = gen
-    if a.escala == "auto" and not getattr(a, "snap", False):
-        gen = at_drawn_grid(gen, image, say=True)
-    lida = gen["grid"] if gen is not asked else None
+    fino = fine_pixel(g, gen, image) if a.escala in ("auto", "desenho", "1") and not getattr(a, "snap", False) else None
+    if fino:
+        stop_fine(g, gen, fino, a.escala)
+    elif a.escala == "desenho":
+        print("--escala desenho: esta folha não veio com pixel fino; sai como sempre")
     snapped = None
     auto_snap = False
-    if not getattr(a, "snap", False) and not getattr(a, "sem_snap", False) and a.escala == "auto" and gen["type"] == "itens":
-        k0, fines0 = choose_scale(g, gen, image, "auto")
-        if k0 != 1:
+    drawn = None                        # a grade do desenho, quando ela é mais fina que a da carta e dá para medir
+    if fino and a.escala != "1":
+        # uma folha extraída em pixel fino antes desta medida continua no snapper: os itens dela não mudam de tamanho
+        if fino["grade"] and (gen.get("fina") or not (gen.get("extracted") and gen.get("escala", 1) > 1)):
+            drawn = fino["grade"]
+            gen = at_fine_grid(gen, drawn)
+            print(f"  lendo a folha em {drawn[0]}x{drawn[1]}, 1 pixel do desenho por pixel do item")
+        elif gen["type"] == "itens" and not getattr(a, "sem_snap", False):
             auto_snap = True
-            print(f"pixel fino ({fines0[1]:.0f}% de detalhe mais fino que o pixel da folha): extraindo pelo snapper;"
-                  " --sem-snap volta à extração anterior")
+            print("  extraindo pelo snapper, no pixel que ele achar; --sem-snap lê a imagem como veio")
+    elif not fino and a.escala in ("auto", "desenho") and not getattr(a, "snap", False):
+        gen = at_drawn_grid(gen, image, say=True)
+    lida = gen["grid"] if gen is not asked else None
     if getattr(a, "snap", False) or auto_snap:
         if gen["type"] != "itens":
             raise SystemExit("--snap é para folhas de itens; uma animação sai pelo extract normal")
@@ -1482,12 +1642,15 @@ def cmd_extract(a):
               f" com {sinfo['colors']} cores ({g.p('out', gen['id'] + '_snap.png')}); prioridade para escuros: {a.escuros}")
         if k != 1:
             print(f"escala {k}: os itens saem {k}x maiores que a ficha")
+    elif drawn:
+        k = max(2, round(fino["pede"] / fino["px"]))
+        print(f"escala {k}: no jogo, estes itens têm {num(fino['pede'] / fino['px'])}x mais pixels que os da ficha")
     else:
-        k, fines = choose_scale(g, gen, image, a.escala)
+        k, fines = (2, {1: fino["pct"]}) if fino and a.escala != "1" else choose_scale(g, gen, image, "auto" if a.escala == "desenho" else a.escala)
         if k != 1:
             print(f"escala {k}: extraindo no pixel que o site desenhou ({fines[1]:.0f}% de detalhe mais fino que o pixel da folha);"
                   f" os itens saem {k}x maiores que a ficha")
-        elif fines[1] > FINE_MAX:
+        elif fines[1] > FINE_MAX or fino:
             print(f"escala 1: {fines[1]:.0f}% de detalhe mais fino que o pixel da folha vai borrar")
     plan = g.load_plan()
     other = {x["id"]: x.get("escala", 1) for x in plan["gens"] if x["id"] != gen["id"] and x.get("extracted")}
@@ -1498,8 +1661,11 @@ def cmd_extract(a):
         if x["id"] == gen["id"]:
             x["escala"], x["extracted"] = k, True
             x.pop("lida", None)
-            if lida and k == 1:
+            x.pop("fina", None)
+            if lida and (k == 1 or drawn):
                 x["lida"] = lida
+            if drawn:
+                x["fina"] = True
             if snapped is not None:
                 x["snap"] = True
             else:
@@ -1512,10 +1678,14 @@ def cmd_extract(a):
         extract_snapped(g, gen, snapped, k)
         return
     if not getattr(a, "sem_snap", False):
-        image = clean_for_extract(g, gen, image, k, a)
-    gen = scale_gen(gen, k)
+        image = clean_for_extract(g, gen, image, 1 if drawn else k, a)
+    gen = gen if drawn else scale_gen(gen, k)
     _, _, rs, _ = read_gen(g, gen, image)
-    pal, how = resolve_palette(g, image, a.no_palette)
+    if drawn and not g.palette()[0] and not getattr(a, "sem_snap", False):
+        # como no pixel fino pelo snapper: a imagem limpa já tem poucas cores, e juntar mais mistura os tons de objetos diferentes
+        pal, how = None, "as cores do snapper; trave com obj.py palette"
+    else:
+        pal, how = resolve_palette(g, image, a.no_palette)
     outline = g.outline()
     print(f"paleta: {how}")
     stats = []
@@ -1536,7 +1706,7 @@ def cmd_extract(a):
             Image.fromarray(img).save(path)
             ch, cw = img.shape[:2]
             grew = "" if (cw, ch) == (b["w"], b["h"]) else f"   <- MAIOR QUE A CAIXA ({b['w']}x{b['h']}): veja se é o desenho ou sobra"
-            ficha = f" (ficha {b['w'] // k}x{b['h'] // k})" if k != 1 else ""
+            ficha = f" (ficha {items[b['id']]['w']}x{items[b['id']]['h']})" if k != 1 else ""
             print(f"{b['id']}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}{grew}")
             done.append(img)
         frame_items(g, [b["id"] for b in gen["boxes"]], k)
@@ -1627,7 +1797,11 @@ def extract_mannequins(g, gen, a):
     own, how = (None, None) if a.no_palette else g.palette()
     anchor = gen["anchor"]
     cells, bases = [], []
-    parts = [at_drawn_grid(x, images[x["id"]], say=True) if a.escala == "auto" else x for x in parts]
+    for x in parts:
+        fino = fine_pixel(g, x, images[x["id"]]) if a.escala in ("auto", "desenho", "1") else None
+        if fino:
+            stop_fine(g, x, fino, a.escala)
+    parts = [at_drawn_grid(x, images[x["id"]], say=True) if a.escala in ("auto", "desenho") else x for x in parts]
     if len({tuple(x["grid"]) for x in parts}) > 1:
         raise SystemExit("as partes voltaram com pixels de tamanhos diferentes, e os quadros não combinam: gere de novo a que a linha GRADE aponta")
     for x in parts:
@@ -1760,7 +1934,22 @@ def cmd_pick(a):
     g.outline(g.raw(gen["id"]) if os.path.exists(g.raw(gen["id"])) else image)
     plan = g.load_plan()
     pgen = next(x for x in plan["gens"] if x["id"] == gen["id"])
-    if a.escala == "auto" and not a.snap and not pgen.get("snap") and (pgen.get("lida") or not pgen.get("extracted")):
+    fino = fine_pixel(g, gen, image) if a.escala in ("auto", "desenho", "1") and not a.snap else None
+    if fino and fino["itens"]:          # só importam os itens pedidos
+        fino["itens"] = [x for x in fino["itens"] if x[0] in want]
+        fino = fino if fino["itens"] else None
+    fina = None                         # a grade fina em que os outros itens da folha foram lidos
+    if fino:
+        if pgen.get("extracted") and pgen.get("escala", 1) == 1 and a.escala != "1":
+            print(say_fine(fino))
+            raise SystemExit("PICK: nada trocado. Os outros itens da folha estão no tamanho da ficha, e deste jeito o item sairia borrado: "
+                             "escolha outra tentativa, gere de novo, ou force com --escala 1")
+        stop_fine(g, gen, fino, a.escala, "pick")
+        if fino["grade"] and a.escala != "1" and (pgen.get("fina") or not pgen.get("extracted")):
+            fina = fino["grade"]
+    if pgen.get("fina") and a.escala == "auto" and not a.snap and (not fina or list(fina) != list(pgen["lida"])):
+        print(f"AVISO: esta imagem não foi desenhada na grade {pgen['lida'][0]}x{pgen['lida'][1]} dos outros itens da folha; o item sai com outro tamanho")
+    if a.escala == "auto" and not a.snap and not fina and not pgen.get("fina") and not pgen.get("snap") and (pgen.get("lida") or not pgen.get("extracted")):
         gen = at_drawn_grid(gen, image, say=True)
         if pgen.get("lida") and gen["grid"] != pgen["lida"]:
             print(f"AVISO: esta imagem foi desenhada na grade {gen['grid'][0]}x{gen['grid'][1]}, e os outros itens da folha na "
@@ -1768,8 +1957,8 @@ def cmd_pick(a):
         elif not pgen.get("extracted") and gen["grid"] != pgen["grid"]:
             pgen["lida"] = gen["grid"]
     use_snap = a.snap or (pgen.get("snap") and not a.sem_snap)
-    if not use_snap and not pgen.get("extracted") and not a.sem_snap and a.escala == "auto":
-        use_snap = choose_scale(g, gen, image, "auto")[0] != 1   # pixel fino: snapper, como no extract
+    if not use_snap and not pgen.get("extracted") and not a.sem_snap and a.escala != "1":
+        use_snap = bool(fino) and not fina      # pixel fino sem uma grade medida: snapper, como no extract
     if use_snap:
         import snap as SN
         main_img = g.raw(gen["id"])
@@ -1806,7 +1995,10 @@ def cmd_pick(a):
         print("prévia da folha:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
         print("PICK OK")
         return
-    if a.escala != "auto":
+    if fina:
+        k = max(2, round(fino["pede"] / fino["px"]))
+        gen = at_fine_grid(gen, fina)
+    elif a.escala not in ("auto", "desenho"):
         k = int(a.escala)
     elif pgen.get("extracted"):
         k = pgen.get("escala", 1)
@@ -1815,12 +2007,12 @@ def cmd_pick(a):
             print(f"AVISO: esta imagem pediria escala {auto}, mas os outros itens da folha saíram em escala {k}; usando {k}"
                   f" para o pixel ficar igual (force com --escala)")
     else:
-        k, _ = choose_scale(g, gen, image, "auto")
+        k = 2 if fino else choose_scale(g, gen, image, "auto")[0]
     print(f"de {os.path.basename(image)}, escala {k}" + (f" (itens {k}x maiores que a ficha)" if k != 1 else ""))
     src_image = image
     if not a.sem_snap:
-        image = clean_for_extract(g, gen, image, k, a)
-    sg = scale_gen(gen, k)
+        image = clean_for_extract(g, gen, image, 1 if fina else k, a)
+    sg = gen if fina else scale_gen(gen, k)
     _, _, rs, _ = read_gen(g, sg, image)
     rs = {r["box"]["id"]: r for r in rs}
     probs = {i: box_problem(rs[i]) for i in want}
@@ -1831,7 +2023,10 @@ def cmd_pick(a):
         print("PICK: nada trocado")
         return
     main_img = g.raw(gen["id"]) if os.path.exists(g.raw(gen["id"])) else image
-    pal, how = resolve_palette(g, main_img, a.no_palette)
+    if fina and not g.palette()[0] and not a.sem_snap:
+        pal, how = None, "as cores do snapper; trave com obj.py palette"
+    else:
+        pal, how = resolve_palette(g, main_img, a.no_palette)
     print(f"paleta: {how}" + (f" (a de {os.path.basename(main_img)}, para combinar com os outros itens)" if "automática" in how else ""))
     items = g.items()
     outline = g.outline()
@@ -1844,7 +2039,7 @@ def cmd_pick(a):
         path = g.p("items", f"{i}.png")
         Image.fromarray(img).save(path)
         ch, cw = img.shape[:2]
-        ficha = f" (ficha {b['w'] // k}x{b['h'] // k})" if k != 1 else ""
+        ficha = f" (ficha {items[i]['w']}x{items[i]['h']})" if k != 1 else ""
         print(f"{i}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}")
         if os.path.abspath(src_image) == os.path.abspath(g.raw(gen["id"])):
             picked.pop(i, None)
@@ -1854,6 +2049,8 @@ def cmd_pick(a):
         pgen.pop("picked")
     if not pgen.get("extracted"):
         pgen["escala"], pgen["extracted"] = k, True
+        if fina:
+            pgen["lida"], pgen["fina"] = list(fina), True
     g.save_plan(plan)
     frame_items(g, want, k)
     done = [rgba(g.p("items", f"{i}.png")) for i in names if os.path.exists(g.p("items", f"{i}.png"))]
@@ -1955,7 +2152,7 @@ def cmd_status(a):
 def snap_args(p):
     p.add_argument("--snap", action="store_true",
                    help="folhas de itens: recorta cada item da folha limpa pelo snapper, no pixel que ele achou; já é o"
-                        " padrão quando o site desenhou pixel fino (nos outros casos o snapper limpa a imagem na grade da ficha)")
+                        " padrão numa folha de pixel fino sem grade regular (nos outros casos o snapper limpa a imagem na grade da leitura)")
     p.add_argument("--cores", type=int, help="quantas cores o snapper usa (padrão 16, como o Pixel Snapper, ou 40 num grupo com tamanho)")
     p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="nenhuma",
                    help="prioridade para pixels escuros no voto do snapper (padrão nenhuma: o contorno fica como o site"
@@ -2008,20 +2205,22 @@ def main():
     p.add_argument("--image", help="padrão: raw/<gen>.png")
     p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai os itens ou a animação")
     p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta")
-    p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
-                   help="grade da extração: auto (a da folha, ou o pixel 2x mais fino que o site desenhou), ou 1, 2, 3")
+    p.add_argument("--escala", choices=ESCALAS, default="auto",
+                   help="grade da extração: auto (a da folha; para se o site desenhou com pixel mais fino), desenho (o pixel do"
+                        " desenho: itens maiores que a ficha), 1 (força a da folha, com borrão), 2 ou 3 (vezes mais fina)")
     snap_args(p)
     p = add("extract", cmd_extract, gen=True)
     p.add_argument("--image", help="padrão: raw/<gen>.png")
     p.add_argument("--no-palette", action="store_true")
-    p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
-                   help="grade da extração: auto (a da folha, ou o pixel 2x mais fino que o site desenhou), ou 1, 2, 3")
+    p.add_argument("--escala", choices=ESCALAS, default="auto",
+                   help="grade da extração: auto (a da folha; para se o site desenhou com pixel mais fino), desenho (o pixel do"
+                        " desenho: itens maiores que a ficha), 1 (força a da folha, com borrão), 2 ou 3 (vezes mais fina)")
     snap_args(p)
     p = add("pick", cmd_pick, gen=True)
     p.add_argument("--item", action="append", help="o item a trocar (repita para mais de um)")
     p.add_argument("--from", dest="from_", help="a tentativa: número (2), arquivo em raw/ ou caminho; sem --from, lista as imagens")
     p.add_argument("--no-palette", action="store_true")
-    p.add_argument("--escala", choices=["auto", "1", "2", "3"], default="auto",
+    p.add_argument("--escala", choices=ESCALAS, default="auto",
                    help="padrão: a mesma escala dos itens já extraídos desta folha")
     snap_args(p)
     p = add("palette", cmd_palette, gen=True)

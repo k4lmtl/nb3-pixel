@@ -112,6 +112,13 @@ def _image1(kind, gen=None):
         return ("- Image 1 is ONLY the reference for the pixel look: a character drawn on the right pixel grid. Copy its pixel block\n"
                 f"  size (about {px:.0f}x{px:.0f} image pixels, exactly one checker square of Image 2), its chunky simplified shapes, its few flat\n"
                 "  tones per material and its 1-block dark outline. Do NOT draw the character or anything it wears.")
+    if kind == "other":
+        # uma âncora de pixel mais fino que não coube na grade da carta: dizer "use o pixel dela" pedia dois pixels diferentes
+        px = L.px_per_block(gen["aspect"], gen["grid"])
+        return ("- Image 1 shows the project's pixel-art look. Use it ONLY for the outline, the shading, the light direction and the\n"
+                "  color mood. IGNORE the pixel size of Image 1, it is too small: here every pixel block is about\n"
+                f"  {px:.0f}x{px:.0f} image pixels, the size given by Image 2. Do NOT copy anything from Image 1: none of its objects or\n"
+                "  characters; draw only the objects listed below.")
     if kind == "item":
         return ("- Image 1 shows the object, already approved. Draw that SAME object in every frame: same shape, size,\n"
                 "  colors, outline and pixel size. Only what the frames below describe changes.")
@@ -236,7 +243,7 @@ def anim_sheet(sheet, style, gen, anim, what, has_item_image, native=False, role
 inside each grey box of Image 2, {order}.
 
 ROLE OF EACH IMAGE:
-{role or _image1('item' if has_item_image else ('native' if native else 'look'), gen)}
+{role or _image1('item' if has_item_image else native if native == 'other' else ('native' if native else 'look'), gen)}
 - Image 2 gives the ONLY layout: {n} grey boxes of the same size ({b['w']}x{b['h']} pixel blocks each) on magenta.
   In every frame the object is exactly {b['w']}x{b['h']} coarse chunky virtual pixel blocks.
   {rule}

@@ -68,7 +68,7 @@ Object and icon sheets, and the chest opening in 8 frames in a single image, rig
 
 - At most 12 items per sheet. A large group becomes several sheets.
 - The chest and door mannequins face the front. In the isometric view, those two animations use boxes instead, in 4 frames.
-- Gemini sometimes draws with finer pixels than requested, and the item comes out twice the size. Claude warns you and says how to use it or redo it.
+- Gemini sometimes draws with finer pixels than requested. The skill measures this and stops before it extracts anything, because the detail would be lost. You can generate the sheet again, or keep the drawing at its own pixel size, about twice as large.
 - Fire, magic and explosions work better in [`nb3-particle`](nb3-particle.md).
 
 ## Details

@@ -164,9 +164,8 @@ def native_period(a, lo, hi):
     return min(p for p, s in res if s >= 0.9 * top)
 
 
-def fine_detail(path, gw, gh, fg):
-    """Quanto do miolo do desenho tem detalhe menor que um bloco: % dos blocos internos cujos cantos (a 20% e 80%
-    do bloco) diferem muito entre si. Num desenho na grade certa, o miolo de cada bloco é liso."""
+def block_spread(path, gw, gh):
+    """Quanto os cantos de cada bloco (a 20% e 80% dele) diferem entre si: a maior diferença num canal, por bloco."""
     arr = np.array(Image.open(path).convert("RGB")).astype(int)
     H, W = arr.shape[:2]
     sx, sy = W / float(gw), H / float(gh)
@@ -178,7 +177,13 @@ def fine_detail(path, gw, gh, fg):
             xs = np.clip(np.round((np.arange(gw) + fx) * sx + ox).astype(int), 0, W - 1)
             pts.append(arr[np.ix_(ys, xs)])
     st = np.stack(pts, 0)
-    spread = (st.max(0) - st.min(0)).max(-1)
+    return (st.max(0) - st.min(0)).max(-1)
+
+
+def fine_detail(path, gw, gh, fg):
+    """Quanto do miolo do desenho tem detalhe menor que um bloco: % dos blocos internos cujos cantos (a 20% e 80%
+    do bloco) diferem muito entre si. Num desenho na grade certa, o miolo de cada bloco é liso."""
+    spread = block_spread(path, gw, gh)
     inner = fg & np.roll(fg, 1, 0) & np.roll(fg, -1, 0) & np.roll(fg, 1, 1) & np.roll(fg, -1, 1)
     if not inner.any():
         return 0.0
