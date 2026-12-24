@@ -69,7 +69,7 @@ Tap an image to open that skill's page.
     <td width="50%" valign="top">
       <a href="docs/skills/nb3-light.md"><img src="docs/img/nb3-light.gif" width="100%" alt="The same character with a light circling around her: without the map she brightens evenly, with the map only the side facing the light is lit"></a><br>
       <strong><a href="docs/skills/nb3-light.md">Light and volume</a></strong> · <code>nb3-light</code><br>
-      The torch in your game lights only the right side of the sprite. No Gemini needed.
+      The torch in your game lights only the side of the sprite facing it. No Gemini needed.
     </td>
     <td width="50%" valign="top">
       <a href="docs/skills/nb3-bible.md"><img src="docs/img/nb3-bible.png" width="100%" alt="Summary of an art direction: format, tile, light, outline and one color each for collecting, healing, danger and mining"></a><br>
