@@ -903,9 +903,7 @@ def native_palette(imgs, n):
         cols.append(cc)
         weight.append(counts[i])
     if len(cols) > n:
-        img = Image.fromarray(np.array(cols, np.uint8).reshape(1, -1, 3))
-        q = img.quantize(colors=n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-        cols = list(np.array(q.getpalette()[:3 * n]).reshape(-1, 3)[np.unique(np.asarray(q))])
+        cols = PAL._tones(px, n)        # cores demais: ficam as que mais errariam sem cor própria, e não a média das vizinhas
     cols = np.array(cols)
     cols = cols[np.argsort(cols @ np.array([0.299, 0.587, 0.114]))]
     return [PAL.to_hex(cc) for cc in cols]

@@ -61,7 +61,8 @@ def _tones(px, n):
     top = np.argsort(-k)[:3000]
     tones, k = tones[top], k[top]
     mass = np.concatenate([(dist(part, tones) <= MERGE_DIST / 2) @ k for part in np.array_split(tones, max(1, len(tones) // 300))])
-    keep = mass >= max(12, 0.0003 * len(px))                # a mancha de cada tom, com o ruído do site; o resto não pede cor
+    # a mancha de cada tom, com o ruído do site; o resto não pede cor. Num desenho pequeno (o miolo claro da chama) bastam menos px
+    keep = mass >= max(4, min(12, 0.0012 * len(px)), 0.0003 * len(px))
     tones, k, mass = tones[keep], k[keep], mass[keep]
     cols = [tones[k.argmax()]]
     while len(cols) < n:
