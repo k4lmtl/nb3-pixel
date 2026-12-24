@@ -1,40 +1,40 @@
-# O estilo do projeto e a ordem de uso
+# The project style and the order of use
 
-[← Voltar ao início](../README.md)
+[← Back to the start](../README.md)
 
-## Um arquivo para o jogo inteiro
+## One file for the whole game
 
-O `pixel_estilo.json` fica na pasta do seu jogo e guarda o que tudo nele tem em comum:
+`pixel_estilo.json` lives in your game's folder and stores what everything in it has in common:
 
-- o formato e a vista dos personagens, e o tamanho do tile;
-- a paleta, em palavras e em cores travadas (`palette_hex`);
-- a direção da luz, o contorno e quantos tons de sombra;
-- a imagem âncora, que é o visual que você aprovou.
+- the format and view of the characters, and the tile size;
+- the palette, in words and in locked colors (`palette_hex`);
+- the direction of the light, the outline and how many shading tones;
+- the anchor image, which is the look you approved.
 
-As skills leem esse arquivo sozinhas. Você não precisa escrevê-lo: depois do primeiro personagem aprovado, o Claude oferece criar. Sem ele, tudo funciona com os padrões: luz de cima à esquerda, contorno escuro e 3 tons.
+The skills read this file on their own. You don't need to write it: after the first approved character, Claude offers to create it. Without it, everything works with the defaults: light from the top left, a dark outline and 3 tones.
 
-A `nb3-light` é a exceção. Ela parte de uma folha pronta e não precisa do arquivo.
+`nb3-light` is the exception. It starts from a finished sheet and doesn't need the file.
 
-## Uma ordem que funciona
+## An order that works
 
-Cada skill funciona sozinha, e dá para começar por qualquer uma. Para um jogo inteiro, esta ordem evita refazer:
+Each skill works on its own, and you can start with any of them. For a whole game, this order avoids redoing work:
 
-1. **Direção de arte**, se quiser decidir tudo antes, com a [`nb3-bible`](skills/nb3-bible.md).
-2. **O primeiro personagem**, com a [`nb3-humanoid`](skills/nb3-humanoid.md). Quando você aprova a folha de poses, a skill oferece guardar a paleta e o visual dele no estilo.
-3. **Os outros personagens e as criaturas**, que herdam esse estilo. As ações especiais vêm da [`nb3-complement`](skills/nb3-complement.md), sem refazer a folha de poses.
-4. **Objetos e ícones**, com a [`nb3-object`](skills/nb3-object.md). Se o jogo começa por eles, é ela que cria o estilo.
-5. **Cenário**, com a [`nb3-scene`](skills/nb3-scene.md). Uma folha de objetos aprovada ajuda a deixar o chão e as paredes parecidos com o resto.
-6. **Efeitos**, com a [`nb3-particle`](skills/nb3-particle.md): a magia, o golpe, a poeira do pouso.
-7. **Luz**, com a [`nb3-light`](skills/nb3-light.md), se o jogo tem luzes de verdade.
+1. **Art direction**, if you want to settle everything first, with [`nb3-bible`](skills/nb3-bible.md).
+2. **The first character**, with [`nb3-humanoid`](skills/nb3-humanoid.md). When you approve the pose sheet, the skill offers to save its palette and look in the style.
+3. **The other characters and the creatures**, which inherit that style. Special actions come from [`nb3-complement`](skills/nb3-complement.md), without redoing the pose sheet.
+4. **Objects and icons**, with [`nb3-object`](skills/nb3-object.md). If the game starts with them, this is the skill that creates the style.
+5. **Scenery**, with [`nb3-scene`](skills/nb3-scene.md). An approved object sheet helps the floor and walls match the rest.
+6. **Effects**, with [`nb3-particle`](skills/nb3-particle.md): the magic, the hit, the landing dust.
+7. **Light**, with [`nb3-light`](skills/nb3-light.md), if the game has real lights.
 
 > [!TIP]
-> Se o seu jogo vai ter luzes, diga isso antes do primeiro personagem. Com `"light": "front"` no estilo, o desenho sai sem sombra pintada de um lado, e a luz do jogo não briga com ela.
+> If your game will have lights, say so before the first character. With `"light": "front"` in the style, the drawing comes out without shading painted on one side, and the game's light doesn't clash with it.
 
-## Comandos
+## Commands
 
-O Claude roda estes comandos por você. Eles ficam aqui para quem quer mexer direto. Cada skill leva a sua cópia do mesmo código, em `tools/estilo.py`.
+Claude runs these commands for you. They are here for anyone who wants to use them directly. Each skill carries its own copy of the same code, in `tools/estilo.py`.
 
-| Skill | Ver ou criar o estilo |
+| Skill | See or create the style |
 | :- | :- |
 | `nb3-humanoid` | `walk.py style` |
 | `nb3-complement` | `comp.py style` |
@@ -44,4 +44,4 @@ O Claude roda estes comandos por você. Eles ficam aqui para quem quer mexer dir
 | `nb3-particle` | `fx.py style` |
 | `nb3-bible` | `bible.py style` |
 
-Sem opção, o comando mostra o estilo que achou. Com `--new <pasta do jogo>`, cria um.
+With no option, the command shows the style it found. With `--new <game folder>`, it creates one.

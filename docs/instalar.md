@@ -1,80 +1,80 @@
-# Instalação em detalhe
+# Installation in detail
 
-[← Voltar ao início](../README.md)
+[← Back to the start](../README.md)
 
-O caminho curto está na [página inicial](../README.md#instalar). Aqui ficam os outros jeitos e o que fazer quando algo dá errado.
+The short way is on the [home page](../README.md#install). This page covers the other ways, and what to do when something goes wrong.
 
-## O que é preciso
+## What you need
 
-| Onde você usa | O que precisa |
+| Where you use it | What it needs |
 | :- | :- |
-| claude.ai | a execução de código ligada, em **Settings > Capabilities** |
-| Claude Code | Python 3 com `pillow` e `numpy` (`pip install pillow numpy`) |
-| As skills que usam o Gemini | uma conta no [Gemini](https://gemini.google.com) |
+| claude.ai | code execution turned on, under **Settings > Capabilities** |
+| Claude Code | Python 3 with `pillow` and `numpy` (`pip install pillow numpy`) |
+| The skills that use Gemini | a [Gemini](https://gemini.google.com) account |
 
-Os nomes dos botões do claude.ai estão em inglês nesta página. Se o seu está em português, eles aparecem traduzidos. Em algumas contas a página **Plugins** fica dentro de **Customize**.
+This page uses the English names of the claude.ai buttons. If yours is in another language, they appear translated. In some accounts, the **Plugins** page is inside **Customize**.
 
-## Uma skill de cada vez, no claude.ai
+## One skill at a time, on claude.ai
 
-Serve para quem quer só uma ou duas. Cada skill vai num ZIP com a pasta dela dentro.
+This is for anyone who wants just one or two. Each skill goes in a ZIP with its folder inside.
 
-**Sem terminal:** baixe o repositório em **Code > Download ZIP**, descompacte e, dentro de `skills/`, compacte a pasta que você quer, por exemplo `nb3-particle`. Compacte a pasta, e não os arquivos de dentro dela.
+**Without a terminal:** download the repository with **Code > Download ZIP**, unzip it and, inside `skills/`, compress the folder you want, for example `nb3-particle`. Compress the folder itself, not the files inside it.
 
-**Com terminal,** na pasta do repositório:
+**With a terminal,** in the repository folder:
 
 ```bash
-python scripts/build_zips.py                # as 8, em dist/
-python scripts/build_zips.py nb3-particle   # só uma
+python scripts/build_zips.py                # all 8, in dist/
+python scripts/build_zips.py nb3-particle   # just one
 ```
 
-Depois, envie o ZIP ao claude.ai em **Plugins > Add > Upload plugin**. Se o seu menu mostra **Customize > Skills**, use **+ > Create skill > Upload a skill**.
+Then upload the ZIP to claude.ai under **Plugins > Add > Upload plugin**. If your menu shows **Customize > Skills**, use **+ > Create skill > Upload a skill**.
 
 > [!IMPORTANT]
-> Use um jeito só. Quem instala o plugin e também envia as skills uma a uma fica com elas em dobro. Ao trocar de jeito, apague as antigas antes.
+> Use only one way. If you install the plugin and also upload the skills one by one, you end up with two of each. When you switch, delete the old ones first.
 
-## Pelo terminal, no Claude Code
+## From the terminal, in Claude Code
 
-O mesmo que os comandos `/plugin`, sem abrir uma sessão:
+The same as the `/plugin` commands, without opening a session:
 
 ```bash
 claude plugin marketplace add k4lmtl/nb3-pixel
 claude plugin install nb3-pixel@nb3-pixel
 ```
 
-## Conferir se deu certo
+## Checking that it worked
 
-No Claude Code, digite `/nb3-pixel` e veja as 8 skills na lista. Em qualquer um dos dois, peça:
+In Claude Code, type `/nb3-pixel` and see the 8 skills in the list. In either one, ask:
 
 ```text
-Rode o doctor da nb3-particle.
+Run the nb3-particle doctor.
 ```
 
-O resultado esperado é `DOCTOR OK`. Cada linha `FALTA` diz o que instalar.
+The expected result is `DOCTOR OK`. Each `FALTA` ("missing") line says what to install.
 
-## Atualizar
+## Updating
 
-- **claude.ai, pelo marketplace:** as mudanças chegam pelo próprio plugin. Para buscar na hora, use **Check for updates**.
-- **claude.ai, por ZIP:** apague a versão antiga e envie um ZIP novo.
-- **Claude Code,** no terminal, e depois abra uma sessão nova:
+- **claude.ai, through the marketplace:** changes arrive through the plugin itself. To get them right away, use **Check for updates**.
+- **claude.ai, by ZIP:** delete the old version and upload a new ZIP.
+- **Claude Code,** in the terminal, and then open a new session:
 
 ```bash
 claude plugin marketplace update nb3-pixel
 claude plugin update nb3-pixel@nb3-pixel
 ```
 
-## Remover
+## Removing
 
-- **claude.ai:** abra o plugin na página **Plugins** e escolha **Remove**.
+- **claude.ai:** open the plugin on the **Plugins** page and choose **Remove**.
 - **Claude Code:** `claude plugin uninstall nb3-pixel@nb3-pixel`
 
-As pastas de arte do seu jogo não são apagadas.
+Your game's art folders are not deleted.
 
-## Quando algo dá errado
+## When something goes wrong
 
-| O que aparece | O que fazer |
+| What you see | What to do |
 | :- | :- |
-| O Claude Code não consegue clonar o repositório | O repositório é privado. Rode `gh auth login` e `gh auth setup-git`, com uma conta que tenha acesso a ele, e tente de novo. |
-| O claude.ai diz que não acha o repositório | Conecte o GitHub e dê ao app do Claude acesso ao `nb3-pixel`, ou use o **Download ZIP**. |
-| O claude.ai recusa o ZIP de uma skill | O ZIP precisa ter a pasta da skill dentro, com o mesmo nome, e não os arquivos soltos. |
-| `FALTA pillow` ou `FALTA numpy` | No Claude Code: `pip install pillow numpy`. |
-| O Claude não usa a skill | Diga o nome dela no pedido: "use a nb3-humanoid". |
+| Claude Code can't clone the repository | The repository is private. Run `gh auth login` and `gh auth setup-git`, with an account that has access to it, and try again. |
+| claude.ai says it can't find the repository | Connect GitHub and give the Claude app access to `nb3-pixel`, or use **Download ZIP**. |
+| claude.ai rejects a skill's ZIP | The ZIP must have the skill's folder inside, with the same name, and not the loose files. |
+| `FALTA pillow` or `FALTA numpy` | In Claude Code: `pip install pillow numpy`. |
+| Claude doesn't use the skill | Say its name in the request: "use nb3-humanoid". |

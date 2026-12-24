@@ -1,45 +1,45 @@
-# Luz e volume
+# Light and volume
 
-[← Voltar ao início](../../README.md) · [Todas as skills](README.md)
+[← Back to the start](../../README.md) · [All skills](README.md)
 
-<img src="../img/nb3-light.gif" width="480" alt="A mesma personagem com uma luz girando em volta: sem o mapa ela clareia por igual, com o mapa só o lado da luz acende">
+<img src="../img/nb3-light.gif" width="480" alt="The same character with a light circling around her: without the map she brightens evenly, with the map only the side facing the light is lit">
 
 `nb3-light`
 
-Um sprite é plano, então a luz do jogo clareia o desenho inteiro por igual. Esta skill faz o mapa de volume (normal map), uma segunda imagem que diz para que lado cada pixel está virado. Com ela, a tocha da esquerda acende só o lado esquerdo.
+A sprite is flat, so the game's light brightens the whole drawing evenly. This skill makes the volume map (normal map), a second image that says which way each pixel is facing. With it, the torch on the left lights only the left side.
 
-Tudo é feito por código, e a sua folha não muda.
+Everything is made with code, and your sheet doesn't change.
 
-## O que pedir
+## What to ask for
 
 ```text
-Faça o mapa de luz desta folha de sprites para o Godot.
+Make the light map of this sprite sheet for Godot.
 ```
 
 ```text
-Meu personagem parece um adesivo no cenário escuro. Dê volume a ele.
+My character looks like a sticker on the dark scenery. Give it volume.
 ```
 
-## O que você recebe
+## What you get
 
-- o mapa, na mesma grade da folha
-- um GIF com a luz passando, com e sem o mapa
-- para o Godot 4: shaders e duas cenas de teste, em 2D e em 3D
+- the map, on the same grid as the sheet
+- a GIF with the light passing by, with and without the map
+- for Godot 4: shaders and two test scenes, in 2D and 3D
 
-## Quantas imagens no Gemini
+## How many Gemini images
 
-Nenhuma. Ela aceita uma folha das outras skills ou qualquer PNG com fundo transparente.
+None. It accepts a sheet from the other skills or any PNG with a transparent background.
 
-## O que já foi testado
+## What has been tested
 
-No Godot 4.6.3, com o renderizador Compatibility, em 2D e em 3D. O Forward+, o Mobile e os outros motores ainda não foram testados. O mapa segue o padrão OpenGL, que o Godot, o Unity e o Blender leem.
+Godot 4.6.3, with the Compatibility renderer, in 2D and 3D. Forward+, Mobile and the other engines have not been tested yet. The map follows the OpenGL standard, which Godot, Unity and Blender read.
 
-## Limites
+## Limits
 
-- O volume é uma suposição a partir da forma, e não uma medida.
-- Objetos de faces retas, como baú e geladeira, precisam das faces marcadas uma vez. O Claude mostra uma régua para isso.
-- Se o desenho já tem sombra forte de um lado, ela briga com a luz do jogo. Peça o desenho com luz de frente.
+- The volume is a guess based on the shape, not a measurement.
+- Objects with flat faces, such as a chest or a fridge, need their faces marked once. Claude shows a ruler for that.
+- If the drawing already has strong shading on one side, it clashes with the game's light. Ask for the drawing with front light.
 
-## Detalhes
+## Details
 
-[`SKILL.md`](../../skills/nb3-light/SKILL.md) tem o método, e [`GODOT.md`](../../skills/nb3-light/GODOT.md) mostra como ligar o mapa no Godot 4.
+[`SKILL.md`](../../skills/nb3-light/SKILL.md) has the method, and [`GODOT.md`](../../skills/nb3-light/GODOT.md) shows how to connect the map in Godot 4.

@@ -1,43 +1,43 @@
-# Direção de arte
+# Art direction
 
-[← Voltar ao início](../../README.md) · [Todas as skills](README.md)
+[← Back to the start](../../README.md) · [All skills](README.md)
 
-<img src="../img/nb3-bible.png" width="480" alt="Resumo de uma direção de arte: formato, tile, luz, contorno e uma cor para coletar, curar, perigo e minerar">
+<img src="../img/nb3-bible.png" width="480" alt="Summary of an art direction: format, tile, light, outline and one color each for collecting, healing, danger and mining">
 
 `nb3-bible`
 
-Ajuda a decidir o visual do jogo antes de desenhar. O Claude estuda o projeto, propõe cada escolha com o motivo, e você aceita ou muda: o tamanho dos personagens, a câmera, a paleta, a luz, o contorno e a cor de cada função, como perigo e cura.
+Helps you settle the look of the game before drawing. Claude studies the project and proposes each choice with its reason, and you accept or change it: the size of the characters, the camera, the palette, the light, the outline and the color of each function, such as danger and healing.
 
-Ela também lista as artes que faltam e quantas imagens cada uma custa. É opcional: as outras funcionam sem ela.
+It also lists the art that is missing and how many images each piece costs. It is optional: the other skills work without it.
 
-## O que pedir
+## What to ask for
 
 ```text
-Faça a direção de arte do meu jogo e liste os sprites que faltam.
+Do the art direction for my game and list the missing sprites.
 ```
 
 ```text
-O que ainda falta de arte no projeto, e por onde começo?
+What art is still missing from the project, and where do I start?
 ```
 
-## O que você recebe
+## What you get
 
-- `docs/art-bible.md`, com cada decisão e o motivo
-- o `pixel_estilo.json`, que as outras skills leem
-- a lista de artes que faltam, com o custo em imagens
+- `docs/art-bible.md`, with each decision and its reason
+- `pixel_estilo.json`, which the other skills read
+- the list of missing art, with its cost in images
 
-## Quantas imagens no Gemini
+## How many Gemini images
 
-Nenhuma. Ela não desenha: quem faz a arte são as outras.
+None. It doesn't draw: the other skills make the art.
 
-## O que já foi testado
+## What has been tested
 
-Num jogo de teste inventado, com e sem ela. Ainda não foi testada com imagens do Gemini feitas a partir dela.
+A made-up test game, with and without it. It has not yet been tested with Gemini images made from it.
 
-## Limites
+## Limits
 
-- Ela não apaga nem troca uma decisão já escrita sem você escolher.
+- It doesn't delete or replace a decision already written unless you choose to.
 
-## Detalhes
+## Details
 
-[`SKILL.md`](../../skills/nb3-bible/SKILL.md) tem o método. [Este exemplo](../../skills/nb3-bible/exemplos/art-bible.md) é uma direção de arte preenchida, de um jogo inventado.
+[`SKILL.md`](../../skills/nb3-bible/SKILL.md) has the method. [This example](../../skills/nb3-bible/exemplos/art-bible.md) is a completed art direction for a made-up game.

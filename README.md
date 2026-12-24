@@ -1,151 +1,151 @@
 <h1 align="center">nb3-pixel</h1>
 
 <p align="center">
-  <strong>Arte em pixel para o seu jogo, conversando com o Claude.</strong><br>
-  Você pede. O Claude monta o prompt, confere a imagem que o Gemini desenhou e entrega a folha de sprites pronta.
+  <strong>Pixel art for your game, made by chatting with Claude.</strong><br>
+  You ask. Claude writes the prompt, checks the image Gemini drew and hands you a finished sprite sheet.
 </p>
 
 <p align="center">
-  <img src="docs/img/capa.gif" width="768" alt="Uma menina de cabelo preto, suéter azul e mochila anda por uma caverna, passa por um caixote, tochas acesas, um baú que se abre e um vaso, e chega a um portal azul e roxo">
+  <img src="docs/img/capa.gif" width="768" alt="A girl with black hair, a blue sweater and a backpack walks through a cave, past a crate, lit torches, a chest that opens and a vase, and reaches a blue and purple portal">
 </p>
 
 <p align="center">
-  <sub>Personagem da nb3-humanoid, objetos da nb3-object, caverna da nb3-scene e portal da nb3-particle.</sub>
+  <sub>Character by nb3-humanoid, objects by nb3-object, cave by nb3-scene and portal by nb3-particle.</sub>
 </p>
 
 <p align="center">
-  <a href="#o-que-dá-para-fazer">O que dá para fazer</a> ·
-  <a href="#como-funciona">Como funciona</a> ·
-  <a href="#instalar">Instalar</a> ·
-  <a href="#primeiro-uso">Primeiro uso</a> ·
-  <a href="#o-que-já-foi-testado">O que já foi testado</a> ·
-  <a href="#perguntas-comuns">Perguntas comuns</a>
+  <a href="#what-you-can-make">What you can make</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#first-use">First use</a> ·
+  <a href="#what-has-been-tested">What has been tested</a> ·
+  <a href="#common-questions">Common questions</a>
 </p>
 
-O nb3-pixel é um conjunto de 8 skills do Claude para quem está fazendo um jogo e precisa de arte em pixel. Você não precisa saber desenhar nem programar, e não precisa de API paga: as imagens saem do site do Gemini (o Nano Banana), no plano grátis. Os efeitos e os mapas de luz nem passam por ele, porque são feitos por código.
+nb3-pixel is a set of 8 Claude skills for people who are making a game and need pixel art. You don't need to know how to draw or code, and you don't need a paid API: the images come from the Gemini website (Nano Banana), on the free plan. Effects and light maps don't even go through it, because they are made with code.
 
-## O que dá para fazer
+## What you can make
 
-Toque numa imagem para abrir a página da skill.
+Tap an image to open that skill's page.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-humanoid.md"><img src="docs/img/nb3-humanoid.gif" width="100%" alt="Quatro personagens andando lado a lado, nos tamanhos 32, 48, 64 e 128 px"></a><br>
-      <strong><a href="docs/skills/nb3-humanoid.md">Personagens</a></strong> · <code>nb3-humanoid</code><br>
-      Andar, correr e ficar parado, em 4 ou 8 direções.
+      <a href="docs/skills/nb3-humanoid.md"><img src="docs/img/nb3-humanoid.gif" width="100%" alt="Four characters walking side by side, in the 32, 48, 64 and 128 px sizes"></a><br>
+      <strong><a href="docs/skills/nb3-humanoid.md">Characters</a></strong> · <code>nb3-humanoid</code><br>
+      Walking, running and standing idle, in 4 or 8 directions.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-complement.md"><img src="docs/img/nb3-complement.gif" width="100%" alt="Dois manequins cinza, um brindando e outro acenando, cada um ao lado do personagem na mesma pose"></a><br>
-      <strong><a href="docs/skills/nb3-complement.md">Outras ações</a></strong> · <code>nb3-complement</code><br>
-      31 ações prontas, como lutar, pescar e dormir, ou a que você descrever.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="docs/skills/nb3-non-humanoid.md"><img src="docs/img/nb3-non-humanoid.gif" width="100%" alt="Raposa andando, gavião voando, aranha andando e slime pulando, cada um embaixo do seu boneco cinza"></a><br>
-      <strong><a href="docs/skills/nb3-non-humanoid.md">Criaturas</a></strong> · <code>nb3-non-humanoid</code><br>
-      Bichos, monstros e fantasmas, com ataque, dano e morte.
-    </td>
-    <td width="50%" valign="top">
-      <a href="docs/skills/nb3-object.md"><img src="docs/img/nb3-object.gif" width="100%" alt="Ícones de espada, escudo, moeda girando, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção"></a><br>
-      <strong><a href="docs/skills/nb3-object.md">Objetos e ícones</a></strong> · <code>nb3-object</code> (beta)<br>
-      Até 12 itens numa imagem só, e animações curtas.
+      <a href="docs/skills/nb3-complement.md"><img src="docs/img/nb3-complement.gif" width="100%" alt="Two grey mannequins, one toasting and the other waving, each next to the character in the same pose"></a><br>
+      <strong><a href="docs/skills/nb3-complement.md">Other actions</a></strong> · <code>nb3-complement</code><br>
+      31 ready-made actions, such as fighting, fishing and sleeping, or any you describe.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-scene.md"><img src="docs/img/nb3-scene.gif" width="100%" alt="Caverna azulada com quatro camadas que se movem em velocidades diferentes"></a><br>
-      <strong><a href="docs/skills/nb3-scene.md">Cenário</a></strong> · <code>nb3-scene</code><br>
-      Chão e parede que repetem sem junta, e fundos com parallax.
+      <a href="docs/skills/nb3-non-humanoid.md"><img src="docs/img/nb3-non-humanoid.gif" width="100%" alt="A fox walking, a hawk flying, a spider walking and a slime hopping, each below its grey puppet"></a><br>
+      <strong><a href="docs/skills/nb3-non-humanoid.md">Creatures</a></strong> · <code>nb3-non-humanoid</code><br>
+      Animals, monsters and ghosts, with attack, hurt and death.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-particle.md"><img src="docs/img/nb3-particle.gif" width="100%" alt="Oito efeitos animados: fogo, portal, raio, cura, gelo, energia, buraco negro e explosão"></a><br>
-      <strong><a href="docs/skills/nb3-particle.md">Efeitos</a></strong> · <code>nb3-particle</code><br>
-      15 efeitos prontos, em qualquer cor, ou um novo. Sem Gemini.
+      <a href="docs/skills/nb3-object.md"><img src="docs/img/nb3-object.gif" width="100%" alt="Icons of a sword, a shield, a spinning coin, a key, a diamond and a scroll, and objects: a lit torch, a barrel, a chest opening and closing, a vase and a potion"></a><br>
+      <strong><a href="docs/skills/nb3-object.md">Objects and icons</a></strong> · <code>nb3-object</code><br>
+      Up to 12 items in a single image, and short animations.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-light.md"><img src="docs/img/nb3-light.gif" width="100%" alt="A mesma personagem com uma luz girando em volta: sem o mapa ela clareia por igual, com o mapa só o lado da luz acende"></a><br>
-      <strong><a href="docs/skills/nb3-light.md">Luz e volume</a></strong> · <code>nb3-light</code><br>
-      A tocha do jogo acende só o lado certo do sprite. Sem Gemini.
+      <a href="docs/skills/nb3-scene.md"><img src="docs/img/nb3-scene.gif" width="100%" alt="A bluish cave with four layers moving at different speeds"></a><br>
+      <strong><a href="docs/skills/nb3-scene.md">Scenery</a></strong> · <code>nb3-scene</code><br>
+      Floors and walls that tile with no seams, and parallax backgrounds.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-bible.md"><img src="docs/img/nb3-bible.png" width="100%" alt="Resumo de uma direção de arte: formato, tile, luz, contorno e uma cor para coletar, curar, perigo e minerar"></a><br>
-      <strong><a href="docs/skills/nb3-bible.md">Direção de arte</a></strong> · <code>nb3-bible</code><br>
-      Decide o estilo do jogo e lista as artes que faltam. Opcional.
+      <a href="docs/skills/nb3-particle.md"><img src="docs/img/nb3-particle.gif" width="100%" alt="Eight animated effects: fire, portal, lightning, healing, ice, energy, black hole and explosion"></a><br>
+      <strong><a href="docs/skills/nb3-particle.md">Effects</a></strong> · <code>nb3-particle</code><br>
+      15 ready-made effects, in any color, or a new one. No Gemini needed.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/skills/nb3-light.md"><img src="docs/img/nb3-light.gif" width="100%" alt="The same character with a light circling around her: without the map she brightens evenly, with the map only the side facing the light is lit"></a><br>
+      <strong><a href="docs/skills/nb3-light.md">Light and volume</a></strong> · <code>nb3-light</code><br>
+      The torch in your game lights only the right side of the sprite. No Gemini needed.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/skills/nb3-bible.md"><img src="docs/img/nb3-bible.png" width="100%" alt="Summary of an art direction: format, tile, light, outline and one color each for collecting, healing, danger and mining"></a><br>
+      <strong><a href="docs/skills/nb3-bible.md">Art direction</a></strong> · <code>nb3-bible</code><br>
+      Settles the look of the game and lists the art that is missing. Optional.
     </td>
   </tr>
 </table>
 
-### Qual skill usar
+### Which skill to use
 
-Você não precisa decorar os nomes: descreva o que quer, e o Claude escolhe. A tabela ajuda a saber quanto trabalho cada pedido dá, porque cada imagem do Gemini é uma que você gera no site. A conta é sem refazer nenhuma.
+You don't need to memorize the names: describe what you want, and Claude picks the skill. The table shows how much work each request takes, because every Gemini image is one you generate on the website. The count assumes you don't redo any.
 
-| Eu quero... | Skill | Imagens no Gemini |
+| I want... | Skill | Gemini images |
 | :- | :- | :- |
-| um personagem que anda | `nb3-humanoid` | 1 folha de poses, mais 3 a 6 para andar em 4 lados |
-| esse personagem lutando, pescando, sentado | `nb3-complement` | 1 ou 2 por direção; até 4 em 128 px com arma comprida |
-| um bicho, um monstro ou um fantasma | `nb3-non-humanoid` | 1 folha de poses, mais 6 por animação, ou 2 em jogo de lado |
-| um baú, uma poção, ícones de inventário | `nb3-object` | 1 para até 12 itens, mais 1 por animação |
-| chão, parede ou fundo de fase | `nb3-scene` | 1 por superfície, mais 1 para as variações; 5 para um fundo de 4 camadas |
-| fogo, magia, explosão, portal | `nb3-particle` | nenhuma |
-| que a luz do jogo dê volume ao sprite | `nb3-light` | nenhuma |
-| decidir o visual do jogo antes de começar | `nb3-bible` | nenhuma |
+| a character that walks | `nb3-humanoid` | 1 pose sheet, plus 3 to 6 to walk in 4 directions |
+| that character fighting, fishing, sitting | `nb3-complement` | 1 or 2 per direction; up to 4 at 128 px with a long weapon |
+| an animal, a monster or a ghost | `nb3-non-humanoid` | 1 pose sheet, plus 6 per animation, or 2 in a side-view game |
+| a chest, a potion, inventory icons | `nb3-object` | 1 for up to 12 items, plus 1 per animation |
+| a floor, a wall or a level background | `nb3-scene` | 1 per surface, plus 1 for its variations; 5 for a 4-layer background |
+| fire, magic, an explosion, a portal | `nb3-particle` | none |
+| the game's light to give a sprite volume | `nb3-light` | none |
+| to settle the look of the game before starting | `nb3-bible` | none |
 
-As skills que desenham leem o mesmo arquivo de estilo do seu jogo, o `pixel_estilo.json`. Por isso personagem, objeto, cenário e efeito saem com o mesmo pixel, o mesmo contorno e as mesmas cores. [Como o estilo funciona](docs/estilo.md).
+The skills that draw all read the same style file from your game, `pixel_estilo.json`. That is why characters, objects, scenery and effects come out with the same pixel size, the same outline and the same colors. [How the style works](docs/estilo.md).
 
-## Como funciona
+## How it works
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/passo-1.png" width="100%" alt="Quatro manequins cinza em poses de andar, sobre fundo magenta"></td>
-    <td width="50%"><strong>1. O Claude prepara</strong><br>Ele entrega o prompt pronto e as imagens que vão junto, como os manequins que mostram cada pose.</td>
+    <td width="50%"><img src="docs/img/passo-1.png" width="100%" alt="Four grey mannequins in walking poses on a magenta background"></td>
+    <td width="50%"><strong>1. Claude prepares</strong><br>It gives you the finished prompt and the images that go with it, such as the mannequins that show each pose.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/img/passo-2.png" width="100%" alt="O personagem desenhado pelo Gemini nas mesmas quatro poses, sobre fundo magenta"></td>
-    <td width="50%"><strong>2. Você gera no Gemini</strong><br>Numa conversa nova do site, anexe as imagens, cole o prompt e mande o resultado de volta ao Claude.</td>
+    <td width="50%"><img src="docs/img/passo-2.png" width="100%" alt="The character drawn by Gemini in the same four poses, on a magenta background"></td>
+    <td width="50%"><strong>2. You generate in Gemini</strong><br>In a new conversation on the website, attach the images, paste the prompt and send the result back to Claude.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/img/passo-3.gif" width="100%" alt="O personagem andando, já recortado do fundo"></td>
-    <td width="50%"><strong>3. O Claude monta</strong><br>Ele confere, tira o fundo, acerta o pixel e as cores e entrega a folha e o GIF. Se algo saiu errado, diz o quê.</td>
+    <td width="50%"><img src="docs/img/passo-3.gif" width="100%" alt="The character walking, already cut out from the background"></td>
+    <td width="50%"><strong>3. Claude assembles</strong><br>It checks the image, removes the background, fixes the pixels and colors, and hands you the sheet and the GIF. If something came out wrong, it tells you what.</td>
   </tr>
 </table>
 
-O passo 2 se repete até a animação ficar completa. Antes de animar, você sempre aprova o personagem parado, para não gastar gerações à toa.
+Step 2 repeats until the animation is complete. Before animating, you always approve the character standing still, so you don't waste generations.
 
-## Instalar
+## Install
 
-**Antes de começar**, você precisa de:
+**Before you start**, you need:
 
-- uma conta no **Claude**, com a execução de código ligada (no claude.ai, em **Settings > Capabilities**), ou o **Claude Code** com Python 3, `pillow` e `numpy` no computador;
-- uma conta no **[Gemini](https://gemini.google.com)**, para as skills que usam imagens do site;
-- acesso a este repositório no GitHub, porque ele é **privado**.
+- a **Claude** account with code execution turned on (on claude.ai, under **Settings > Capabilities**), or **Claude Code** with Python 3, `pillow` and `numpy` on your computer;
+- a **[Gemini](https://gemini.google.com)** account, for the skills that use images from the website;
+- access to this repository on GitHub, because it is **private**.
 
-### No claude.ai
+### On claude.ai
 
-Instala as 8 de uma vez e recebe as atualizações.
+This installs all 8 at once and keeps them updated.
 
-1. Abra a página **[Plugins](https://claude.ai/customize/plugins)**.
-2. Escolha **Add > Add marketplace**.
-3. Escreva `k4lmtl/nb3-pixel`. Se o Claude pedir, conecte a sua conta do GitHub e dê ao app do Claude acesso a este repositório.
-4. Escolha o **nb3 pixel** na lista e adicione.
+1. Open the **[Plugins](https://claude.ai/customize/plugins)** page.
+2. Choose **Add > Add marketplace**.
+3. Type `k4lmtl/nb3-pixel`. If Claude asks, connect your GitHub account and give the Claude app access to this repository.
+4. Pick **nb3 pixel** from the list and add it.
 
 <details>
-<summary><strong>Sem conectar o GitHub ao Claude</strong></summary>
+<summary><strong>Without connecting GitHub to Claude</strong></summary>
 <br>
 
-1. Nesta página, abra o botão verde **Code** e escolha **Download ZIP**.
-2. Na página [Plugins](https://claude.ai/customize/plugins), escolha **Add > Upload plugin** e envie esse arquivo, sem descompactar.
+1. On this page, open the green **Code** button and choose **Download ZIP**.
+2. On the [Plugins](https://claude.ai/customize/plugins) page, choose **Add > Upload plugin** and upload that file without unzipping it.
 
-Para atualizar, repita com um ZIP novo.
+To update, repeat with a new ZIP.
 
 </details>
 
-### No Claude Code
+### In Claude Code
 
-Dentro do Claude Code, um comando de cada vez:
+Inside Claude Code, one command at a time:
 
 ```text
 /plugin marketplace add k4lmtl/nb3-pixel
@@ -155,127 +155,127 @@ Dentro do Claude Code, um comando de cada vez:
 /plugin install nb3-pixel@nb3-pixel
 ```
 
-Como o repositório é privado, o git do seu computador precisa entrar nele sem pedir senha. O jeito mais simples é rodar `gh auth login` e depois `gh auth setup-git` no terminal, uma vez.
+Because the repository is private, git on your computer needs to reach it without asking for a password. The simplest way is to run `gh auth login` and then `gh auth setup-git` in the terminal, once.
 
-Quer uma skill só, atualizar, remover, ou algo deu errado? Veja [Instalação em detalhe](docs/instalar.md).
+Want just one skill, or need to update, remove or fix something? See [Installation in detail](docs/instalar.md).
 
-## Primeiro uso
+## First use
 
-Comece por um efeito. Ele não usa o Gemini, então já mostra se a instalação deu certo:
+Start with an effect. It doesn't use Gemini, so it shows right away whether the installation worked:
 
 ```text
-Faça um portal em pixel art,
-em azul e roxo, para o meu jogo.
+Make a pixel art portal,
+in blue and purple, for my game.
 ```
 
-Você recebe um GIF e a folha de sprites. Depois, faça o seu primeiro personagem:
+You get a GIF and the sprite sheet. Then make your first character:
 
 ```text
-Quero um personagem em pixel art de 64 px,
-visto de cima, andando em 4 direções.
-É um carteiro de boné vermelho e bolsa de couro.
-O jogo é calmo e colorido.
+I want a 64 px pixel art character,
+seen from above, walking in 4 directions.
+He is a mailman with a red cap and a leather bag.
+The game is calm and colorful.
 ```
 
-O Claude confirma as cores e o rosto e entrega o primeiro prompt. Daí em diante, é seguir a conversa. Outros pedidos para copiar:
+Claude confirms the colors and the face and gives you the first prompt. From there, just follow the conversation. More requests to copy:
 
 ```text
-Faça esse carteiro acenar e depois dormir.
-```
-
-```text
-Preciso de ícones de inventário de 24 px:
-carta, chave, moeda, maçã e lanterna.
+Make this mailman wave and then sleep.
 ```
 
 ```text
-Crie o fundo de uma floresta, com 4 camadas
-de parallax, para um jogo de plataforma.
+I need 24 px inventory icons:
+letter, key, coin, apple and lantern.
+```
+
+```text
+Create a forest background, with 4 parallax
+layers, for a platformer.
 ```
 
 > [!TIP]
-> Gere cada imagem numa **conversa nova** do Gemini. Na mesma conversa, ele costuma devolver a imagem anterior.
+> Generate each image in a **new Gemini conversation**. In the same conversation, it tends to return the previous image.
 
-## O que já foi testado
+## What has been tested
 
-O conjunto é novo. Esta tabela diz o que já passou pelo site do Gemini de verdade. O que está em "ainda não" pode funcionar, mas olhe a primeira imagem com mais cuidado.
+The set is new. This table shows what has actually been through the Gemini website. Anything under "not yet" may work, but look at the first image more carefully.
 
-| Skill | Já testado | Ainda não |
+| Skill | Tested | Not yet |
 | :- | :- | :- |
-| `nb3-humanoid` | folha de 4 poses e andar na diagonal, em 32, 48, 64 e 128 px | as outras direções, correr e ficar parado |
-| `nb3-complement` | brindar em 64 px; acenar na diagonal em 128 px | as outras ações no personagem (os 31 manequins já saem prontos) |
-| `nb3-non-humanoid` | folha de 4 poses das 11 criaturas de exemplo; mover de lado de raposa, gavião, aranha e slime, com a folha inteira | as outras animações e direções com a folha inteira |
-| `nb3-object` | folhas de objetos e de ícones, e o baú abrindo em 8 quadros, em 32, 48, 64 e 128, e a tocha acesa em 128 | os outros quatro modelos de animação; por isso ainda é **beta** |
-| `nb3-scene` | chão e parede com variações; caverna com 4 camadas de parallax | telas de outros tamanhos |
-| `nb3-particle` | os 15 efeitos, que saem iguais aos exemplos | efeitos novos variam: olhe os quadros antes de usar |
-| `nb3-light` | Godot 4.6.3, em 2D e em 3D, no renderizador Compatibility | os renderizadores Forward+ e Mobile; outros motores |
-| `nb3-bible` | um jogo de teste inventado, com e sem ela | imagens do Gemini feitas a partir dela |
+| `nb3-humanoid` | 4-pose sheet and diagonal walk, at 32, 48, 64 and 128 px | the other directions, running and standing idle |
+| `nb3-complement` | toasting at 64 px; waving on the diagonal at 128 px | the other actions on a character (all 31 mannequins are ready) |
+| `nb3-non-humanoid` | 4-pose sheets of the 11 example creatures; side-view movement of the fox, hawk, spider and slime, with the whole sheet | the other animations and directions with the whole sheet |
+| `nb3-object` | object and icon sheets, and the chest opening in 8 frames, at 32, 48, 64 and 128; the lit torch at 128; the spinning coin | the other three animation models: door, sparkle and lever |
+| `nb3-scene` | floor and wall with variations; a cave with 4 parallax layers | screens of other sizes |
+| `nb3-particle` | the 15 effects, which come out identical to the examples | new effects vary: look at the frames before using them |
+| `nb3-light` | Godot 4.6.3, in 2D and 3D, with the Compatibility renderer | the Forward+ and Mobile renderers; other engines |
+| `nb3-bible` | a made-up test game, with and without it | Gemini images made from it |
 
-**O que o conjunto não faz:** personagem humanoide visto de lado, para jogo de plataforma (criaturas, objetos e fundos têm essa vista); cenário isométrico; e som.
+**What the set doesn't do:** humanoid characters seen from the side, for platformers (creatures, objects and backgrounds do have that view); isometric scenery; and sound.
 
-## Perguntas comuns
+## Common questions
 
 <details>
-<summary><strong>Preciso pagar alguma coisa pelas imagens?</strong></summary>
+<summary><strong>Do I have to pay anything for the images?</strong></summary>
 <br>
 
-Não há API paga: você gera no site do Gemini, com a sua conta. O plano grátis tem um limite de imagens por dia, que o Google muda de tempos em tempos. A coluna de imagens em [Qual skill usar](#qual-skill-usar) ajuda a planejar.
+There is no paid API: you generate on the Gemini website, with your own account. The free plan has a daily image limit, which Google changes from time to time. The images column in [Which skill to use](#which-skill-to-use) helps you plan.
 
 </details>
 
 <details>
-<summary><strong>Serve para o meu motor de jogo?</strong></summary>
+<summary><strong>Does it work with my game engine?</strong></summary>
 <br>
 
-Sim. Tudo sai em PNG com fundo transparente, com um JSON que diz o tamanho e o tempo de cada quadro. O Godot 4 ganha também cenas prontas, para o parallax e para a luz.
+Yes. Everything comes as PNG with a transparent background, with a JSON that gives the size and timing of each frame. Godot 4 also gets ready-made scenes for the parallax and the lighting.
 
 </details>
 
 <details>
-<summary><strong>Posso partir de um desenho meu ou de um sprite que já tenho?</strong></summary>
+<summary><strong>Can I start from my own drawing or a sprite I already have?</strong></summary>
 <br>
 
-Sim. A `nb3-humanoid` parte de um sprite do jogo, de um desenho ou foto, ou só de uma descrição. A `nb3-light` aceita qualquer PNG com fundo transparente, e a `nb3-particle` anima a imagem de um efeito que você já tem.
+Yes. `nb3-humanoid` starts from a sprite in your game, a drawing or photo, or just a description. `nb3-light` accepts any PNG with a transparent background, and `nb3-particle` animates the image of an effect you already have.
 
 </details>
 
 <details>
-<summary><strong>O Gemini devolveu a mesma imagem, ou desenhou errado. E agora?</strong></summary>
+<summary><strong>Gemini returned the same image, or drew it wrong. Now what?</strong></summary>
 <br>
 
-Mande a imagem para o Claude mesmo assim. Ele confere, diz o que falhou e entrega a mesma geração de novo, para você tentar numa conversa nova. É normal refazer algumas.
+Send the image to Claude anyway. It checks the image, tells you what failed and gives you the same generation again, so you can try in a new conversation. Redoing a few is normal.
 
 </details>
 
 <details>
-<summary><strong>Dá para usar só o manequim animado?</strong></summary>
+<summary><strong>Can I use just the animated mannequin?</strong></summary>
 <br>
 
-Dá. Peça "só o manequim" de uma ação, e a `nb3-complement` entrega a folha e o GIF do boneco cinza, sem passar pelo Gemini.
+Yes. Ask for "just the mannequin" of an action, and `nb3-complement` gives you the sheet and the GIF of the grey figure, without going through Gemini.
 
 </details>
 
 <details>
-<summary><strong>Onde ficam os arquivos do meu jogo?</strong></summary>
+<summary><strong>Where do my game's files go?</strong></summary>
 <br>
 
-Em pastas com nome claro, dentro do projeto: `pixel_chars/`, `pixel_acoes/`, `pixel_criaturas/`, `pixel_objetos/`, `pixel_cenario/`, `pixel_efeitos/` e `pixel_luz/`. Num projeto Godot, o Claude põe um `.gdignore` nelas, e você leva ao jogo só as folhas prontas.
+Into clearly named folders inside your project: `pixel_chars/`, `pixel_acoes/`, `pixel_criaturas/`, `pixel_objetos/`, `pixel_cenario/`, `pixel_efeitos/` and `pixel_luz/`. In a Godot project, Claude puts a `.gdignore` in them, and you bring only the finished sheets into the game.
 
 </details>
 
-## Para ir além
+## Going further
 
-- [Uma página curta para cada skill](docs/skills/README.md), com o que pedir e o que você recebe
-- [O estilo do projeto e a ordem de uso](docs/estilo.md)
-- [Instalação em detalhe](docs/instalar.md)
-- [Mexer no repositório ou criar uma skill nova](docs/desenvolver.md)
+- [A short page for each skill](docs/skills/README.md), with what to ask for and what you get
+- [The project style and the order of use](docs/estilo.md)
+- [Installation in detail](docs/instalar.md)
+- [Working on the repository or creating a new skill](docs/desenvolver.md)
 
-## Créditos e licença
+## Credits and license
 
-O nb3-pixel não existiria sem estes projetos:
+nb3-pixel would not exist without these projects:
 
-- **[nb3-pixel-character-craft](https://github.com/cayden970207/nb3-pixel-character-craft)**, de cayden970207: os bonecos de referência (CC0) e as ferramentas de extração e o gerador de bonecos que foram adaptados aqui (MIT).
-- **[Sprite Fusion Pixel Snapper](https://github.com/Hugo-Dz/spritefusion-pixel-snapper)**, de Hugo Duprez: a limpeza da grade de pixels (MIT).
-- **[nb3-pixel-scene-craft](https://github.com/cayden970207/nb3-pixel-scene-craft)**, de cayden970207: ideias de método para o cenário, sem código nem imagem copiados.
+- **[nb3-pixel-character-craft](https://github.com/cayden970207/nb3-pixel-character-craft)**, by cayden970207: the reference puppets (CC0), and the extraction tools and puppet generator that were adapted here (MIT).
+- **[Sprite Fusion Pixel Snapper](https://github.com/Hugo-Dz/spritefusion-pixel-snapper)**, by Hugo Duprez: the pixel grid cleanup (MIT).
+- **[nb3-pixel-scene-craft](https://github.com/cayden970207/nb3-pixel-scene-craft)**, by cayden970207: method ideas for the scenery, with no code or images copied.
 
-Cada skill tem o seu `LICENSE`, que diz de onde veio cada parte. O resumo está em [LICENSE](LICENSE). Os personagens, objetos e cenários das imagens desta página são originais, feitos com as próprias skills.
+Each skill has its own `LICENSE`, which says where each part came from. The summary is in [LICENSE](LICENSE). The characters, objects and scenery in the images on this page are original, made with the skills themselves.

@@ -1,50 +1,50 @@
-# Criaturas
+# Creatures
 
-[← Voltar ao início](../../README.md) · [Todas as skills](README.md)
+[← Back to the start](../../README.md) · [All skills](README.md)
 
-<img src="../img/criaturas.png" width="820" alt="As 11 criaturas de exemplo: cão, gato, porco, raposa, morcego, pássaro, gavião, aranha, slime, fantasma e fantasma grande">
+<img src="../img/criaturas.png" width="820" alt="The 11 example creatures: dog, cat, pig, fox, bat, bird, hawk, spider, slime, ghost and large ghost">
 
 `nb3-non-humanoid`
 
-Cria bichos, monstros e assombrações. Cada corpo tem um boneco cinza próprio, feito por código, que dá as poses ao Gemini:
+Creates animals, monsters and spirits. Each body has its own grey puppet, made with code, that gives Gemini the poses:
 
-- **quadrúpedes:** cão, gato, porco, raposa, e parecidos como lobo e rato;
-- **voadores:** morcego, pássaro, gavião;
-- **muitas patas:** aranha, inseto, caranguejo;
-- **flutuantes:** fantasma, olho flutuante, slime.
+- **quadrupeds:** dog, cat, pig, fox, and similar ones such as wolf and rat;
+- **flyers:** bat, bird, hawk;
+- **many legs:** spider, insect, crab;
+- **floaters:** ghost, floating eye, slime.
 
-Cada criatura pode ter até 6 animações de 8 quadros: parado, mover, correr, atacar, levar dano e morrer.
+Each creature can have up to 6 animations of 8 frames: idle, move, run, attack, take damage and die.
 
-## O que pedir
+## What to ask for
 
 ```text
-Crie um lobo cinza de olhos amarelos, visto de cima, que anda, ataca e morre.
+Create a grey wolf with yellow eyes, seen from above, that walks, attacks and dies.
 ```
 
 ```text
-Preciso de um slime azul para um jogo de lado, parado e pulando.
+I need a blue slime for a side-view game, idle and hopping.
 ```
 
-## O que você recebe
+## What you get
 
-- a folha da criatura parada, para aprovar
-- uma folha de sprites por animação, com um JSON do tempo de cada quadro
-- os GIFs
+- the sheet of the creature standing still, to approve
+- one sprite sheet per animation, with a JSON of each frame's timing
+- the GIFs
 
-## Quantas imagens no Gemini
+## How many Gemini images
 
-1 para a folha de poses. Depois, por animação, **6** num jogo visto de cima (3 direções) ou **2** num jogo de lado. Uma criatura pequena pode gastar menos, porque as direções cabem juntas.
+1 for the pose sheet. Then, per animation, **6** in a game seen from above (3 directions) or **2** in a side-view game. A small creature may take fewer, because the directions fit together.
 
-## O que já foi testado
+## What has been tested
 
-As folhas das 11 criaturas da imagem acima vieram do Gemini. O jeito atual de animar, com a folha inteira de referência, foi testado com quatro delas (raposa, gavião, aranha e slime) se movendo de lado, com 8 quadros por imagem. As outras animações e direções ainda não foram testadas. Olhe a primeira imagem de cada animação com cuidado, em especial o tamanho dos voadores.
+The sheets of the 11 creatures in the image above came from Gemini. The current way of animating, with the whole sheet as a reference, was tested with four of them (fox, hawk, spider and slime) moving sideways, with 8 frames per image. The other animations and directions have not been tested yet. Look carefully at the first image of each animation, especially the size of the flyers.
 
-## Limites
+## Limits
 
-- Não tem vista isométrica.
-- O Gemini costuma desenhar os bichos maiores do que o pedido. A skill mede e reduz tudo na mesma escala.
-- Fantasma e olho flutuante não têm "mover" por padrão: o jogo usa a animação de parado, que já balança.
+- There is no isometric view.
+- Gemini tends to draw animals bigger than requested. The skill measures and reduces everything at the same scale.
+- Ghosts and floating eyes have no "move" by default: the game uses the idle animation, which already sways.
 
-## Detalhes
+## Details
 
-[`SKILL.md`](../../skills/nb3-non-humanoid/SKILL.md) tem o método, e [`PROMPTS.md`](../../skills/nb3-non-humanoid/PROMPTS.md) explica a ficha da criatura.
+[`SKILL.md`](../../skills/nb3-non-humanoid/SKILL.md) has the method, and [`PROMPTS.md`](../../skills/nb3-non-humanoid/PROMPTS.md) explains the creature's spec file.

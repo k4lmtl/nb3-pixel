@@ -1,49 +1,49 @@
-# Efeitos
+# Effects
 
-[← Voltar ao início](../../README.md) · [Todas as skills](README.md)
+[← Back to the start](../../README.md) · [All skills](README.md)
 
-<img src="../img/efeitos.gif" width="820" alt="Os 15 efeitos prontos animados: fogo, cometa, explosão, impacto, raio, gelo, corte, coleta, cura, veneno, poeira, projétil, portal, carregar e buraco negro">
+<img src="../img/efeitos.gif" width="820" alt="The 15 ready-made effects, animated: fire, comet, explosion, impact, lightning, ice, slash, pickup, healing, poison, dust, projectile, portal, charge and black hole">
 
 `nb3-particle`
 
-Desenha, colore e anima efeitos por código, sem passar pelo Gemini. É a melhor skill para começar, porque a resposta já é o efeito pronto.
+Draws, colors and animates effects with code, without going through Gemini. It is the best skill to start with, because the answer is already the finished effect.
 
-Os 15 da imagem acima saem em qualquer cor e tamanho. Se nenhum serve, descreva outro, e o Claude cria um com as mesmas peças.
+The 15 in the image above come in any color and size. If none of them fits, describe another, and Claude creates one with the same building blocks.
 
-## O que pedir
+## What to ask for
 
 ```text
-Faça uma explosão de gelo em 8 quadros.
+Make an ice explosion in 8 frames.
 ```
 
 ```text
-Quero o portal pronto, em verde, com 64 px.
+I want the ready-made portal, in green, at 64 px.
 ```
 
 ```text
-Crie uma chuva de folhas secas que gira em volta do personagem.
+Create a rain of dry leaves swirling around the character.
 ```
 
-## O que você recebe
+## What you get
 
-- a folha de sprites, com fundo transparente
-- o brilho numa folha separada, para somar atrás do efeito no jogo
-- um GIF e um JSON com o tempo, o centro e o quadro do clarão
+- the sprite sheet, with a transparent background
+- the glow on a separate sheet, to add behind the effect in the game
+- a GIF and a JSON with the timing, the center and the flash frame
 
-## Quantas imagens no Gemini
+## How many Gemini images
 
-Nenhuma.
+None.
 
-## O que já foi testado
+## What has been tested
 
-Os 15 prontos saem sempre iguais aos exemplos. Um efeito novo passa por uma conferência automática, mas ela não vê se a figura está bonita: olhe os quadros e peça ajustes.
+The 15 ready-made ones always come out identical to the examples. A new effect goes through an automatic check, but the check can't see whether the picture looks good: look at the frames and ask for adjustments.
 
-## Limites
+## Limits
 
-- Efeitos prontos saem em 4 ou 8 quadros. Os novos também em 12 ou 16.
-- Abaixo de uns 40 px, o efeito perde detalhe.
-- Ele não abre vídeo. Para mostrar uma referência, mande um GIF ou uma captura.
+- Ready-made effects come in 4 or 8 frames. New ones also come in 12 or 16.
+- Below about 40 px, the effect loses detail.
+- It doesn't open video. To show a reference, send a GIF or a screenshot.
 
-## Detalhes
+## Details
 
-[`SKILL.md`](../../skills/nb3-particle/SKILL.md) tem o método, [`DESENHO.md`](../../skills/nb3-particle/DESENHO.md) ensina a criar um efeito, e [`IMAGEM.md`](../../skills/nb3-particle/IMAGEM.md) explica como animar uma imagem que você já tem.
+[`SKILL.md`](../../skills/nb3-particle/SKILL.md) has the method, [`DESENHO.md`](../../skills/nb3-particle/DESENHO.md) teaches how to create an effect, and [`IMAGEM.md`](../../skills/nb3-particle/IMAGEM.md) explains how to animate an image you already have.

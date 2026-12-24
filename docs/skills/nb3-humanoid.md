@@ -1,59 +1,59 @@
-# Personagens
+# Characters
 
-[← Voltar ao início](../../README.md) · [Todas as skills](README.md)
+[← Back to the start](../../README.md) · [All skills](README.md)
 
-<img src="../img/nb3-humanoid.gif" width="480" alt="Quatro personagens andando, nos tamanhos 32, 48, 64 e 128 px">
+<img src="../img/nb3-humanoid.gif" width="480" alt="Four characters walking, in the 32, 48, 64 and 128 px sizes">
 
 `nb3-humanoid`
 
-Cria um personagem humanoide e o anima andando, correndo e parado, em 8 quadros. Parte de um sprite que o jogo já tem, de um desenho ou foto, ou só de uma descrição.
+Creates a humanoid character and animates it walking, running and standing idle, in 8 frames. It starts from a sprite the game already has, a drawing or photo, or just a description.
 
-Primeiro sai uma folha com o personagem parado em 4 poses. Você ajusta e aprova essa folha, e só depois vem a animação.
+First comes a sheet with the character standing in 4 poses. You adjust and approve that sheet, and only then comes the animation.
 
-## O que pedir
+## What to ask for
 
 ```text
-Crie um personagem em pixel art de 64 px, visto de cima, andando em 4 direções.
-É uma padeira de avental branco e lenço amarelo.
+Create a 64 px pixel art character, seen from above, walking in 4 directions.
+She is a baker with a white apron and a yellow headscarf.
 ```
 
 ```text
-Tenho este desenho. Faça dele um personagem de 32 px para o meu jogo.
+I have this drawing. Turn it into a 32 px character for my game.
 ```
 
-## O que você recebe
+## What you get
 
-- a folha de 4 poses aprovada (`entrega/folha_4_poses.png`)
-- a folha de sprites da animação, com uma linha por direção
-- um GIF de cada direção
-- a paleta do personagem, que as próximas animações usam
+- the approved 4-pose sheet (`entrega/folha_4_poses.png`)
+- the animation's sprite sheet, with one row per direction
+- a GIF of each direction
+- the character's palette, which the next animations use
 
-## Quantas imagens no Gemini
+## How many Gemini images
 
-| Formato | Tamanho do quadro | Folha de poses | Andar em 4 lados |
+| Format | Frame size | Pose sheet | Walking in 4 directions |
 | :- | :- | :-: | :-: |
 | `chibi_32` | 32×32 | 1 | 3 |
 | `cozy_48` | 48×48 | 1 | 3 |
 | `studio_64` | 64×64 | 1 | 6 |
 | `heroic_128` | 128×128 | 1 | 6 |
 
-O lado esquerdo é o espelho do direito e não gasta imagem. Em 8 direções são 5 lados para gerar, em vez de 3. Correr e ficar parado custam o mesmo que andar.
+The left side is a mirror of the right and takes no image. With 8 directions, there are 5 sides to generate instead of 3. Running and standing idle cost the same as walking.
 
-## O que já foi testado
+## What has been tested
 
-A folha de 4 poses e o andar na diagonal, nos 4 tamanhos, com um personagem em cada. São os quatro da imagem acima.
+The 4-pose sheet and the diagonal walk, in all 4 sizes, with one character in each. They are the four in the image above.
 
-Em 32, 48 e 64 px, o pedido do andar levou ajustes à mão: manequins em xadrez, com 1 quadradinho por pixel, e a conta de pixels de cada parte do corpo. Mesmo assim, cada personagem precisou de uma ou duas correções no Gemini, como um chapéu com pixel maior que o corpo ou um cabelo que encolhia em alguns quadros.
+At 32, 48 and 64 px, the walk request was adjusted by hand: checkered mannequins, with 1 small square per pixel, and the pixel count of each body part. Even so, each character needed one or two corrections in Gemini, such as a hat with bigger pixels than the body or hair that shrank in some frames.
 
-As outras direções, correr e ficar parado ainda não passaram pelo site com o método atual.
+The other directions, running and standing idle have not been through the website yet with the current method.
 
-## Limites
+## Limits
 
-- Não faz a vista de lado, de jogo de plataforma.
-- Pular e qualquer outra ação ficam com a [`nb3-complement`](nb3-complement.md).
-- O rosto e o cabelo podem mudar um pouco entre um quadro e outro. A skill não corrige isso por código: ela compara os 8 quadros, diz qual destoa e escreve o pedido de correção para você colar no Gemini.
-- Em 128 px, o Gemini desenha a cabeça quase na mesma altura em todos os quadros, então o balanço do andar pode sair menor que o do manequim.
+- It doesn't do the side view used in platformers.
+- Jumping and any other action belong to [`nb3-complement`](nb3-complement.md).
+- The face and hair may change slightly from one frame to the next. The skill doesn't fix that with code: it compares the 8 frames, says which one stands out and writes the correction request for you to paste into Gemini.
+- At 128 px, Gemini draws the head at almost the same height in every frame, so the bounce in the walk may come out smaller than the mannequin's.
 
-## Detalhes
+## Details
 
-[`SKILL.md`](../../skills/nb3-humanoid/SKILL.md) tem o método inteiro, e [`PROMPTS.md`](../../skills/nb3-humanoid/PROMPTS.md) explica a ficha do personagem.
+[`SKILL.md`](../../skills/nb3-humanoid/SKILL.md) has the whole method, and [`PROMPTS.md`](../../skills/nb3-humanoid/PROMPTS.md) explains the character's spec file.

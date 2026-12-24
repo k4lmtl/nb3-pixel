@@ -1,6 +1,6 @@
 nb3-pixel
 
-Cada skill tem a sua licença, que vale para os arquivos da pasta dela e diz de onde veio cada parte:
+Each skill has its own license, which applies to the files in its folder and says where each part came from:
 
 - skills/nb3-bible/LICENSE
 - skills/nb3-complement/LICENSE
@@ -11,20 +11,20 @@ Cada skill tem a sua licença, que vale para os arquivos da pasta dela e diz de 
 - skills/nb3-particle/LICENSE
 - skills/nb3-scene/LICENSE
 
-O que veio de fora:
+What came from elsewhere:
 
-- da skill nb3-pixel-character-craft (https://github.com/cayden970207/nb3-pixel-character-craft): os bonecos de
-  referência de skills/nb3-humanoid/cards/, em CC0 1.0 (domínio público), e as ferramentas adaptadas dela, em licença
-  MIT. O aviso completo está em skills/nb3-humanoid/tools/nb3/LICENSE e nos arquivos tools/LICENSE-nb3 das outras
-  skills, e deve acompanhar as cópias;
-- do Sprite Fusion Pixel Snapper (https://github.com/Hugo-Dz/spritefusion-pixel-snapper), de Hugo Duprez: tools/snap.py,
-  em licença MIT, com o aviso completo nos arquivos tools/LICENSE-pixel-snapper, que deve acompanhar as cópias.
+- from the nb3-pixel-character-craft skill (https://github.com/cayden970207/nb3-pixel-character-craft): the reference
+  puppets in skills/nb3-humanoid/cards/, under CC0 1.0 (public domain), and the tools adapted from it, under the MIT
+  license. The full notice is in skills/nb3-humanoid/tools/nb3/LICENSE and in the tools/LICENSE-nb3 files of the other
+  skills, and must accompany the copies;
+- from Sprite Fusion Pixel Snapper (https://github.com/Hugo-Dz/spritefusion-pixel-snapper), by Hugo Duprez: tools/snap.py,
+  under the MIT license, with the full notice in the tools/LICENSE-pixel-snapper files, which must accompany the copies.
 
-As imagens de acabamento em cards/style/ são originais do autor destas skills, geradas no site do Gemini; o LICENSE de
-cada skill diz quais. O resto (SKILL.md, PROMPTS.md, as demais ferramentas e scripts/build_zips.py) foi escrito para
-este conjunto.
+The finish images in cards/style/ are original works by the author of these skills, generated on the Gemini website; each
+skill's LICENSE says which ones. The rest (SKILL.md, PROMPTS.md, the other tools and scripts/build_zips.py) was written for
+this set.
 
-As imagens de docs/img/, usadas no README e nas páginas de docs/, são montagens feitas com o que as skills produziram: os
-personagens, criaturas, objetos e a caverna são originais do autor destas skills, gerados no site do Gemini; os efeitos, os
-mapas de luz e os manequins saíram do código delas. Os manequins do andar vêm dos bonecos em CC0 citados acima, e os outros
-são desenhados pelo código adaptado da nb3-pixel-character-craft (MIT).
+The images in docs/img/, used in the README and in the docs/ pages, are compositions made with what the skills produced: the
+characters, creatures, objects and the cave are original works by the author of these skills, generated on the Gemini
+website; the effects, light maps and mannequins came from the skills' own code. The walking mannequins come from the CC0
+puppets mentioned above, and the others are drawn by the code adapted from nb3-pixel-character-craft (MIT).

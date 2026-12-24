@@ -1,76 +1,76 @@
-# Objetos e ícones (beta)
+# Objects and icons
 
-[← Voltar ao início](../../README.md) · [Todas as skills](README.md)
+[← Back to the start](../../README.md) · [All skills](README.md)
 
-<img src="../img/nb3-object.gif" width="480" alt="Ícones de espada, escudo, moeda girando, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção">
+<img src="../img/nb3-object.gif" width="480" alt="Icons of a sword, a shield, a spinning coin, a key, a diamond and a scroll, and objects: a lit torch, a barrel, a chest opening and closing, a vase and a potion">
 
 `nb3-object`
 
-Faz os objetos do mundo e os ícones do inventário, vários numa imagem só. Trabalha nos mesmos quatro tamanhos dos personagens: 32, 48, 64 e 128 px. Também anima um objeto da folha em 8 quadros, como um baú abrindo.
+Makes world objects and inventory icons, several in a single image. It works in the same four sizes as the characters: 32, 48, 64 and 128 px. It also animates an object from the sheet in 8 frames, such as a chest opening.
 
-<img src="../img/bau_abrindo.gif" width="215" alt="Baú de carvalho abrindo a tampa e fechando de volta"> <img src="../img/tocha_acesa.gif" width="75" alt="Tocha de ferro acesa, com a chama balançando"> <img src="../img/moeda_girando.gif" width="100" alt="Moeda de ouro com estrela girando no lugar">
+<img src="../img/bau_abrindo.gif" width="215" alt="An oak chest opening its lid and closing it again"> <img src="../img/tocha_acesa.gif" width="75" alt="A lit iron torch with its flame swaying"> <img src="../img/moeda_girando.gif" width="100" alt="A gold coin with a star, spinning in place">
 
-## O que pedir
+## What to ask for
 
 ```text
-Faça um baú, um barril, um caixote e uma tocha em 32 px, com a mesma luz dos personagens.
+Make a chest, a barrel, a crate and a torch at 32 px, with the same light as the characters.
 ```
 
 ```text
-Anime o baú abrindo.
+Animate the chest opening.
 ```
 
 ```text
-Anime a moeda girando.
+Animate the coin spinning.
 ```
 
 ```text
-Quero 12 ícones de 16 px para o inventário: 4 poções, 4 minérios e 4 comidas.
+I want 12 icons of 16 px for the inventory: 4 potions, 4 ores and 4 foods.
 ```
 
-## Os quatro tamanhos
+## The four sizes
 
-Diga o tamanho do seu personagem, e a skill escolhe a medida de cada objeto, o pixel das imagens e o quadro final.
+Say how big your character is, and the skill picks the measurements of each object, the pixel size of the images and the final frame.
 
-| Tamanho | Baú fechado | Barril | Porta | Baú abrindo |
+| Size | Closed chest | Barrel | Door | Chest opening |
 |---|---|---|---|---|
-| 32 | 24×20 | 18×24 | 22×32 | 1 imagem |
-| 48 | 30×25 | 22×30 | 30×46 | 1 imagem |
-| 64 | 36×30 | 26×35 | 42×62 | 1 imagem |
-| 128 | 43×36 | 31×42 | 56×104 | 1 imagem |
+| 32 | 24×20 | 18×24 | 22×32 | 1 image |
+| 48 | 30×25 | 22×30 | 30×46 | 1 image |
+| 64 | 36×30 | 26×35 | 42×62 | 1 image |
+| 128 | 43×36 | 31×42 | 56×104 | 1 image |
 
-São medidas de partida; você pode pedir outras, até 128×128.
+These are starting measurements; you can ask for others, up to 128×128.
 
-<img src="../img/bau_abrindo_32.gif" width="192" alt="Baú verde de 32 px abrindo a tampa e fechando de volta"> <img src="../img/bau_abrindo_48.gif" width="192" alt="Baú vermelho de 48 px abrindo a tampa e fechando de volta"> <img src="../img/bau_abrindo_64.gif" width="192" alt="Baú marrom de 64 px com cadeado abrindo a tampa e fechando de volta">
+<img src="../img/bau_abrindo_32.gif" width="192" alt="A green 32 px chest opening its lid and closing it again"> <img src="../img/bau_abrindo_48.gif" width="192" alt="A red 48 px chest opening its lid and closing it again"> <img src="../img/bau_abrindo_64.gif" width="192" alt="A brown 64 px chest with a padlock opening its lid and closing it again">
 
-## Os quatro passos
+## The four steps
 
-1. **A folha.** Você vê uma folha de exemplo, recebe a imagem das caixas cinza e o pedido, e cria os seus objetos no Gemini.
-2. **A animação.** Vão a sua folha e os manequins cinza dos 8 quadros, cada parte num tom. O pedido diz qual objeto se mexe.
-3. **A segunda metade,** só se o objeto for grande demais para os 8 quadros numa imagem.
-4. **A montagem.** O Claude recorta os quadros, confere cada um e monta a tira e o GIF.
+1. **The sheet.** You see an example sheet, get the image of the grey boxes and the request, and create your own objects in Gemini.
+2. **The animation.** Your sheet goes in with the grey mannequins of the 8 frames, each part in its own tone. The request says which object moves.
+3. **The second half,** only if the object is too big for the 8 frames to fit in one image.
+4. **The assembly.** Claude cuts out the frames, checks each one and builds the strip and the GIF.
 
-## O que você recebe
+## What you get
 
-- um PNG por item, com fundo transparente, no quadro do jogo (32×32, 48×48, 64×64 ou 128×128)
-- a folha com todos os itens, para aprovar
-- por animação, a tira de 8 quadros, o GIF e um JSON com o tempo; o baú, a porta e a alavanca voltam com os mesmos quadros de trás para a frente
+- one PNG per item, with a transparent background, in the game's frame (32×32, 48×48, 64×64 or 128×128)
+- the sheet with all the items, to approve
+- per animation, the 8-frame strip, the GIF and a JSON with the timing; the chest, the door and the lever go back with the same frames in reverse
 
-## Quantas imagens no Gemini
+## How many Gemini images
 
-1 para até 12 itens, e mais 1 por animação. Um objeto com mais de 56 px de largura ou 64 de altura, já com o movimento, pede 2. Há 6 modelos de animação prontos: baú abrindo, fogo, porta, moeda girando, brilho e alavanca.
+1 for up to 12 items, plus 1 per animation. An object more than 56 px wide or 64 px tall, movement included, takes 2. There are 6 ready-made animation models: chest opening, fire, door, spinning coin, sparkle and lever.
 
-## O que já foi testado
+## What has been tested
 
-Folhas de objetos e de ícones, e o baú abrindo em 8 quadros numa imagem só, certo na primeira geração. Esse baú é do tamanho 128. Em 32, 48 e 64 a folha saiu certa na primeira, e o baú também em 32 e 48. O de 64 precisou de uma segunda geração, porque o fecho pulou para cima da tampa; o pedido foi corrigido. A tocha acesa saiu certa na primeira, no tamanho 128. A moeda girando acertou o giro na primeira, mas precisou de mais duas gerações para o contorno, a luz e o aro ficarem iguais nos 8 quadros; o pedido foi corrigido. Porta, brilho e alavanca usam o mesmo método, mas ainda não foram testados com imagem do Gemini, nem as animações em duas metades. Por isso ela ainda é beta.
+Object and icon sheets, and the chest opening in 8 frames in a single image, right on the first generation. That chest is the 128 size. At 32, 48 and 64 the sheet came out right the first time, and so did the chest at 32 and 48. The one at 64 needed a second generation, because the clasp jumped on top of the lid; the request was corrected. The lit torch came out right the first time, at the 128 size. The spinning coin got the turn right the first time, but needed two more generations for the outline, the light and the rim to match in all 8 frames; the request was corrected. The door, sparkle and lever use the same method, but have not been tested with a Gemini image yet, and neither have animations in two halves.
 
-## Limites
+## Limits
 
-- No máximo 12 itens por folha. Um grupo grande vira várias folhas.
-- Os manequins do baú e da porta são de frente. Na vista isométrica, essas duas animações saem com caixas no lugar deles, em 4 quadros.
-- O Gemini às vezes desenha com pixel mais fino que o pedido, e o item sai com o dobro do tamanho. O Claude avisa e diz como usar ou refazer.
-- Fogo, magia e explosão ficam melhores na [`nb3-particle`](nb3-particle.md).
+- At most 12 items per sheet. A large group becomes several sheets.
+- The chest and door mannequins face the front. In the isometric view, those two animations use boxes instead, in 4 frames.
+- Gemini sometimes draws with finer pixels than requested, and the item comes out twice the size. Claude warns you and says how to use it or redo it.
+- Fire, magic and explosions work better in [`nb3-particle`](nb3-particle.md).
 
-## Detalhes
+## Details
 
-[`SKILL.md`](../../skills/nb3-object/SKILL.md) tem o método, e [`PROMPTS.md`](../../skills/nb3-object/PROMPTS.md) explica a ficha dos itens. Os pedidos completos do baú e da moeda estão em [`cards/exemplos`](../../skills/nb3-object/cards/exemplos).
+[`SKILL.md`](../../skills/nb3-object/SKILL.md) has the method, and [`PROMPTS.md`](../../skills/nb3-object/PROMPTS.md) explains the items' spec file. The full requests for the chest and the coin are in [`cards/exemplos`](../../skills/nb3-object/cards/exemplos).

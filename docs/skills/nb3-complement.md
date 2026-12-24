@@ -1,61 +1,61 @@
-# Outras ações
+# Other actions
 
-[← Voltar ao início](../../README.md) · [Todas as skills](README.md)
+[← Back to the start](../../README.md) · [All skills](README.md)
 
-<img src="../img/nb3-complement.gif" width="480" alt="Dois manequins cinza, um brindando e outro acenando, cada um ao lado do personagem na mesma pose">
+<img src="../img/nb3-complement.gif" width="480" alt="Two grey mannequins, one toasting and the other waving, each next to the character in the same pose">
 
 `nb3-complement`
 
-Faz o personagem fazer qualquer outra coisa. Primeiro sai um manequim cinza animado, feito por código, para você aprovar o movimento. Depois o Gemini desenha o seu personagem por cima dele.
+Makes the character do anything else. First comes an animated grey mannequin, made with code, so you can approve the movement. Then Gemini draws your character over it.
 
-Usa a mesma pasta de personagem da [`nb3-humanoid`](nb3-humanoid.md), então o que você já aprovou lá serve aqui.
+It uses the same character folder as [`nb3-humanoid`](nb3-humanoid.md), so what you already approved there works here.
 
-## O que pedir
+## What to ask for
 
 ```text
-Faça meu personagem pescar.
+Make my character fish.
 ```
 
 ```text
-Quero só o manequim de um golpe de martelo, em 4 quadros.
+I want just the mannequin of a hammer blow, in 4 frames.
 ```
 
-## O que você recebe
+## What you get
 
-- o GIF do manequim, para aprovar antes de gastar imagens
-- a folha de sprites da ação e o GIF dela
-- um GIF com o manequim e o personagem lado a lado
+- the mannequin GIF, to approve before spending images
+- the action's sprite sheet and its GIF
+- a GIF with the mannequin and the character side by side
 
-## Quantas imagens no Gemini
+## How many Gemini images
 
-De 1 a 4 por direção:
+From 1 to 4 per direction:
 
-- **1** em 32 e 48 px;
-- **2** em 64 e 128 px;
-- **3 ou 4** em 128 px, quando a ação é larga, como um golpe de espada.
+- **1** at 32 and 48 px;
+- **2** at 64 and 128 px;
+- **3 or 4** at 128 px, when the action is wide, such as a sword swing.
 
-A conta é para 8 quadros. Com 4 quadros, 64 e 128 px gastam a metade. O Claude diz o número certo antes de começar. O manequim sozinho não gasta nenhuma.
+The count is for 8 frames. With 4 frames, 64 and 128 px take half as many. Claude tells you the exact number before starting. The mannequin alone takes none.
 
-## As 31 ações prontas
+## The 31 ready-made actions
 
-- **Dia a dia:** abrir porta, acenar, aplaudir, comemorar, conversar, dançar, discutir, espreguiçar, ler, pegar do chão, reverência, rezar, tocar flauta
-- **Comer e descansar:** beliscar em pé, brindar com chá, comer de uma tigela, cochilar na mesa, dormir
-- **Trabalho:** cortar lenha, empurrar, minerar, pescar, regar, procurar com a lanterna
-- **Combate:** atacar com espada, conjurar com cajado, levar dano, cair morto
-- **Emoção:** levar um susto, suspirar, tremer de medo
+- **Everyday:** opening a door, waving, clapping, celebrating, talking, dancing, arguing, stretching, reading, picking something up, bowing, praying, playing the flute
+- **Eating and resting:** snacking while standing, toasting with tea, eating from a bowl, napping at the table, sleeping
+- **Work:** chopping wood, pushing, mining, fishing, watering, searching with a lantern
+- **Combat:** attacking with a sword, casting with a staff, taking damage, falling dead
+- **Emotion:** being startled, sighing, trembling with fear
 
-Qualquer outra sai de uma descrição sua.
+Any other action comes from your description.
 
-## O que já foi testado
+## What has been tested
 
-Brindar em 64 px e acenar em 128 px, os dois na diagonal e na imagem acima. O brinde precisou de mais de uma tentativa no Gemini, para acertar o tamanho do pixel, a xícara, os olhos de um quadro e a saia da segunda metade. Os 31 manequins já saem prontos, mas as outras ações ainda não foram vestidas com um personagem.
+Toasting at 64 px and waving at 128 px, both on the diagonal and in the image above. The toast took more than one try in Gemini to get the pixel size, the cup, the eyes in one frame and the skirt in the second half right. All 31 mannequins are ready, but the other actions have not been dressed with a character yet.
 
-## Limites
+## Limits
 
-- Não desenha móveis nem cenário. Quem senta, senta no ar, e a cadeira é do jogo.
-- Não faz a vista de lado, de jogo de plataforma.
-- Com duas imagens por direção, a roupa pode mudar um pouco no meio. A skill não corrige isso por código: ela mede a diferença, diz que parte de que quadro destoa e escreve o pedido de correção para você colar no Gemini.
+- It doesn't draw furniture or scenery. A character who sits, sits on air, and the chair belongs to the game.
+- It doesn't do the side view used in platformers.
+- With two images per direction, the clothes may change slightly halfway through. The skill doesn't fix that with code: it measures the difference, says which part of which frame stands out and writes the correction request for you to paste into Gemini.
 
-## Detalhes
+## Details
 
-[`SKILL.md`](../../skills/nb3-complement/SKILL.md) tem o método, e [`ACOES.md`](../../skills/nb3-complement/ACOES.md) ensina a escrever uma ação nova.
+[`SKILL.md`](../../skills/nb3-complement/SKILL.md) has the method, and [`ACOES.md`](../../skills/nb3-complement/ACOES.md) teaches how to write a new action.

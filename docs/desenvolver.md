@@ -1,15 +1,15 @@
-# Mexer no repositório
+# Working on the repository
 
-[← Voltar ao início](../README.md)
+[← Back to the start](../README.md)
 
-## Estrutura
+## Structure
 
 ```text
 nb3-pixel/
 ├── .claude-plugin/
-│   ├── plugin.json        o plugin
-│   └── marketplace.json   o marketplace com esse plugin
-├── skills/                uma pasta por skill, completa sozinha
+│   ├── plugin.json        the plugin
+│   └── marketplace.json   the marketplace with that plugin
+├── skills/                one folder per skill, complete on its own
 │   ├── nb3-bible/         SKILL.md, MODELO.md, exemplos/, tools/
 │   ├── nb3-humanoid/      SKILL.md, PROMPTS.md, cards/, tools/
 │   ├── nb3-complement/    SKILL.md, ACOES.md, PROMPTS.md, acoes/, cards/, tools/
@@ -18,37 +18,37 @@ nb3-pixel/
 │   ├── nb3-scene/         SKILL.md, PROMPTS.md, FUNDO.md, cards/, tools/
 │   ├── nb3-particle/      SKILL.md, DESENHO.md, IMAGEM.md, EFEITOS.md, quadros/, modelos/, exemplos/, tools/
 │   └── nb3-light/         SKILL.md, GODOT.md, godot/, exemplos/, tools/
-├── docs/                  as páginas para quem usa, e as imagens delas em docs/img/
+├── docs/                  the pages for users, with their images in docs/img/
 ├── scripts/
-│   ├── build_zips.py      um ZIP por skill
-│   └── pack_cards.py      junta as cartas da nb3-humanoid em poucas imagens
+│   ├── build_zips.py      one ZIP per skill
+│   └── pack_cards.py      packs the nb3-humanoid cards into a few images
 └── README.md
 ```
 
-O `SKILL.md` é o que o Claude lê. As páginas em `docs/` são para gente, e não entram nos ZIPs das skills.
+`SKILL.md` is what Claude reads. The pages in `docs/` are for people, and they don't go into the skill ZIPs.
 
-## Arquivos que se repetem
+## Repeated files
 
-Cada skill leva a sua cópia de `tools/estilo.py`, `tools/palette.py`, `tools/doctor.py` e, nas que limpam imagem, `tools/snap.py`. Quem muda uma cópia muda as outras. O `build_zips.py` para se elas estiverem diferentes.
+Each skill carries its own copy of `tools/estilo.py`, `tools/palette.py`, `tools/doctor.py` and, in the ones that clean images, `tools/snap.py`. If you change one copy, change the others. `build_zips.py` stops if they differ.
 
-## Criar uma skill nova
+## Creating a new skill
 
-1. Crie `skills/<nome>/` com um `SKILL.md` cujo `name` é igual a `<nome>`.
-2. Se ela ler o estilo, copie os arquivos de `tools/` acima de uma skill que já tem.
-3. Escreva uma página curta em `docs/skills/<nome>.md` e ponha a skill na galeria e nas tabelas do [README](../README.md).
-4. Rode `python scripts/build_zips.py <nome>`.
+1. Create `skills/<name>/` with a `SKILL.md` whose `name` equals `<name>`.
+2. If it reads the style, copy the `tools/` files above from a skill that already has them.
+3. Write a short page in `docs/skills/<name>.md` and add the skill to the gallery and the tables in the [README](../README.md).
+4. Run `python scripts/build_zips.py <name>`.
 
-O plugin acha a skill nova sozinho, sem mudar o `plugin.json`.
+The plugin finds the new skill by itself, with no change to `plugin.json`.
 
-## O que o `build_zips.py` confere
+## What `build_zips.py` checks
 
-- o `name` igual ao da pasta, e uma `description`;
-- no máximo 200 arquivos por skill, que é o que o claude.ai aceita num ZIP;
-- nenhum arquivo compactado dentro da skill (`.zip`, `.tar`...), que o claude.ai recusa;
-- os arquivos repetidos iguais em todas.
+- a `name` equal to the folder's, and a `description`;
+- at most 200 files per skill, which is what claude.ai accepts in a ZIP;
+- no compressed files inside the skill (`.zip`, `.tar`...), which claude.ai rejects;
+- the repeated files being identical in all of them.
 
-Por causa do limite de arquivos, a `nb3-humanoid` junta as cartas em `cards/<formato>/<vista>_<ciclo>.png`, com `cards/atlas.json`. O `scripts/pack_cards.py` refaz esses atlas a partir das cartas soltas.
+Because of the file limit, `nb3-humanoid` packs its cards into `cards/<format>/<view>_<cycle>.png`, with `cards/atlas.json`. `scripts/pack_cards.py` rebuilds those atlases from the loose cards.
 
-## Ainda não feito
+## Not done yet
 
-Cenário isométrico, e outras que o jogo pedir.
+Isometric scenery, and others the game may call for.

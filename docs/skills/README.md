@@ -1,16 +1,16 @@
-# As 8 skills
+# The 8 skills
 
-[← Voltar ao início](../../README.md)
+[← Back to the start](../../README.md)
 
-| Skill | Para quê | Usa o Gemini? |
+| Skill | What for | Uses Gemini? |
 | :- | :- | :-: |
-| [`nb3-humanoid`](nb3-humanoid.md) | personagem que anda, corre e fica parado | sim |
-| [`nb3-complement`](nb3-complement.md) | qualquer outra ação desse personagem | sim |
-| [`nb3-non-humanoid`](nb3-non-humanoid.md) | bichos, monstros e fantasmas | sim |
-| [`nb3-object`](nb3-object.md) | objetos do mundo e ícones de inventário (beta) | sim |
-| [`nb3-scene`](nb3-scene.md) | chão, parede e fundo com parallax | sim |
-| [`nb3-particle`](nb3-particle.md) | efeitos: fogo, magia, explosão | não |
-| [`nb3-light`](nb3-light.md) | mapa de luz para dar volume ao sprite | não |
-| [`nb3-bible`](nb3-bible.md) | direção de arte e lista do que falta | não |
+| [`nb3-humanoid`](nb3-humanoid.md) | a character that walks, runs and stands idle | yes |
+| [`nb3-complement`](nb3-complement.md) | any other action for that character | yes |
+| [`nb3-non-humanoid`](nb3-non-humanoid.md) | animals, monsters and ghosts | yes |
+| [`nb3-object`](nb3-object.md) | world objects and inventory icons | yes |
+| [`nb3-scene`](nb3-scene.md) | floors, walls and parallax backgrounds | yes |
+| [`nb3-particle`](nb3-particle.md) | effects: fire, magic, explosions | no |
+| [`nb3-light`](nb3-light.md) | a light map that gives the sprite volume | no |
+| [`nb3-bible`](nb3-bible.md) | art direction and a list of what is missing | no |
 
-Não sabe por onde começar? Veja [uma ordem que funciona](../estilo.md#uma-ordem-que-funciona).
+Not sure where to start? See [an order that works](../estilo.md#an-order-that-works).

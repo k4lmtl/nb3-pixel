@@ -1,47 +1,47 @@
-# Cenário
+# Scenery
 
-[← Voltar ao início](../../README.md) · [Todas as skills](README.md)
+[← Back to the start](../../README.md) · [All skills](README.md)
 
-<img src="../img/nb3-scene.gif" width="480" alt="Caverna azulada com quatro camadas que se movem em velocidades diferentes">
+<img src="../img/nb3-scene.gif" width="480" alt="A bluish cave with four layers moving at different speeds">
 
 `nb3-scene`
 
-Faz dois tipos de cenário:
+Makes two kinds of scenery:
 
-- **texturas que repetem sem junta**, para montar o mapa: chão, parede em faixas (papel, lambri, rodapé), teto, porta, janela e variações com mancha e desgaste. Servem para tilemap visto de cima e para as paredes de um jogo 3D;
-- **o fundo inteiro de uma fase de lado**, separado em camadas que andam em velocidades diferentes (parallax).
+- **textures that tile with no seams**, to build the map: floor, wall in bands (wallpaper, wainscoting, baseboard), ceiling, door, window, and variations with stains and wear. They work for a tilemap seen from above and for the walls of a 3D game;
+- **the whole background of a side-view level**, split into layers that move at different speeds (parallax).
 
-## O que pedir
+## What to ask for
 
 ```text
-Faça um chão de pedra e uma parede de tijolo em tiles de 32 px, com 3 variações do chão.
+Make a stone floor and a brick wall in 32 px tiles, with 3 variations of the floor.
 ```
 
 ```text
-Crie o fundo de uma cidade à noite, com 4 camadas de parallax, para um jogo de plataforma.
+Create a background of a city at night, with 4 parallax layers, for a platformer.
 ```
 
-## O que você recebe
+## What you get
 
-- os tiles soltos, e todos juntos numa imagem com um JSON
-- um cômodo de prova com o seu personagem dentro, para ver a escala
-- no fundo de fase: cada camada em PNG, um GIF da câmera andando e uma cena do Godot com `Parallax2D`
+- the individual tiles, and all of them together in one image with a JSON
+- a test room with your character inside, to see the scale
+- for a level background: each layer as a PNG, a GIF of the camera moving and a Godot scene with `Parallax2D`
 
-## Quantas imagens no Gemini
+## How many Gemini images
 
-1 por superfície, e mais 1 para as variações dela. Se a junta aparecer, mais 1 para o conserto. Um fundo com 4 camadas gasta 5.
+1 per surface, plus 1 for its variations. If the seam shows, 1 more for the repair. A background with 4 layers takes 5.
 
-## O que já foi testado
+## What has been tested
 
-Chão de madeira e parede de papel com lambri, com porta, janela e manchas, e a caverna da imagem acima, com 4 camadas numa tela de 256×144.
+A wooden floor and a papered wall with wainscoting, with a door, a window and stains, and the cave in the image above, with 4 layers on a 256×144 screen.
 
-## Limites
+## Limits
 
-- Não faz cenário isométrico, nem uma cena vista de cima pintada inteira.
-- Móveis e objetos ficam com a [`nb3-object`](nb3-object.md).
-- O tamanho recomendado para a tela do fundo é 256×144, perto do máximo. Num jogo maior, amplie no motor.
-- A cena pronta do Godot pede a versão 4.3 ou mais nova. Em outro motor, o JSON diz a ordem e a velocidade de cada camada.
+- It doesn't do isometric scenery, or a whole painted scene seen from above.
+- Furniture and objects belong to [`nb3-object`](nb3-object.md).
+- The recommended screen size for the background is 256×144, close to the maximum. In a bigger game, scale it up in the engine.
+- The ready-made Godot scene needs version 4.3 or later. In another engine, the JSON gives the order and speed of each layer.
 
-## Detalhes
+## Details
 
-[`SKILL.md`](../../skills/nb3-scene/SKILL.md) cobre as texturas, [`FUNDO.md`](../../skills/nb3-scene/FUNDO.md) cobre o parallax, e [`PROMPTS.md`](../../skills/nb3-scene/PROMPTS.md) explica as fichas.
+[`SKILL.md`](../../skills/nb3-scene/SKILL.md) covers the textures, [`FUNDO.md`](../../skills/nb3-scene/FUNDO.md) covers the parallax, and [`PROMPTS.md`](../../skills/nb3-scene/PROMPTS.md) explains the spec files.
