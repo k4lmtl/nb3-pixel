@@ -47,8 +47,9 @@ O tamanho manda no quanto de detalhe cabe: num quadro de 32×24 um rato é uma s
 | Todos os quadros iguais | `QUADROS IGUAIS` | o site ignorou as poses | gerar de novo; conferir que a Imagem 2 é a carta do ciclo |
 | Poses de outro ciclo | `ERRADO` | imagem de outra geração, ou o site seguiu o `ref1` em vez dos bonecos | conferir a imagem salva; gerar de novo |
 | Imagem anterior repetida | `CÓPIA` | a mesma conversa | conversa nova; se for a folha parada (`ref1.png`) e repetir, `prompt --imagem1 recorte` |
-| Criatura com pixel bem menor que a carta | `pixel fino` (nota) | o site desenhou fino | olhar a prévia; o snapper junta pela cor que mais aparece; se o detalhe sumir, gerar de novo |
+| Detalhe mais fino que o pixel do quadro | `GRADE (pixel fino)` com as medidas, e nada é gravado | o site desenhou com pixel 1,5 vez menor ou mais, ou a criatura 1,5 vez maior ou mais | gerar de novo numa conversa nova (`plan --redo`); se repetir, conferir o pixel do `look`, pedir menos detalhe no `what` ou combinar um `size` maior. Para guardar o desenho, `extract --escala desenho` (arquivo à parte, fora da folha); `--escala 1` força o tamanho da ficha, com borrão |
+| Parte do detalhe um pouco menor que o pixel do quadro | `pixel fino` (nota) | o site desenhou um pouco mais fino ou maior | olhar a prévia; o snapper junta pela cor que mais aparece; se o detalhe sumir, gerar de novo |
 | Ordem dos quadros trocada | `ordem` (nota) | o site deslocou os quadros | olhar o GIF; gerar de novo se a animação pular |
 | Outra criatura em cada direção | prévia | o `ref1` ou o `what` deixam espaço | ajustar o `what` (cor, forma, marca) e gerar a direção de novo |
 | Chão, sombra ou rastro | `FUNDO` ou prévia | o site pôs cenário | gerar de novo |
-| Ave ou morcego 1,5 a 2 vezes maior | `GRANDE` (nota) | boneco pequeno no meio da imagem, ou a menina como Imagem 1 | conferir que a Imagem 1 é a folha de outra ave (`cards/style/criaturas/`) e gerar de novo |
+| Ave ou morcego 1,5 a 2 vezes maior | `GRANDE`, com `GRADE (pixel fino)` a partir de 1,5 | boneco pequeno no meio da imagem, ou a menina como Imagem 1 | conferir que a Imagem 1 é a folha de outra ave (`cards/style/criaturas/`) e gerar de novo |

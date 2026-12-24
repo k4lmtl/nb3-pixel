@@ -84,6 +84,9 @@ VIEWS = ("topdown4", "side2")
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")     # sem _, que separa superfície e variação no nome do arquivo
 AUTO_COLORS = 24
 FINE_MAX = 20          # % do miolo com detalhe menor que o pixel acima do qual a grade da carta não serve
+FINE_NEAR = 1.2        # com mais de FINE_MAX % de detalhe perdido, basta o pixel do desenho ser estas vezes menor
+FINE_ITEM = 8          # o mesmo numa caixa ou faixa sozinha, contando a borda
+ESCALAS = ("auto", "desenho", "1", "2")
 SEAM_WARN = 0.25       # fração dos pixels da junta que não seguem o padrão: acima disso, a junta aparece
 RING = 2               # pixels da borda que as variações guardam do tile aprovado
 MAX_SIDE = 192         # maior lado de uma superfície, em pixels do jogo
@@ -513,20 +516,115 @@ def fg_of(gen):
     return m
 
 
-def choose_scale(gen, image, asked):
-    """Em que grade extrair: a da carta (1) ou uma 2x mais fina, quando o site desenhou com pixel menor."""
-    fines = {1: G.fine_detail(image, gen["grid"][0], gen["grid"][1], fg_of(gen))}
-    if asked != "auto":
-        k = int(asked)
-        if k != 1:
-            s = scale_gen(gen, k)
-            fines[k] = G.fine_detail(image, s["grid"][0], s["grid"][1], fg_of(s))
-        return k, fines
-    if fines[1] <= FINE_MAX or gen["type"] != "amostra":
-        return 1, fines
-    s = scale_gen(gen, 2)
-    fines[2] = G.fine_detail(image, s["grid"][0], s["grid"][1], fg_of(s))
-    return 2, fines
+def fine_at(gen, image, k=1):
+    g = scale_gen(gen, k)
+    return G.fine_detail(image, g["grid"][0], g["grid"][1], fg_of(g))
+
+
+def fine_pixel(gen, image, only=None):
+    """O site desenhou com pixel mais fino que o da carta? None se não, ou o que G.finer_pixel mediu, com "itens": as caixas
+    finas, quando não é a imagem inteira. Quem decide é o ritmo das bordas; a % de detalhe, sozinha, já deixou passar uma folha
+    com 4 ou 5 pixels do desenho em cada pixel. only: só estas caixas (pick --item)."""
+    arr = np.asarray(Image.open(image).convert("RGB")).astype(int)
+    block = arr.shape[1] / gen["grid"][0]
+    boxes = [b for b in gen["boxes"] if not only or b["id"] in only]
+
+    def cut(x, y, w, h):
+        return arr[round(y * block):round((y + h) * block), round(x * block):round((x + w) * block)]
+
+    spread = G.block_spread(image, *gen["grid"]) > 45
+
+    def lost(x, y, w, h):
+        return float(spread[y:y + h, x:x + w].mean()) * 100
+
+    if gen["type"] != "variacoes":
+        b = boxes[0]
+        f = G.finer_pixel(cut(b["x"], b["y"], b["w"], b["h"]), block, fine_at(gen, image), FINE_MAX, FINE_MAX, FINE_NEAR)
+        if f:
+            return dict(f, itens=[])
+        if gen["type"] != "emenda":
+            return None
+        # numa emenda só a faixa da junta é usada: ela pode vir fina no meio de um tile certo
+        n = 2 * gen["band"]
+        strips = [(b["x"] + b["w"] // 2 - gen["band"], b["y"], n, b["h"])]
+        if gen["axis"] == "xy":
+            strips.append((b["x"], b["y"] + b["h"] // 2 - gen["band"], b["w"], n))
+        for q in strips:
+            f = G.finer_pixel(cut(*q), block, lost(*q), FINE_MAX, FINE_MAX, FINE_NEAR) if lost(*q) > FINE_ITEM else None
+            if f:
+                return dict(f, itens=[])
+        return None
+    found = []
+    for b in boxes:
+        q = (b["x"], b["y"], b["w"], b["h"])
+        f = G.finer_pixel(cut(*q), block, lost(*q), FINE_MAX, FINE_MAX, FINE_NEAR) if lost(*q) > FINE_ITEM else None
+        if f:
+            found.append((b["id"], f))
+    if not found:
+        return None
+    worst = max((f for _, f in found), key=lambda f: f["pct"])
+    return dict(worst, itens=[i for i, _ in found] if len(found) < len(boxes) else [])
+
+
+def measure_fine(gen, image, only=None):
+    f = fine_pixel(gen, image, only)
+    return dict(f, image=image) if f else None
+
+
+def fine_scale(f):
+    """Quantas vezes o tile cresce no pixel do desenho: um número inteiro, para ele seguir cabendo na grade do jogo."""
+    return 3 if f["px"] and f["pede"] / f["px"] >= 2.5 else 2
+
+
+def say_fine(f):
+    """A linha GRADE (pixel fino) do check, do extract e do pick."""
+    who = f"só em {', '.join(f['itens'])}, " if f["itens"] else ""
+    if not f["px"]:
+        return (f"GRADE (pixel fino): {who}{f['pct']:.0f}% do desenho tem detalhe menor que o pixel da carta ({G.num(f['pede'])} px na"
+                " imagem), e os pixels do desenho não seguem uma grade regular")
+    return (f"GRADE (pixel fino): {who}cada pixel do desenho tem {G.num(f['px'])} px na imagem, e a carta pede {G.num(f['pede'])}: no tamanho"
+            f" da ficha, uns {G.num((f['pede'] / f['px']) ** 2)} pixels do desenho virariam 1, e o detalhe se perde")
+
+
+def fine_ways(gen, f):
+    """O que fazer com uma imagem de pixel fino."""
+    gid = gen["id"]
+    if gen["type"] == "emenda":
+        return (f"  1. gerar de novo a mesma emenda, numa conversa nova: cena.py prompt --gen {gid}\n"
+                f"  2. extract --gen {gid} --escala 1: no pixel do tile, com a faixa da junta borrada")
+    out = [f"  1. gerar de novo numa conversa nova: cena.py plan --redo {gid}. É o que deixa o tile nítido e no tamanho da ficha"]
+    if gen["type"] == "amostra":
+        k = fine_scale(f)
+        out.append(f"  2. extract --gen {gid} --escala desenho: todo o detalhe, mas o tile sai {k}x maior que a ficha e com pixel mais fino que o resto do jogo")
+    elif f["itens"]:
+        out.append(f"     para trocar só as finas: extract --gen {gid} --escala 1 nesta imagem e, com a nova, pick --gen {gid} --item <id> --from <n>")
+    out.append(f"  {len([x for x in out if x[2].isdigit()]) + 1}. extract --gen {gid} --escala 1: no tamanho da ficha, com o detalhe borrado")
+    return "\n".join(out)
+
+
+def keeps_fine(gen, plan):
+    """Uma amostra já extraída no pixel do desenho, ou um conjunto todo nele, segue assim, para os tiles combinarem."""
+    if gen["type"] != "amostra":
+        return False
+    done = [g["extract"].get("k", 1) > 1 for g in plan["gens"] if g["type"] == "amostra" and g.get("extract")]
+    return (gen.get("extract") or {}).get("k", 1) > 1 or bool(done) and all(done)
+
+
+def accepted(gen, image):
+    """O usuário já aceitou esta mesma imagem borrada (--escala 1)? Então um extract refeito, como o da paleta, não para."""
+    return bool(gen.get("pixel_fino")) and G.image_key(image) in gen["pixel_fino"]
+
+
+def choose_scale(gen, asked, fino, plan):
+    """Em que grade ler: a da carta (1) ou uma 2 ou 3 vezes mais fina, só a pedido ou num conjunto que já está nela.
+    Devolve (k, se a imagem é barrada)."""
+    if asked in ("1", "2"):
+        return int(asked), False
+    if not fino:
+        return 1, False
+    if gen["type"] == "amostra" and (asked == "desenho" or keeps_fine(gen, plan)):
+        return fine_scale(fino), False
+    return 1, not accepted(gen, image=fino["image"])
 
 
 def read_boxes(gen, image):
@@ -604,22 +702,25 @@ def cmd_check(a):
     if pure < 95:
         print("FUNDO: a borda não é magenta liso   <- o site desenhou fora da caixa (um cômodo, uma cena) ou mudou o fundo")
         problems.append("fundo")
-    k, fines = choose_scale(gen, image, a.escala)
     block = W / gen["grid"][0]
-    print(f"detalhe menor que o pixel da carta ({block:.1f} px na imagem): {fines[1]:.0f}% do miolo"
-          + (f"; no pixel {k}x mais fino ({block / k:.1f} px): {fines[k]:.0f}%" if k != 1 else ""))
-    if k == 1 and fines[1] > FINE_MAX:
-        if gen["type"] == "amostra":
-            print("GRADE: detalhe mais fino que o pixel da carta   <- extraindo na grade da carta (--escala 1), esse detalhe borra")
-            problems.append("grade")
-        else:
-            print("GRADE: detalhe mais fino que o pixel do tile   <- o extract leva tudo ao pixel do tile; olhe a prévia")
-            notes.append("detalhe fino")
-    elif k != 1:
-        print(f"GRADE (pixel fino): o site desenhou com pixel {k}x menor que o pedido; o extract tira no pixel do desenho:"
-              f" o tile sai com {sup['w'] * k}x{sup['h'] * k} px em vez de {sup['w']}x{sup['h']}")
-        print("  isso é o dobro da densidade do resto (personagem e objetos). Para o tamanho da ficha: gere de novo"
-              " (PROMPTS.md, \"Quando der errado\"), ou force com --escala 1, com borrão")
+    fino = measure_fine(gen, image)
+    k, stop = choose_scale(gen, a.escala, fino, c.load_plan())
+    pct = fine_at(gen, image)
+    print(f"detalhe menor que o pixel da carta ({block:.1f} px na imagem): {pct:.0f}% do miolo"
+          + (f"; no pixel {k}x mais fino ({block / k:.1f} px): {fine_at(gen, image, k):.0f}%" if k != 1 else ""))
+    if fino:
+        print(say_fine(fino))
+        if stop or a.escala == "1":
+            print(fine_ways(gen, fino))
+            problems.append("pixel fino")
+        elif k == 1:
+            print("  esta imagem já foi aceita com --escala 1: segue no tamanho da ficha, com o detalhe borrado")
+            notes.append("pixel fino aceito")
+    elif pct > FINE_MAX:
+        print("GRADE: parte do detalhe não bate com o pixel da carta   <- o extract leva tudo ao pixel do tile; olhe a prévia")
+        notes.append("detalhe fino")
+    if k != 1:
+        print(f"  o tile sai com {sup['w'] * k}x{sup['h'] * k} px em vez de {sup['w']}x{sup['h']}, {k}x mais denso que personagem e objetos")
         notes.append(f"pixel fino: tile {k}x maior")
     s = scale_gen(gen, k)
     _, _, rs = read_boxes(s, image)
@@ -870,11 +971,8 @@ def finish(img, pal):
     return img
 
 
-def extract_boxes(c, gen, image, a):
-    """Lê as caixas de uma geração no pixel certo (snapper + grade). Devolve (caixas, k)."""
-    k = 1
-    if gen["type"] == "amostra":
-        k, _ = choose_scale(gen, image, getattr(a, "escala", "auto"))
+def extract_boxes(c, gen, image, a, k=1):
+    """Lê as caixas de uma geração no pixel certo (snapper + grade), k vezes mais fino que a carta. Devolve (caixas, k)."""
     s = scale_gen(gen, k)
     src = image if getattr(a, "sem_snap", False) else clean_for_extract(c, s, image, 1, a)
     _, _, rs = read_boxes(s, src)
@@ -887,10 +985,10 @@ def preview_tiling(t, path, n=3, ny=None):
     return save_scaled(big, path, max(2, 768 // max(big.shape[:2])))
 
 
-def do_sample(c, gen, sup, image, a):
+def do_sample(c, gen, sup, image, a, k=1):
     b = gen["boxes"][0]
     axes = axes_of(sup)
-    rs, k = extract_boxes(c, gen, image, a)
+    rs, k = extract_boxes(c, gen, image, a, k)
     patch = rs[0]["px"]
     tw, th = b["w"] // b["rx"] * k, b["h"] // b["ry"] * k
     ox, oy, ex, ey = best_crop(patch, tw, th, axes)
@@ -1014,18 +1112,36 @@ def do_seam(c, gen, sup, image, a):
 def cmd_extract(a, only=None):
     c = Conjunto(a.set)
     sups = c.surfaces()
-    plan = update_plan(c, quiet=True)
+    plan = c.load_plan()
+    if a.gen not in {g["id"] for g in plan["gens"]}:
+        plan = update_plan(c, quiet=True)
     gen = get_gen(c, a.gen, plan)
-    sup = sups[gen["sup"]]
     image = a.image or c.raw(gen["id"])
     if not os.path.exists(image):
         raise SystemExit(f"sem imagem: {image}")
+    fino = measure_fine(gen, image, only)
+    k, stop = choose_scale(gen, a.escala, fino, plan)
+    if gen["type"] != "amostra":
+        k = 1                           # uma variação ou emenda sai sempre no pixel do tile aprovado
+    if fino:
+        print(say_fine(fino))
+        if stop:
+            print(fine_ways(gen, fino))
+            raise SystemExit("EXTRACT: NADA GRAVADO (pixel fino)")
+        print("  no tamanho da ficha, com o detalhe borrado" if k == 1 else f"  no pixel do desenho: o tile sai {k}x maior que a ficha")
+    elif a.escala == "desenho":
+        print("--escala desenho: esta imagem não veio com pixel fino; sai como sempre")
+    plan = update_plan(c, quiet=True)
+    gen = get_gen(c, a.gen, plan)
+    sup = sups[gen["sup"]]
     if gen["type"] == "amostra":
-        do_sample(c, gen, sup, image, a)
+        do_sample(c, gen, sup, image, a, k)
     elif gen["type"] == "variacoes":
         do_variants(c, gen, sup, image, a, only)
     else:
         do_seam(c, gen, sup, image, a)
+    if fino and k == 1:
+        gen["pixel_fino"] = sorted({*gen.get("pixel_fino", ()), G.image_key(image)})
     if image != c.raw(gen["id"]):
         gen.setdefault("picked", {})
         for key in (only or ["*"]):
@@ -1477,8 +1593,9 @@ def main():
         p = add(name, fn, gen=True)
         p.add_argument("--image", help="padrão: raw/<gen>.png")
         p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta")
-        p.add_argument("--escala", choices=["auto", "1", "2"], default="auto",
-                       help="auto: no pixel que o site desenhou; 1: na grade da carta")
+        p.add_argument("--escala", choices=ESCALAS, default="auto",
+                       help="auto: para se o pixel do desenho for fino demais; desenho: lê no pixel dele, com o tile maior;"
+                            " 1: força a grade da carta, com borrão")
         snap_args(p)
         if name == "check":
             p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai")
@@ -1488,7 +1605,7 @@ def main():
     p.add_argument("--item", action="append", help="a variação a trocar (repita para mais de uma)")
     p.add_argument("--from", dest="from_", help="a tentativa: número (2), atual, arquivo em raw/ ou caminho; sem --from, lista")
     p.add_argument("--no-palette", action="store_true")
-    p.add_argument("--escala", choices=["auto", "1", "2"], default="auto")
+    p.add_argument("--escala", choices=ESCALAS, default="auto")
     snap_args(p)
     p = add("carimbo", cmd_carimbo)
     p.add_argument("--sup", required=True)

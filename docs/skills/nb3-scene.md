@@ -39,6 +39,7 @@ A wooden floor and a papered wall with wainscoting, with a door, a window and st
 
 - It doesn't do isometric scenery, or a whole painted scene seen from above.
 - Furniture and objects belong to [`nb3-object`](nb3-object.md).
+- Gemini sometimes draws with finer pixels than requested. The skill measures this and stops before it extracts anything, because the detail would be lost. You can generate the image again, keep a surface as a tile twice as large, or accept the blurred size.
 - The recommended screen size for the background is 256×144, close to the maximum. In a bigger game, scale it up in the engine.
 - The ready-made Godot scene needs version 4.3 or later. In another engine, the JSON gives the order and speed of each layer.
 

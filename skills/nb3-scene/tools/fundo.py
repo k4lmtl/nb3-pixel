@@ -65,6 +65,7 @@ SCENE_COLORS = 32       # cores da paleta tirada da cena, quando a ficha ainda n
 MAX_LAYERS = 6
 PX_MIN, PX_MAX = 5.0, 10.5   # pixels da imagem do site por pixel do desenho que a tela pode ter
 FINE_NOTE, FINE_BAD = 20, 50
+FINE_WEAK = 10          # % que barra quando o ritmo dos pixels é fino, mas fraco
 SEAM_JUMP = 2.5         # a junta lado a lado salta mais que isso vezes o salto médio entre colunas: aparece
 CUT_OK = 30             # custo médio por linha do corte da costura (soma da diferença RGB) até o qual ela fica boa
 TONE_SCENE = ((200, 204, 210), (187, 191, 197))
@@ -588,6 +589,45 @@ def wrap_jump(img):
     return jump(w - 1, 0) / base
 
 
+# ---------------------------------------------------------------- pixel fino
+def fine_pixel(c, g, image, opaque):
+    """O site desenhou com pixel mais fino que o da tela? None se não, ou o que G.finer_pixel mediu."""
+    gw, gh = c.grid
+    arr = np.asarray(Image.open(image).convert("RGB")).astype(int)
+    block = arr.shape[1] / gw
+    if opaque:
+        fig, fg = arr, np.ones((gh, gw), bool)
+    else:
+        ys, xs = np.nonzero(~PAL.is_magenta(arr))
+        if not len(ys):
+            return None
+        fig = arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        fg = G.remove_magenta(G.sample(image, gw, gh)[0])[..., 3] > 0
+    # com a borda na conta, porque a camada da frente costuma ser uma silhueta lisa
+    lost = max(G.fine_detail(image, gw, gh, fg), G.edge_detail(image, gw, gh, fg))
+    f = G.finer_pixel(fig, block, lost, FINE_WEAK, FINE_BAD)
+    if f or g["type"] != "emenda":
+        return f
+    band = seam_band(gw, g["band"])         # da emenda só se usa a faixa da junta
+    x0, x1 = np.flatnonzero(band)[[0, -1]]
+    lost = float((G.block_spread(image, gw, gh)[:, band] > 45).mean()) * 100
+    return G.finer_pixel(arr[:, round(x0 * block):round((x1 + 1) * block)], block, lost, FINE_WEAK, FINE_BAD)
+
+
+def say_fine(f):
+    if not f["px"]:
+        return (f"GRADE (pixel fino): {f['pct']:.0f}% do desenho tem detalhe menor que o pixel da tela ({G.num(f['pede'])} px na imagem),"
+                " e os pixels do desenho não seguem uma grade regular")
+    return (f"GRADE (pixel fino): cada pixel do desenho tem {G.num(f['px'])} px na imagem, e a tela pede {G.num(f['pede'])}: uns"
+            f" {G.num((f['pede'] / f['px']) ** 2)} pixels do desenho virariam 1, e o detalhe se perde")
+
+
+def fine_ways(g):
+    again = f"fundo.py prompt --gen {g['id']}" if g["type"] == "emenda" else f"fundo.py plan --redo {g['id']}"
+    return (f"  1. gerar de novo numa conversa nova: {again}. É o que deixa o desenho nítido no tamanho da tela\n"
+            f"  2. extract --gen {g['id']} --escala 1: no tamanho da tela, com o detalhe borrado")
+
+
 def cmd_check(a):
     c = Fundo(a.set)
     g = get_gen(c, a.gen)
@@ -613,9 +653,15 @@ def cmd_check(a):
     gw, gh = c.grid
     fine = G.fine_detail(image, gw, gh, np.ones((gh, gw), bool))
     print(f"detalhe menor que um pixel do jogo ({W / gw:.1f} px na imagem): {fine:.0f}% do desenho")
-    if fine > FINE_BAD:
-        print("GRADE: o site desenhou com pixel bem menor que o da tela   <- o extract borraria o desenho; gere de novo")
-        problems.append("grade")
+    fino = fine_pixel(c, g, image, opaque)
+    if fino:
+        print(say_fine(fino))
+        if a.escala == "auto" and CN.accepted(g, image):
+            print("  esta imagem já foi aceita com --escala 1: segue no tamanho da tela, com o detalhe borrado")
+            notes.append("pixel fino aceito")
+        else:
+            print(fine_ways(g))
+            problems.append("pixel fino")
     elif fine > FINE_NOTE:
         print("GRADE: parte do detalhe é mais fina que o pixel da tela; o extract leva ao pixel e esse detalhe some")
         notes.append("detalhe fino")
@@ -880,18 +926,32 @@ def do_seam(c, g, k, image, a):
 
 def cmd_extract(a):
     c = Fundo(a.set)
-    plan = update_plan(c, quiet=True)
+    plan = c.load_plan()
+    if a.gen not in {g["id"] for g in plan["gens"]}:
+        plan = update_plan(c, quiet=True)
     g = get_gen(c, a.gen, plan)
     image = a.image or c.raw(g["id"])
     if not os.path.exists(image):
         raise SystemExit(f"sem imagem: {image}")
     lmap = layer_map(c)
+    k = lmap.get(g.get("camada"))
+    fino = fine_pixel(c, g, image, g["type"] == "cena" or (k is not None and k["longe"]))
+    if fino:
+        print(say_fine(fino))
+        if a.escala == "auto" and not CN.accepted(g, image):
+            print(fine_ways(g))
+            raise SystemExit("EXTRACT: NADA GRAVADO (pixel fino)")
+        print("  no tamanho da tela, com o detalhe borrado")
+    plan = update_plan(c, quiet=True)
+    g = get_gen(c, a.gen, plan)
     if g["type"] == "cena":
         do_scene(c, g, image, a)
     elif g["type"] == "camada":
         do_layer(c, g, lmap[g["camada"]], image, a)
     else:
         do_seam(c, g, lmap[g["camada"]], image, a)
+    if fino:
+        g["pixel_fino"] = sorted({*g.get("pixel_fino", ()), G.image_key(image)})
     if image != c.raw(g["id"]):
         g["picked"] = os.path.basename(image)
     else:
@@ -1121,6 +1181,8 @@ def cmd_status(a):
 def snap_args(p):
     p.add_argument("--cores", type=int, default=24, help="quantas cores o snapper usa (padrão 24)")
     p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="media")
+    p.add_argument("--escala", choices=["auto", "1"], default="auto",
+                   help="auto: para se o pixel do desenho for mais fino que o da tela; 1: extrai mesmo assim, com borrão")
     p.add_argument("--paleta-cores", type=int, default=SCENE_COLORS, help="cores da paleta tirada da cena (padrão 32)")
 
 

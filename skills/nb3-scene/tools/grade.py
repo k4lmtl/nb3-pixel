@@ -5,6 +5,9 @@ nb3-pixel-character-craft (licença MIT; o aviso completo está em LICENSE-nb3, 
 Aqui elas recebem a grade da folha planejada, em vez da grade fixa de um formato de personagem.
 """
 
+import hashlib
+import math
+
 import numpy as np
 from PIL import Image
 
@@ -124,8 +127,32 @@ def components(mask):
     return lab, sizes
 
 
+def pixel_rhythm(a, lo, hi):
+    """O ritmo das bordas nas colunas e nas linhas: (tamanho do pixel do desenho em px da imagem, se o ritmo é claro).
+    Bordas a cada p px também batem em p/2 e p/3, nunca em 2p: vale o maior período com um pico de verdade."""
+    a = a.astype(float)
+    freq = np.linspace(1.0 / (hi * 1.08), 1.0 / (lo * 0.92), 900)
+    power = np.zeros(len(freq))
+    for axis in (1, 0):
+        prof = np.minimum(np.abs(np.diff(a, axis=axis)).sum(2), 200).sum(1 - axis)
+        prof = prof - prof.mean()
+        wave = np.exp(-2j * np.pi * freq[:, None] * np.arange(len(prof))[None])
+        power += 0.5 * np.abs(wave @ prof) / math.sqrt(max(1e-9, float((prof ** 2).sum()) * len(prof)))
+    peak = (power >= np.roll(power, 1)) & (power >= np.roll(power, -1))
+    peak &= (freq >= 1.0 / hi) & (freq <= 1.0 / lo)
+    if not peak.any():
+        return 0.0, False
+    top = power[peak].max()
+    clear = top >= max(0.2, 2.6 / math.sqrt(min(a.shape[:2])))
+    return float(1.0 / freq[np.nonzero(peak & (power >= 0.75 * top))[0][0]]), bool(clear)
+
+
 def native_period(a, lo, hi):
-    """Tamanho do pixel do desenho, em px da imagem, pelo ritmo das bordas (o menor que explica as bordas)."""
+    """Tamanho do pixel do desenho, em px da imagem, pelo ritmo das bordas. Sem um ritmo claro (o site não desenhou
+    numa grade regular), o menor período que explica as bordas, como antes."""
+    p, clear = pixel_rhythm(a, lo, hi)
+    if clear:
+        return p
     g = np.abs(np.diff(a.astype(float), axis=1)).mean(2)
     prof = g.mean(0)
     L = len(prof)
@@ -138,9 +165,8 @@ def native_period(a, lo, hi):
     return min(p for p, s in res if s >= 0.9 * top)
 
 
-def fine_detail(path, gw, gh, fg):
-    """Quanto do miolo do desenho tem detalhe menor que um bloco: % dos blocos internos cujos cantos (a 20% e 80%
-    do bloco) diferem muito entre si. Num desenho na grade certa, o miolo de cada bloco é liso."""
+def block_spread(path, gw, gh):
+    """Quanto os cantos de cada bloco (a 20% e 80% dele) diferem entre si: a maior diferença num canal, por bloco."""
     arr = np.array(Image.open(path).convert("RGB")).astype(int)
     H, W = arr.shape[:2]
     sx, sy = W / float(gw), H / float(gh)
@@ -152,8 +178,50 @@ def fine_detail(path, gw, gh, fg):
             xs = np.clip(np.round((np.arange(gw) + fx) * sx + ox).astype(int), 0, W - 1)
             pts.append(arr[np.ix_(ys, xs)])
     st = np.stack(pts, 0)
-    spread = (st.max(0) - st.min(0)).max(-1)
+    return (st.max(0) - st.min(0)).max(-1)
+
+
+def fine_detail(path, gw, gh, fg):
+    """Quanto do miolo do desenho tem detalhe menor que um bloco: % dos blocos internos cujos cantos (a 20% e 80%
+    do bloco) diferem muito entre si. Num desenho na grade certa, o miolo de cada bloco é liso."""
+    spread = block_spread(path, gw, gh)
     inner = fg & np.roll(fg, 1, 0) & np.roll(fg, -1, 0) & np.roll(fg, 1, 1) & np.roll(fg, -1, 1)
     if not inner.any():
         return 0.0
     return float((spread[inner] > 45).mean() * 100)
+
+
+FINEST = 2.5       # o menor pixel do desenho que se procura, em px da imagem
+FINE_RATIO = 1.5   # quantas vezes o pixel do desenho pode ser menor que o lido antes de a imagem ser barrada
+FINE_REAL = 5      # abaixo desta % de detalhe perdido, com a borda, um ritmo fino não conta: não há o que perder
+
+
+def edge_detail(path, gw, gh, fg):
+    """Como fine_detail, mas com a borda do desenho: numa silhueta de uma cor só, o detalhe fino está todo nela."""
+    return float((block_spread(path, gw, gh)[fg] > 45).mean() * 100) if fg.any() else 0.0
+
+
+def finer_pixel(arr, block, pct, loose=10, much=20, near=FINE_RATIO, edge=0):
+    """O desenho tem pixel mais fino que o bloco em que a extração lê? None se não, ou {"px": o pixel do desenho na imagem
+    (None sem um ritmo claro), "pede": o bloco lido, "pct": a % do miolo com detalhe menor que ele}.
+    Quem decide é o ritmo das bordas; só a % não basta, porque uma folha com 4 ou 5 pixels do desenho em cada bloco já deu 16%.
+    Sem ritmo claro, barra com mais de `much` % ou, se o ritmo fraco também é fino, com mais de `loose` %.
+    near: com mais de `much` % e um ritmo claro, a razão que já barra. edge: a % contando a borda (edge_detail)."""
+    if min(arr.shape[:2]) < 8 or block / FINE_RATIO <= FINEST or max(pct, edge) <= FINE_REAL:
+        return None
+    p, clear = pixel_rhythm(arr, FINEST, block * 1.6)
+    ratio = block / p if p else 0.0
+    out = {"px": p if clear else None, "pede": block, "pct": pct}
+    if clear:
+        return out if ratio >= FINE_RATIO or (pct > much and ratio >= near) else None
+    return out if pct > much or (pct > loose and ratio >= FINE_RATIO) else None
+
+
+def image_key(path):
+    """A impressão digital de uma imagem: diz se a que o usuário aceitou com pixel fino ainda é a mesma."""
+    with Image.open(path) as im:
+        return hashlib.sha1(im.convert("RGB").tobytes()).hexdigest()[:16]
+
+
+def num(v):
+    return f"{v:.1f}".replace(".", ",")

@@ -14,7 +14,7 @@ cinza do tamanho do quadro do jogo com o boneco cinza da pose dentro (tools/rig.
     python cria.py prompt   --dir pixel_criaturas/x --gen ref1
     python cria.py check    --dir pixel_criaturas/x --gen ref1 --extract     (confere e, se passar, já extrai)
     python cria.py approve  --dir pixel_criaturas/x [--aprovada]             (a folha final; o sim libera a animação)
-    python cria.py extract  --dir pixel_criaturas/x --gen idle_S
+    python cria.py extract  --dir pixel_criaturas/x --gen idle_S [--escala desenho|1]   (pixel fino: para sem gravar, sem --escala)
     python cria.py palette  --dir pixel_criaturas/x
     python cria.py frame    --dir pixel_criaturas/x --gen move_S --copy 2 --to 4   (quadro 4 vira a cópia do 2)
     python cria.py sheet    --dir pixel_criaturas/x [--cycle idle]
@@ -116,7 +116,8 @@ POSE_ORDER = {"topdown4": ["SE", "S", "N", "E"], "side2": ["R"]}
 OUTLINE = (34, 30, 38, 255)
 REQUIRED = ("what",)
 GROUP_MAX = 12          # caixas numa imagem só, com as três direções juntas
-FINE_MAX = 20           # % do miolo com detalhe menor que o pixel da carta acima do qual avisa
+FINE_MAX = 20           # % do miolo com detalhe menor que o pixel lido acima do qual avisa
+ESCALAS = ("auto", "desenho", "1")
 
 
 def rgba(path):
@@ -502,7 +503,7 @@ def cmd_plan(a):
     for g in gens:
         prev = old.get(g["id"])
         if prev and layout_key(prev) == layout_key(g):
-            for k in ("extracted", "picked"):
+            for k in ("extracted", "picked", "pixel_fino"):
                 if k in prev:
                     g[k] = prev[k]
         elif prev and prev.get("extracted"):
@@ -514,6 +515,7 @@ def cmd_plan(a):
                 shutil.move(src, dst)
                 print(f"{g['id']}: imagem anterior guardada em {dst}")
             g.pop("extracted", None)
+            g.pop("pixel_fino", None)
         L.draw_card(g, c.body, c.apoio, c.poses(g), c.p("cards", f"{g['id']}.png"))
     c.save_plan({"gens": gens})
     print(f"plano de {c.name}: corpo {c.body}, quadro {c.w}x{c.h}, vista {c.view}, apoio {c.apoio}")
@@ -823,6 +825,86 @@ def read_scaled(c, gen, image):
     return rs, k
 
 
+# ---------------------------------------------------------------- pixel fino
+def fine_at(gen, image, k, measure=G.fine_detail):
+    """% do miolo com detalhe menor que o bloco em que a extração lê: o da carta vezes a escala da figura."""
+    grid = [max(8, round(v / k)) for v in gen["grid"]]
+    return measure(image, *grid, G.remove_magenta(G.sample(image, *grid)[0])[..., 3] > 0)
+
+
+def fine_pixel(gen, image, k):
+    """O extract juntaria vários pixels do desenho em cada pixel do quadro? None se não, ou o que G.finer_pixel mediu, com
+    "k", quantas vezes a figura é maior que o boneco. O pixel do desenho é comparado com o que o extract lê, que é o da carta
+    vezes k: uma criatura desenhada 2x maior perde o mesmo detalhe que uma de pixel 2x mais fino."""
+    k = k if abs(k - 1) >= SCALE_TOL else 1.0
+    arr = np.asarray(Image.open(image).convert("RGB")).astype(int)
+    ys, xs = np.nonzero(~PAL.is_magenta(arr))
+    if not len(ys):
+        return None
+    f = G.finer_pixel(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1], arr.shape[1] / gen["grid"][0] * k, fine_at(gen, image, k),
+                      edge=fine_at(gen, image, k, G.edge_detail))
+    return dict(f, k=k, carta=arr.shape[1] / gen["grid"][0]) if f else None
+
+
+def times(f):
+    """Quantas vezes o quadro cresce para guardar 1 pixel do desenho por pixel (2 quando o ritmo não é claro)."""
+    return f["pede"] / f["px"] if f["px"] else 2.0
+
+
+def say_fine(f):
+    """A linha GRADE (pixel fino) do check e do extract."""
+    big = f" (a carta pede {G.num(f['carta'])}, e a criatura veio {G.num(f['k'])}x maior que o boneco)" if f["k"] > 1 else ""
+    if not f["px"]:
+        return (f"GRADE (pixel fino): {f['pct']:.0f}% do miolo tem detalhe menor que o pixel do quadro, de {G.num(f['pede'])} px na imagem"
+                f"{big}, e os pixels do desenho não seguem uma grade regular")
+    return (f"GRADE (pixel fino): cada pixel do desenho tem {G.num(f['px'])} px na imagem, e cada pixel do quadro tem {G.num(f['pede'])}{big}:"
+            f" uns {G.num(times(f) ** 2)} pixels do desenho virariam 1, e o detalhe se perde")
+
+
+def fine_ways(gen, f):
+    """O que fazer com uma imagem de pixel fino."""
+    gid = gen["id"]
+    return (f"  1. gerar de novo numa conversa nova: cria.py plan --redo {gid}. É o que deixa a criatura nítida e no tamanho da ficha\n"
+            f"  2. extract --gen {gid} --escala desenho: todo o detalhe, em quadros uns {G.num(times(f))}x maiores, num arquivo à parte"
+            f" (out/{gid}_desenho.png), que não entra na folha\n"
+            f"  3. extract --gen {gid} --escala 1: no tamanho da ficha, com o detalhe borrado")
+
+
+def accepted(gen, image):
+    """O usuário já aceitou esta mesma imagem borrada (--escala 1)? Então um extract refeito, como o da paleta, não para."""
+    return bool(gen.get("pixel_fino")) and gen["pixel_fino"] == G.image_key(image)
+
+
+def bigger(gen, r):
+    """A carta com cada bloco dividido em r: os quadros saem r vezes maiores, no pixel do desenho."""
+    return dict(gen, grid=[round(v * r) for v in gen["grid"]],
+                boxes=[dict(b, **{key: round(b[key] * r) for key in "xywh"}) for b in gen["boxes"]])
+
+
+def extract_drawn(c, gen, image, a, f):
+    """--escala desenho: os quadros como o site desenhou, 1 pixel do desenho por pixel, em out/, sem tocar nas tiras."""
+    r = times(f)
+    g = bigger(gen, r)
+    src = image if a.sem_snap else clean_for_extract(c, g, image, a, f["k"], colors=40, name=f"{gen['id']}_desenho_limpa.png")
+    rs = read_gen(c, g, src, f["k"])
+    if any(not x["n"] for x in rs):
+        raise SystemExit("há caixa vazia: gere de novo (veja cria.py check)")
+    outline = c.outline()
+    frames, lost = [], 0
+    for x in rs:
+        fr, cut, _ = place(c, x)
+        frames.append(finish(fr, outline, None)[0])
+        lost += cut
+    os.makedirs(c.p("out"), exist_ok=True)
+    path = c.p("out", f"{gen['id']}_desenho.png")
+    Image.fromarray(np.concatenate(frames, 1)).save(path)
+    h, w = frames[0].shape[:2]
+    print(f"no pixel do desenho: {path} ({len(frames)} quadros de {w}x{h}; na ficha, {gen['boxes'][0]['w']}x{gen['boxes'][0]['h']})"
+          + (f"; {lost} px passam do quadro e foram cortados" if lost else ""))
+    print("  a geração segue sem extrair: as tiras e a folha pedem todos os ciclos no mesmo tamanho")
+    print("EXTRACT OK (só o arquivo à parte)")
+
+
 # ---------------------------------------------------------------- check
 def cmd_check(a):
     c = Creature(a.dir)
@@ -853,12 +935,10 @@ def cmd_check(a):
     block = W / gen["grid"][0]
     fig = ~PAL.is_magenta(arr)
     ys, xs = np.nonzero(fig)
-    if len(ys):
-        grid_rgb, _ = G.sample(image, gen["grid"][0], gen["grid"][1])
-        fgm = G.remove_magenta(grid_rgb)[..., 3] > 0
-        fine = G.fine_detail(image, gen["grid"][0], gen["grid"][1], fgm)
     rs, k = read_scaled(c, gen, image)
     if len(ys):
+        fine = fine_at(gen, image, 1)
+        fino = fine_pixel(gen, image, k)
         print(f"detalhe menor que o pixel da carta ({block:.1f} px na imagem): {fine:.0f}% do miolo")
         if k >= 1 + SCALE_TOL:
             print(f"GRANDE: o site desenhou {k:.1f}x maior que os bonecos   <- o extract reduz cada figura ao tamanho do boneco,"
@@ -868,8 +948,19 @@ def cmd_check(a):
             print(f"MENOR: o site desenhou {k:.1f}x o tamanho dos bonecos   <- o extract leva cada figura ao tamanho do boneco;"
                   " olhe a prévia")
             notes.append(f"desenho {k:.1f}x menor")
-        elif fine > FINE_MAX:
-            print("PIXEL FINO: o site desenhou com pixel menor que o da carta   <- a extração junta os pixels pela cor que mais"
+        if fino:
+            print(say_fine(fino))
+            if a.escala == "desenho":
+                print("  --escala desenho: sai com todo o detalhe, num arquivo à parte")
+                notes.append("pixel fino: arquivo à parte")
+            elif a.escala == "auto" and accepted(gen, image):
+                print("  esta imagem já foi aceita com --escala 1: segue no tamanho da ficha, com o detalhe borrado")
+                notes.append("pixel fino aceito")
+            else:
+                print(fine_ways(gen, fino))
+                problems.append("pixel fino")
+        elif max(fine, fine_at(gen, image, k if abs(k - 1) >= SCALE_TOL else 1)) > FINE_MAX:
+            print("PIXEL FINO: parte do detalhe é menor que o pixel do quadro   <- a extração junta os pixels pela cor que mais"
                   " aparece; olhe a prévia, e se o detalhe sumir, gere de novo")
             notes.append("pixel fino")
     poses = c.poses(gen)
@@ -1022,15 +1113,15 @@ def resolve_palette(c, image, no_palette):
     return hexes, f"automática desta imagem ({len(hexes)} cores); trave com cria.py palette"
 
 
-def clean_for_extract(c, gen, image, a, k=1.0):
+def clean_for_extract(c, gen, image, a, k=1.0, colors=None, name=None):
     import snap as SN
     src = rgba(image)
-    own, _ = c.palette()
+    own, _ = c.palette() if colors is None else (None, None)
     cents = PAL.from_hex(own) if own else None
-    img, info = SN.clean_image(src, k=auto_colors(c), palette=cents, dark=SN.DARK["nenhuma"], outline=c.outline(),
+    img, info = SN.clean_image(src, k=colors or auto_colors(c), palette=cents, dark=SN.DARK["nenhuma"], outline=c.outline(),
                                pixel=src.shape[1] / gen["grid"][0] * k)
     os.makedirs(c.p("out"), exist_ok=True)
-    path = c.p("out", f"{gen['id']}_limpa.png")
+    path = c.p("out", name or f"{gen['id']}_limpa.png")
     Image.fromarray(img).save(path)
     if SN.edge_note(info):
         print(SN.edge_note(info))
@@ -1060,10 +1151,22 @@ def cmd_extract(a):
     image = a.image or c.raw(gen["id"])
     if not os.path.exists(image):
         raise SystemExit(f"sem imagem: {image}")
-    pal, how = resolve_palette(c, image, a.no_palette)
     src = image
     rs0 = read_gen(c, gen, image)
     k = est_scale(rs0)
+    fino = fine_pixel(gen, image, k)
+    if fino:
+        print(say_fine(fino))
+        if a.escala == "desenho":
+            extract_drawn(c, gen, image, a, fino)
+            return
+        if a.escala == "auto" and not accepted(gen, image):
+            print(fine_ways(gen, fino))
+            raise SystemExit("EXTRACT: NADA GRAVADO (pixel fino)")
+        print("  no tamanho da ficha, com o detalhe borrado" + ("" if a.escala == "1" else ": esta imagem já foi aceita com --escala 1"))
+    elif a.escala == "desenho":
+        print("--escala desenho: esta imagem não veio com pixel fino; sai como sempre")
+    pal, how = resolve_palette(c, image, a.no_palette)
     if abs(k - 1) < SCALE_TOL:
         k = 1.0
     else:
@@ -1127,6 +1230,9 @@ def cmd_extract(a):
     for g in plan["gens"]:
         if g["id"] == gen["id"]:
             g["extracted"] = True
+            g.pop("pixel_fino", None)
+            if fino:
+                g["pixel_fino"] = G.image_key(image)
             if g.pop("frames_copied", None):
                 print("AVISO: os quadros trocados com o comando frame voltaram a ser os desta imagem")
     c.save_plan(plan)
@@ -1336,6 +1442,9 @@ def main():
             p.add_argument("--image", help="outra imagem em vez de raw/<geração>.png")
             p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta")
             p.add_argument("--sem-snap", action="store_true", help="extrai a imagem como veio, sem o snapper")
+            p.add_argument("--escala", choices=ESCALAS, default="auto",
+                           help="auto: para se o pixel do desenho for fino demais; desenho: todo o detalhe, num arquivo à parte;"
+                                " 1: força o tamanho da ficha, com borrão")
         if name == "check":
             p.add_argument("--extract", action="store_true", help="se passar, já extrai")
         p.set_defaults(fn=fn)

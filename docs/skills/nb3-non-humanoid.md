@@ -43,6 +43,7 @@ The sheets of the 11 creatures in the image above came from Gemini. The current 
 
 - There is no isometric view.
 - Gemini tends to draw animals bigger than requested. The skill measures and reduces everything at the same scale.
+- When the drawing has more detail than the frame can hold, because its pixels are too fine or the animal came out 1.5 times bigger or more, the skill stops before it extracts anything. You can generate the image again, keep the detailed frames in a separate file, or accept the blurred size.
 - Ghosts and floating eyes have no "move" by default: the game uses the idle animation, which already sways.
 
 ## Details
