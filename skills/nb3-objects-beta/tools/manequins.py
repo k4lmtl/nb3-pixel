@@ -34,6 +34,10 @@ def impar(v, menor):
     return v if v % 2 else v + 1
 
 
+def largura_fecho(w, fecho=True):
+    return impar(w * 7 / 43, 3) if fecho is True else max(3, int(fecho))
+
+
 # ---------------------------------------------------------------- baú: a tampa gira na dobradiça de trás
 ABERTURA = (0, 9, 24, 42, 62, 83, 106, 98)       # graus
 QUINA = (5, 4, 3, 2, 2, 1, 1, 1, 1, 0)           # recuo da quina da tampa em cada linha, de cima para baixo (tampa de 18)
@@ -42,7 +46,8 @@ MIRA = 25                                        # a câmera olha de frente e um
 
 def bau(k, w, h, corpo=None, fecho=True, **_):
     """Corte de lado (altura y, fundo z) visto de frente: cada linha da tela mostra a parte mais perto da câmera.
-    w, h: o baú fechado; corpo: a altura da frente do corpo (o resto é a tampa)."""
+    w, h: o baú fechado; corpo: a altura da frente do corpo (o resto é a tampa); fecho: False num baú sem fecho, ou a largura
+    dele em blocos, com o contorno."""
     corpo = corpo or int(round(h / 2))
     tampa_h = h - corpo
     prof = tampa_h * 16 / 18
@@ -98,7 +103,7 @@ def bau(k, w, h, corpo=None, fecho=True, **_):
     a = contorno(a, (MOVE, FUNDO))
     if fecho:                        # o fecho vai com a tampa; a chapa do cadeado fica no corpo
         z = h / 36
-        lf = impar(w * 7 / 43, 3)
+        lf = largura_fecho(w, fecho)
         m0 = (w - lf) // 2
         fe = np.zeros((H, w), int)
         for v in np.linspace(-3.6 * z, 3.9 * z, 300):

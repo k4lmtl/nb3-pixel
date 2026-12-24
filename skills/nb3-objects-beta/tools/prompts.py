@@ -269,7 +269,7 @@ def _partes(f):
 
 
 def _m_bau(d, fr):
-    from manequins import MOVE, DENTRO, FUNDO
+    from manequins import MOVE, DENTRO, FUNDO, largura_fecho
     w, h = d["w"], d["h"]
     corpo = d.get("corpo") or round(h / 2)
     A, P = _alturas(fr), [_partes(f) for f in fr]
@@ -277,9 +277,9 @@ def _m_bau(d, fr):
     c, fecho = d["curto"], d.get("fecho", True)
     metal = d.get("metal", "")
     m = metal + " " if metal else ""
-    z = h / 36
-    pecas = d.get("pecas") or ((f"{m}clasp of the lid {max(3, round(w * 7 / 43))} wide and up to {max(3, round(7 * z))} tall, {m}lock plate of the body "
-                                f"{max(3, round(w * 7 / 43))} wide and {max(3, round(6 * z))} tall, ").capitalize() if fecho else "") + "outline 1"
+    z, lf = h / 36, largura_fecho(w, d.get("fecho", True) or True)
+    pecas = d.get("pecas") or ((f"{m}clasp of the lid {lf} wide and up to {max(3, round(7 * z))} tall, {m}lock plate of the body "
+                                f"{lf} wide and {max(3, round(6 * z))} tall, ").capitalize() if fecho else "") + "outline 1"
     corta = (lambda t: t if fecho else "")
     return {
         "acao": "is opening",
@@ -297,9 +297,11 @@ def _m_bau(d, fr):
             f"the lid is past halfway. From top to bottom: the outside of the lid, {mv(4)} blocks tall; the inside of the lid, {dn(4)} blocks tall; the dark opening, {x(4) + 1} blocks tall; the body. {A[4]} blocks tall.",
             f"the lid is almost upright: only {mv(5) + 1} blocks of its outside show at the top, and {dn(5) + 1} blocks of its inside." + corta(" The clasp is at the top edge.") + f" {A[5]} blocks tall.",
             f"the lid is FULLY open and leans back a little: only its {d.get('beirada', 'edge')} and its inside show, {dn(6)} or {dn(6) + 1} blocks tall." + corta(f" The clasp is a small {m}tab on the top edge.") + f" {A[6]} blocks tall.",
-            "the lid comes to rest: the same as frame 7, with the edge at the top 1 block thicker. The final open pose."],
+            "the lid comes to rest: the same as frame 7" + (", with the edge at the top 1 block thicker" if mv(7) > mv(6) else "") + ". The final open pose."],
         "fixo": f"The FRONT OF THE BODY is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.",
-        "extra": [f"INSIDE OF THE LID, whenever it shows: {d.get('forro', 'the same material as the lid, 2 tones darker, plain and flat. ZERO cloth, ZERO jewels, ZERO pattern')}.",
+        "extra": [f"HEIGHT LIMIT: ZERO frame taller than {max(A)} blocks" + (f", clasp included. The clasp turns WITH the lid and never gets bigger: in frame 5 it still hangs in front of the lid,\n  in frame 6 it lies flat at the top edge of the lid, and in frames 7 and 8 only 1 or 2 blocks of it show above that edge. It NEVER stands up on top of the lid." if fecho else ".")
+                  + f"\n  The dark opening of the body is never more than {max(x(i) for i in range(8)) + 1} blocks tall.",
+                  f"INSIDE OF THE LID, whenever it shows: {d.get('forro', 'the same material as the lid, 2 tones darker, plain and flat. ZERO cloth, ZERO jewels, ZERO pattern')}.",
                   f"INSIDE OF THE BODY, whenever it shows: {d.get('dentro', f'one flat, very dark tone. The {c} is EMPTY: ZERO gold, ZERO glow, ZERO light, ZERO sparkles')}."],
         "so_mexe": f"Only the lid{f' and its {m}clasp' if fecho else ''} move{'' if fecho else 's'}.",
         "avanca": "opens", "avanco": f"The {c} opens little by little",
@@ -373,8 +375,9 @@ def _m_moeda(d, fr):
 
 def _m_brilho(d, fr):
     c = d["curto"]
+    maior = "7 blocks wide" if min(d["w"], d["h"]) >= 14 else "the same 5 blocks wide"
     st = ["no sparkle at all, exactly as in Image 1", "a single bright block appears at its top right", "the glint grows into a small plus sign, 3 blocks wide",
-          "a 4-point star, 5 blocks wide", "the star at its biggest, 7 blocks wide, its thin points 1 block thick", "the star shrinks back to 5 blocks wide",
+          "a 4-point star, 5 blocks wide", f"the star at its biggest, {maior}, its thin points 1 block thick", "the star shrinks back to 5 blocks wide",
           "only a single dim block is left", "no sparkle at all, the same as frame 1"]
     return {
         "acao": "sparkles", "conta": [f"the {c} is {d['w']} wide and {d['h']} tall in every frame. Outline 1."],
@@ -445,7 +448,7 @@ def _papel_folha(d, src, nomes, n):
 
 def anim_manequim(sheet, style, gen, an, frames, medidas, papel, nomes=None, src=None):
     """Prompt de uma imagem da animação com manequim. frames: os 8 manequins; medidas: (largura, altura) do objeto parado na
-    folha; papel: 'folha', 'item' ou 'look', o que é a Imagem 1. O do baú sai igual ao que o site seguiu em 23/12/2026."""
+    folha; papel: 'folha', 'item' ou 'look', o que é a Imagem 1. O do baú é o que o site seguiu em 23/12/2026, mais a linha HEIGHT LIMIT."""
     d = dict(an, w=medidas[0], h=medidas[1])
     d.setdefault("nome", "object")
     d.setdefault("curto", d["nome"].split()[-1])

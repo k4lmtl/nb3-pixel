@@ -8,7 +8,8 @@ dá a vista, a paleta, a luz e o contorno, iguais aos dos personagens da nb3-hum
 
     python obj.py doctor                                    (confere o ambiente; primeiro passo numa sessão nova)
     python obj.py style     --from pixel_objetos/x          (mostra o estilo do projeto; --new cria)
-    python obj.py new       --set pixel_objetos/x [--kind objeto|icone] [--view topdown4] [--arch chibi_32]
+    python obj.py new       --set pixel_objetos/x [--kind objeto|icone] [--view topdown4] [--size 32|48|64|128]
+    python obj.py sizes     [--size 48]                     (a medida comum de cada objeto em cada tamanho)
     python obj.py templates
     python obj.py mannequin --template bau --size 43x36 --out manequins/   (só os manequins, em imagem e GIF)
     python obj.py plan      --set pixel_objetos/x [--redo f1] [--plain]
@@ -40,7 +41,7 @@ def _doctor():
     def style_images():
         from PIL import Image
         folder = os.path.join(os.path.dirname(here), "cards", "style")
-        want = ("chibi_32", "cozy_48", "studio_64", "lado", "icones", "pixel_certo", "objetos_de_frente")
+        want = ("chibi_32", "cozy_48", "studio_64", "lado", "icones", "pixel_certo", "objetos_de_frente", "objetos_de_frente_32_48_64")
         gone = [w for w in want if not os.path.exists(os.path.join(folder, f"{w}.png"))]
         if gone:
             return False, "faltam " + ", ".join(f"{w}.png" for w in gone), "baixe a skill de novo"
@@ -124,9 +125,11 @@ class Group:
                 raise SystemExit(f"id repetido: {iid}")
             if not str(it.get("what", "")).strip():
                 raise SystemExit(f"o item {iid} não tem 'what' (a descrição)")
+            if it.get("porte") and not (it.get("w") and it.get("h")):
+                it = dict(it, **dict(zip("wh", L.porte(it["porte"], self.arch()))))
             w, h = it.get("w"), it.get("h")
-            if not (isinstance(w, int) and isinstance(h, int) and 4 <= w <= 96 and 4 <= h <= 96):
-                raise SystemExit(f"o item {iid} precisa de w e h inteiros, de 4 a 96 pixels do jogo")
+            if not (isinstance(w, int) and isinstance(h, int) and 4 <= w <= L.MAIOR and 4 <= h <= L.MAIOR):
+                raise SystemExit(f"o item {iid} precisa de w e h inteiros, de 4 a {L.MAIOR} pixels do jogo, ou de um porte (obj.py sizes)")
             if not L.fits([(w, h)]):
                 raise SystemExit(f"o item {iid} ({w}x{h}) não cabe numa imagem do site")
             if it.get("anchor") not in (None, "", "chao", "centro"):
@@ -158,18 +161,34 @@ class Group:
                     an.setdefault("nome", base["nome"])
                 an.setdefault("w", base["w"])
                 an.setdefault("h", base["h"])
+                if base.get("quadro"):
+                    an.setdefault("quadro", base["quadro"])
+            elif an.get("porte") and not (an.get("w") and an.get("h")):
+                an.update(zip("wh", L.porte(an["porte"], self.arch())))
             if not str(an.get("what", "")).strip():
                 raise SystemExit(f"a animação {aid} precisa de 'what' ou de 'item'")
             frames = [0] if self.mannequin(an) else P.anim_frames(an)[0]
             if not self.mannequin(an) and not 2 <= len(frames) <= L.MAX_FRAMES:
                 raise SystemExit(f"a animação {aid} tem {len(frames)} quadros; use de 2 a {L.MAX_FRAMES}")
             w, h = an.get("w"), an.get("h")
-            if not (isinstance(w, int) and isinstance(h, int) and 4 <= w <= 96 and 4 <= h <= 96):
-                raise SystemExit(f"a animação {aid} precisa de w e h inteiros, de 4 a 96 (ou de um item)")
+            if not (isinstance(w, int) and isinstance(h, int) and 4 <= w <= L.MAIOR and 4 <= h <= L.MAIOR):
+                raise SystemExit(f"a animação {aid} precisa de w e h inteiros, de 4 a {L.MAIOR} (ou de um item, ou de um porte)")
             if an.get("anchor") not in (None, "", "chao", "centro"):
                 raise SystemExit(f"a animação {aid} tem anchor '{an['anchor']}'; use chao ou centro")
             out[aid] = an
         return out
+
+    def arch(self):
+        return self.sheet.get("arch") or (self.style or {}).get("arch") or ""
+
+    def quadro(self, x):
+        """O lado do quadro do jogo deste item ou animação (32, 48, 64, 128), ou None num grupo sem tamanho."""
+        q = x.get("quadro", self.sheet.get("quadro"))
+        if q in (None, "", 0):
+            return None
+        if not isinstance(q, int) or not 8 <= q <= 256:
+            raise SystemExit(f"quadro {q!r}: use um número inteiro de pixels, como 32, 48, 64 ou 128")
+        return q
 
     def mannequin(self, an):
         """Esta animação sai com manequins (8 quadros)? Só um modelo pronto, sem 'frames' próprios, numa vista que ele tem."""
@@ -245,8 +264,15 @@ class Group:
             return own, "da ficha"
         return None, None
 
-    def outline(self):
-        return ES.outline_rgba(self.style, (0, 0, 0, 255) if self.view == "side2" else OUTLINE, self.sheet.get("palette_hex"))
+    def outline(self, image=None):
+        """A cor do contorno. Sem paleta travada, num grupo com tamanho, a mais escura da folha (image, a imagem do site): com
+        um quase preto fixo, a borda ficava com duas cores."""
+        own = self.sheet.get("palette_hex")
+        if image:
+            self.folha = image
+        if not own and self.sheet.get("quadro") and getattr(self, "folha", None):
+            own = PAL.build(self.folha, AUTO_COLORS)[0]
+        return ES.outline_rgba(self.style, (0, 0, 0, 255) if self.view == "side2" else OUTLINE, own)
 
     # plano
     def load_plan(self):
@@ -274,8 +300,8 @@ def pixel_of(what):
 
 # ---------------------------------------------------------------- new / templates
 def reference_image(kind, view, arch):
-    """O exemplo a mostrar ao usuário antes de ele escolher os objetos: objetos de frente no top-down, com a quina para a
-    frente no isométrico, ícones, ou o personagem de perfil na vista de lado."""
+    """O exemplo a mostrar ao usuário antes de ele escolher os objetos: objetos de frente no top-down (uma folha
+    com 32, 48 e 64, ou a de 128), com a quina para a frente no isométrico, ícones, ou o personagem de perfil na vista de lado."""
     if kind == "icone":
         name = "icones.png"
     elif view == "side2":
@@ -283,11 +309,25 @@ def reference_image(kind, view, arch):
     elif view == "iso8":
         name = f"{arch}.png" if arch in ("chibi_32", "cozy_48", "studio_64") else "studio_64.png"
     else:
-        name = "objetos_de_frente.png"
+        name = "objetos_de_frente_32_48_64.png" if arch in ("chibi_32", "cozy_48", "studio_64") else "objetos_de_frente.png"
     return os.path.join(STYLE_CARDS, name)
 
 
+def cmd_sizes(a):
+    """A medida comum de cada objeto em cada tamanho; o que não está aqui segue o vizinho mais parecido."""
+    cols = [(arch, q, alt) for arch, (q, alt) in L.TAMANHOS.items() if not a.size or q == a.size]
+    print("porte".ljust(10) + "".join(f"{q} ({arch})".ljust(18) for arch, q, _ in cols))
+    print("personagem".ljust(10) + "".join(f"~{alt} de altura".ljust(18) for _, _, alt in cols))
+    for nome in L.PORTES:
+        print(nome.ljust(10) + "".join("{}x{}".format(*L.porte(nome, arch)).ljust(18) for arch, _, _ in cols))
+    print(f"um item pode ter de 4 a {L.MAIOR} px; um que se anima com manequim, até {L.ANIM_GRID[0] // 2 - L.ANIM_GAP}x{L.ANIM_GRID[1] - L.ANIM_GAP} já com o movimento")
+
+
 def cmd_new(a):
+    if a.size:
+        if a.arch and a.arch != L.POR_LADO[a.size]:
+            raise SystemExit(f"--size {a.size} é o formato {L.POR_LADO[a.size]}, e --arch diz {a.arch}: use só um dos dois")
+        a.arch = L.POR_LADO[a.size]
     st = ES.find_and_load(os.path.dirname(os.path.abspath(a.set)))
     if st:
         print("estilo do projeto:", st["_path"])
@@ -305,6 +345,10 @@ def cmd_new(a):
     sheet = {"name": os.path.basename(os.path.abspath(a.set)), "kind": a.kind, "view": a.view or "",
              "arch": a.arch or "", "palette": "",
              "items": [{"id": "", "what": "", "w": 0, "h": 0}], "anims": []}
+    if a.size or (a.kind == "objeto" and a.arch in L.TAMANHOS):
+        sheet["quadro"] = L.TAMANHOS[a.arch][0]
+        print(f"tamanho {sheet['quadro']} ({a.arch}): o personagem tem ~{L.TAMANHOS[a.arch][1]} px de altura; as medidas comuns estão em "
+              f"obj.py sizes --size {sheet['quadro']}, e o PNG final sai em quadros de {sheet['quadro']}x{sheet['quadro']}")
     if st and ES.has_palette_text(st):
         print("palette: opcional, porque o estilo do projeto já diz a paleta e a luz; escreva só o que é deste grupo")
     json.dump(sheet, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
@@ -336,13 +380,14 @@ def cmd_mannequin(a):
         raise SystemExit(f"{a.template} precisa de pelo menos {M.MENOR[a.template][0]}x{M.MENOR[a.template][1]}")
     frames = M.quadros(a.template, w, h)
     fh, fw = frames[0].shape
-    lay = L.anim_layout(fw, fh)
-    if not lay:
+    fit = L.anim_layout(fw, fh)
+    if not fit:
         raise SystemExit(f"os quadros de {fw}x{fh} não cabem numa imagem do site")
+    grid, lay = fit
     os.makedirs(a.out, exist_ok=True)
     for p in range(M.QUADROS // lay[0]):
         name = a.template if lay[0] == M.QUADROS else f"{a.template}_p{p + 1}"
-        gen = {"grid": list(L.ANIM_GRID), "boxes": L.anim_boxes(a.template, fw, fh, lay, p * lay[0])}
+        gen = {"grid": list(grid), "boxes": L.anim_boxes(a.template, fw, fh, grid, lay, p * lay[0])}
         print(L.draw_frames(gen, frames[p * lay[0]:(p + 1) * lay[0]], os.path.join(a.out, f"{name}.png")))
     x, y = np.arange(fw)[None], np.arange(fh)[:, None]
     ims = [np.dstack([M.cor(f, x, y), np.where(f > 0, 255, 0)]).astype(np.uint8) for f in frames]
@@ -403,13 +448,15 @@ def make_anim(g, an, plain, size=None):
     aid = an["id"]
     frames, (w, h) = anim_frames(g, an, size)
     fh, fw = frames[0].shape
-    lay = L.anim_layout(fw, fh)
-    if not lay:
+    src = sheet_of(g, an["item"]) if an.get("item") and not size else None
+    fit = L.anim_layout(fw, fh, sheet_area(g, src) if src else None, bool(size) or an.get("fina", False))
+    if not fit:
         raise SystemExit(f"a animação {aid}: os quadros têm {fw}x{fh} e não cabem; o máximo é {L.ANIM_GRID[0] // 2 - L.ANIM_GAP}x"
                          f"{L.ANIM_GRID[1] - L.ANIM_GAP}")
+    grid, lay = fit
     n = lay[0]
-    return [{"id": aid if n == M.QUADROS else f"{aid}_p{p + 1}", "type": "anim", "aspect": "16:9", "grid": list(L.ANIM_GRID),
-             "boxes": L.anim_boxes(aid, fw, fh, lay, p * n), "plain": bool(plain), "anim": aid, "anchor": g.anim_anchor(an),
+    return [{"id": aid if n == M.QUADROS else f"{aid}_p{p + 1}", "type": "anim", "aspect": "16:9", "grid": list(grid),
+             "boxes": L.anim_boxes(aid, fw, fh, grid, lay, p * n), "plain": bool(plain), "anim": aid, "anchor": g.anim_anchor(an),
              "manequim": True, "medidas": [w, h], "inicio": p * n, "partes": M.QUADROS // n} for p in range(M.QUADROS // n)]
 
 
@@ -675,6 +722,15 @@ def on_canvas(px, grid, path):
     return path
 
 
+def sheet_area(g, src):
+    """A largura e a altura, em blocos, do que está desenhado numa folha de objetos."""
+    path = g.raw(src["id"])
+    sg = at_drawn_grid(scale_gen(src, src.get("escala", 1)), path)
+    fg = ~G.is_magenta_bg(G.sample(path, *sg["grid"])[0])[0]
+    y, x = np.flatnonzero(fg.any(1)), np.flatnonzero(fg.any(0))
+    return int(x[-1] - x[0] + 1), int(y[-1] - y[0] + 1)
+
+
 def sheet_on_grid(g, src, grid):
     """A folha aprovada, inteira, na grade da animação: cada bloco dela continua um bloco, só a tela em volta muda.
     None se ela não couber (folha de pixel fino)."""
@@ -845,16 +901,21 @@ def regrid(gen, grid):
     fx, fy = grid[0] / gen["grid"][0], grid[1] / gen["grid"][1]
     s = dict(gen, grid=list(grid))
     s["boxes"] = [dict(b, x=round(b["x"] * fx), y=round(b["y"] * fy), w=round(b["w"] * fx), h=round(b["h"] * fy)) for b in gen["boxes"]]
+    for b in s["boxes"]:
+        if b.get("cell"):
+            b["cell"] = [round(v * f) for v, f in zip(b["cell"], (fx, fy, fx, fy))]
     return s
 
 
 def at_drawn_grid(gen, image, say=False):
-    """Uma folha de itens na grade em que o site desenhou, quando ela é clara e não é a pedida. Pedida em 144x108 (8 px), a folha
-    de 23/12/2026 voltou em 128x96 (9 px exatos): lida na pedida, a extração repetia linhas e colunas de cada item."""
-    if gen["type"] != "itens":
+    """Uma folha de itens, ou uma animação com manequim, na grade em que o site desenhou, quando ela é clara e não é a pedida.
+    Pedida em 144x108 (8 px), a folha de 23/12/2026 voltou em 128x96 (9 px exatos): lida na pedida, a extração repetia linhas
+    e colunas de cada item. Na animação a folga é menor: mais longe que 15%, os quadros não combinam mais com o item da folha."""
+    man = gen.get("manequim")
+    if gen["type"] != "itens" and not man:
         return gen
     grid = drawn_grid(image, gen)
-    if not grid or not .03 < abs(grid[0] / gen["grid"][0] - 1) < .4:
+    if not grid or not .03 < abs(grid[0] / gen["grid"][0] - 1) < (.15 if man else .4):
         return gen
     new = regrid(gen, grid)
     fine = [G.fine_detail(image, *s["grid"], G.remove_magenta(G.sample(image, *s["grid"])[0])[..., 3] > 0) for s in (gen, new)]
@@ -863,7 +924,8 @@ def at_drawn_grid(gen, image, say=False):
     if say:
         px = L.SITE[gen["aspect"]][0]
         print(f"GRADE: o site desenhou em blocos de {px / grid[0]:.2f} px ({grid[0]}x{grid[1]}), e a carta pedia {px / gen['grid'][0]:.2f} "
-              f"({gen['grid'][0]}x{gen['grid'][1]}); os itens saem no tamanho em que foram desenhados (--escala 1 usa a grade da carta)")
+              f"({gen['grid'][0]}x{gen['grid'][1]}); " + (f"os quadros saem {grid[0] / gen['grid'][0]:.2f}x o tamanho do item da folha: compare os dois"
+                                                       if man else "os itens saem no tamanho em que foram desenhados (--escala 1 usa a grade da carta)"))
     return new
 
 
@@ -920,6 +982,9 @@ def compare_mannequins(g, gen, rs):
     """Cada quadro contra o manequim dele: a altura, a ordem e a parte que não se mexe. Só aponta; não conserta nada."""
     an = g.anims()[gen["anim"]]
     frames = anim_frames(g, an, gen["medidas"])[0][gen["inicio"]:gen["inicio"] + len(rs)]
+    H, W = rs[0]["box"]["h"], rs[0]["box"]["w"]
+    if frames[0].shape != (H, W):       # o site desenhou em outro pixel: os manequins vão para ele, só para comparar
+        frames = [f[np.arange(H) * f.shape[0] // H][:, np.arange(W) * f.shape[1] // W] for f in frames]
     bases = anim_bases(rs, gen["anchor"])
     mx, my = float(np.median([x for x, _ in bases])), float(np.median([y for _, y in bases]))
     bh, bw = frames[0].shape
@@ -1043,11 +1108,13 @@ def cmd_check(a):
         bases = anim_bases(rs, gen.get("anchor", "chao"))
         imgs = [content_image(r) for r in rs]
         same = 0
+        man = anim_frames(g, g.anims()[gen["anim"]], gen["medidas"])[0][gen["inicio"]:] if gen.get("manequim") else None
         for i in range(len(imgs) - 1):
             x, y = imgs[i], imgs[i + 1]
             if x.shape == y.shape:
                 diff = ((x[..., 3] > 0) != (y[..., 3] > 0)) | (np.abs(x[..., :3].astype(int) - y[..., :3].astype(int)).sum(-1) > 40)
-                same += diff.mean() < 0.02
+                moves = int((man[i] != man[i + 1]).sum()) if man else 0     # um brilho pequeno muda poucos pixels, e não é repetição
+                same += diff.mean() < 0.02 and (not moves or diff.sum() < moves / 2)
         if same == len(imgs) - 1:
             print("QUADROS IGUAIS: os quadros não mudam   <- o site repetiu o mesmo desenho")
             problems.append("quadros iguais")
@@ -1074,6 +1141,12 @@ def cmd_check(a):
         return False
     print("CHECK OK" + (f", mas olhe a imagem ({', '.join(dict.fromkeys(notes))})" if notes else ""))
     return True
+
+
+def default_colors(g, a):
+    """16 cores para uma folha de objetos de cores bem diferentes misturam os tons: o ferro de um baú saiu com pontos verdes."""
+    if getattr(a, "cores", None) is None:
+        a.cores = 40 if g.sheet.get("quadro") else 16
 
 
 def cmd_check_cmd(a):
@@ -1130,6 +1203,30 @@ def place(content, w, h, anchor):
     y = H - ch if anchor == "chao" else (H - ch) // 2
     canvas[y:y + ch, x:x + cw] = content
     return canvas
+
+
+def in_frame(imgs, q, anchor):
+    """Os desenhos, inteiros e sem mudar de tamanho, em quadros do jogo de q x q (ou de quantos q precisar): no meio e apoiados
+    na borda de baixo, ou centrados. Todos no mesmo lugar do quadro."""
+    h, w = (max(i.shape[k] for i in imgs) for k in (0, 1))
+    W, H = -(-w // q) * q, -(-h // q) * q
+    return [place(i, W, H, anchor) for i in imgs]
+
+
+def frame_items(g, ids, k=1):
+    """Cada item extraído, também no quadro do jogo do grupo, em entrega/quadros_<lado>/. k: quantos pixels do desenho por pixel
+    da ficha."""
+    items = g.items()
+    for iid in ids:
+        src, q = g.p("items", f"{iid}.png"), g.quadro(items[iid])
+        if not q or not os.path.exists(src):
+            continue
+        out = g.p("entrega", f"quadros_{q}", f"{iid}.png")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        img = in_frame([rgba(src)], q * k, g.item_anchor(items[iid]))[0]
+        Image.fromarray(img).save(out)
+        big = img.shape[1] > q * k or img.shape[0] > q * k
+        print(f"no quadro do jogo: {out} ({img.shape[1]}x{img.shape[0]})" + (f"   <- não cabe em {q}x{q}" if big else ""))
 
 
 def preview(imgs, path, scale=None, gap=2):
@@ -1316,6 +1413,8 @@ def cmd_extract(a):
     if gen.get("manequim"):
         extract_mannequins(g, gen, a)
         return
+    default_colors(g, a)
+    g.outline(image)                    # a cor do contorno sai da imagem do site, antes da limpeza
     asked = gen
     if a.escala == "auto" and not getattr(a, "snap", False):
         gen = at_drawn_grid(gen, image, say=True)
@@ -1393,6 +1492,7 @@ def cmd_extract(a):
             ficha = f" (ficha {b['w'] // k}x{b['h'] // k})" if k != 1 else ""
             print(f"{b['id']}: {cw}x{ch}{ficha}, {len(np.unique(img[img[..., 3] > 0][:, :3], axis=0))} cores -> {path}{grew}")
             done.append(img)
+        frame_items(g, [b["id"] for b in gen["boxes"]], k)
         if done:
             print("prévia:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
         if k != 1:
@@ -1480,6 +1580,9 @@ def extract_mannequins(g, gen, a):
     own, how = (None, None) if a.no_palette else g.palette()
     anchor = gen["anchor"]
     cells, bases = [], []
+    parts = [at_drawn_grid(x, images[x["id"]], say=True) if a.escala == "auto" else x for x in parts]
+    if len({tuple(x["grid"]) for x in parts}) > 1:
+        raise SystemExit("as partes voltaram com pixels de tamanhos diferentes, e os quadros não combinam: gere de novo a que a linha GRADE aponta")
     for x in parts:
         rs = read_gen(g, x, images[x["id"]])[2]
         if any(not r["n"] for r in rs):
@@ -1531,6 +1634,19 @@ def extract_mannequins(g, gen, a):
     if not loop:
         back = g.p("anims", f"{an['id']}_ida_e_volta.gif")
         print(f"gif de ida e volta: {back} (magenta visível: {save_round_trip(frames, back, ms, scale)})")
+    q = g.quadro(an)
+    if q:
+        framed = in_frame(frames, q, anchor)
+        fp = g.p("entrega", f"quadros_{q}", f"{an['id']}.png")
+        os.makedirs(os.path.dirname(fp), exist_ok=True)
+        Image.fromarray(np.concatenate(framed, 1)).save(fp)
+        QH, QW = framed[0].shape[:2]
+        json.dump({"image": os.path.basename(fp), "frameWidth": QW, "frameHeight": QH, "frames": len(framed), "frameDurationMs": ms,
+                   "loop": loop, "anchor": anchor}, open(fp[:-4] + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        sc = max(2, 256 // max(QW, QH))
+        (save_gif(framed, fp[:-4] + ".gif", ms, True, sc) if loop else save_round_trip(framed, fp[:-4] + ".gif", ms, sc))
+        print(f"no quadro do jogo: {fp} ({len(framed)} quadros de {QW}x{QH}), com o GIF e o JSON ao lado"
+              + ("" if (QW, QH) == (q, q) else f"   <- não cabe em {q}x{q}: o quadro ocupa {QW // q}x{QH // q}"))
     print("prévia:", preview(frames, g.p("out", f"{an['id']}_preview.png")))
     if stats:
         far = max(s["far_pct"] for s in stats)
@@ -1593,6 +1709,8 @@ def cmd_pick(a):
     if bad or not want:
         raise SystemExit(f"diga --item com itens desta folha: {', '.join(names)}" + (f" (não são dela: {', '.join(bad)})" if bad else ""))
     image = resolve_attempt(g, gen["id"], a.from_)
+    default_colors(g, a)
+    g.outline(g.raw(gen["id"]) if os.path.exists(g.raw(gen["id"])) else image)
     plan = g.load_plan()
     pgen = next(x for x in plan["gens"] if x["id"] == gen["id"])
     if a.escala == "auto" and not a.snap and not pgen.get("snap") and (pgen.get("lida") or not pgen.get("extracted")):
@@ -1636,6 +1754,7 @@ def cmd_pick(a):
         if not pgen.get("extracted"):
             pgen["escala"], pgen["extracted"], pgen["snap"] = k, True, True
         g.save_plan(plan)
+        frame_items(g, want, k)
         done = [rgba(g.p("items", f"{i}.png")) for i in names if os.path.exists(g.p("items", f"{i}.png"))]
         print("prévia da folha:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
         print("PICK OK")
@@ -1689,6 +1808,7 @@ def cmd_pick(a):
     if not pgen.get("extracted"):
         pgen["escala"], pgen["extracted"] = k, True
     g.save_plan(plan)
+    frame_items(g, want, k)
     done = [rgba(g.p("items", f"{i}.png")) for i in names if os.path.exists(g.p("items", f"{i}.png"))]
     print("prévia da folha:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
     print("PICK OK")
@@ -1722,6 +1842,7 @@ def extract_snapped(g, gen, snapped, k):
         if r["cut"]:
             print(f"{b['id']}: o desenho encosta na borda da área da caixa e pode ter sido cortado")
         done.append(save_snapped_item(g, items[b["id"]], r, k, outline))
+    frame_items(g, [b["id"] for b in gen["boxes"]], k)
     if done:
         print("prévia:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
     if k != 1:
@@ -1788,7 +1909,7 @@ def snap_args(p):
     p.add_argument("--snap", action="store_true",
                    help="folhas de itens: recorta cada item da folha limpa pelo snapper, no pixel que ele achou; já é o"
                         " padrão quando o site desenhou pixel fino (nos outros casos o snapper limpa a imagem na grade da ficha)")
-    p.add_argument("--cores", type=int, default=16, help="quantas cores o snapper usa (padrão 16, como o Pixel Snapper)")
+    p.add_argument("--cores", type=int, help="quantas cores o snapper usa (padrão 16, como o Pixel Snapper, ou 40 num grupo com tamanho)")
     p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="nenhuma",
                    help="prioridade para pixels escuros no voto do snapper (padrão nenhuma: o contorno fica como o site"
                         " desenhou, escolha do usuário em 21/12; media ou forte engrossam o contorno)")
@@ -1816,8 +1937,12 @@ def main():
     p = add("new", cmd_new)
     p.add_argument("--kind", choices=KINDS, default="objeto", help="objeto (no mundo, na vista do jogo) ou icone (inventário)")
     p.add_argument("--view", choices=VIEWS, help="padrão: a do estilo do projeto")
-    p.add_argument("--arch", help="formato dos personagens, para a imagem de acabamento (padrão: o do estilo)")
+    p.add_argument("--size", type=int, choices=sorted(L.POR_LADO), help="o tamanho do jogo, o mesmo do personagem: o quadro de cada PNG final")
+    p.add_argument("--arch", help="o mesmo tamanho pelo nome do formato dos personagens (padrão: o do estilo)")
     add("templates", cmd_templates)
+    p = sub.add_parser("sizes", help="a medida comum de cada objeto em cada tamanho")
+    p.set_defaults(fn=cmd_sizes)
+    p.add_argument("--size", type=int, choices=sorted(L.POR_LADO))
     p = sub.add_parser("mannequin", help="só os manequins de um modelo, para ver o movimento (não precisa de grupo)")
     p.set_defaults(fn=cmd_mannequin)
     p.add_argument("--template", required=True, choices=sorted(M.FAZ))

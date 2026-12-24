@@ -6,7 +6,7 @@
 
 `nb3-objects-beta`
 
-Faz os objetos do mundo e os ícones do inventário, vários numa imagem só. Cada um sai no tamanho que o jogo pede, de 4 a 96 px. Também anima um objeto da folha em 8 quadros, como um baú abrindo.
+Faz os objetos do mundo e os ícones do inventário, vários numa imagem só. Trabalha nos mesmos quatro tamanhos dos personagens: 32, 48, 64 e 128 px. Também anima um objeto da folha em 8 quadros, como um baú abrindo.
 
 <img src="../img/bau_abrindo.gif" width="215" alt="Baú de carvalho abrindo a tampa e fechando de volta">
 
@@ -24,6 +24,21 @@ Anime o baú abrindo.
 Quero 12 ícones de 16 px para o inventário: 4 poções, 4 minérios e 4 comidas.
 ```
 
+## Os quatro tamanhos
+
+Diga o tamanho do seu personagem, e a skill escolhe a medida de cada objeto, o pixel das imagens e o quadro final.
+
+| Tamanho | Baú fechado | Barril | Porta | Baú abrindo |
+|---|---|---|---|---|
+| 32 | 24×20 | 18×24 | 22×32 | 1 imagem |
+| 48 | 30×25 | 22×30 | 30×46 | 1 imagem |
+| 64 | 36×30 | 26×35 | 42×62 | 1 imagem |
+| 128 | 43×36 | 31×42 | 56×104 | 1 imagem |
+
+São medidas de partida; você pode pedir outras, até 128×128.
+
+<img src="../img/bau_abrindo_32.gif" width="192" alt="Baú verde de 32 px abrindo a tampa e fechando de volta"> <img src="../img/bau_abrindo_48.gif" width="192" alt="Baú vermelho de 48 px abrindo a tampa e fechando de volta"> <img src="../img/bau_abrindo_64.gif" width="192" alt="Baú marrom de 64 px com cadeado abrindo a tampa e fechando de volta">
+
 ## Os quatro passos
 
 1. **A folha.** Você vê uma folha de exemplo, recebe a imagem das caixas cinza e o pedido, e cria os seus objetos no Gemini.
@@ -33,7 +48,7 @@ Quero 12 ícones de 16 px para o inventário: 4 poções, 4 minérios e 4 comida
 
 ## O que você recebe
 
-- um PNG por item, com fundo transparente
+- um PNG por item, com fundo transparente, no quadro do jogo (32×32, 48×48, 64×64 ou 128×128)
 - a folha com todos os itens, para aprovar
 - por animação, a tira de 8 quadros, o GIF e um JSON com o tempo; o baú, a porta e a alavanca voltam com os mesmos quadros de trás para a frente
 
@@ -43,7 +58,7 @@ Quero 12 ícones de 16 px para o inventário: 4 poções, 4 minérios e 4 comida
 
 ## O que já foi testado
 
-Folhas de objetos e de ícones, e o baú abrindo em 8 quadros numa imagem só, certo na primeira geração. Fogo, porta, moeda, brilho e alavanca usam o mesmo método, mas ainda não foram testados com imagem do Gemini, nem as animações em duas metades. Por isso ela ainda é beta.
+Folhas de objetos e de ícones, e o baú abrindo em 8 quadros numa imagem só, certo na primeira geração. Esse baú é do tamanho 128. Em 32, 48 e 64 a folha saiu certa na primeira, e o baú também em 32 e 48. O de 64 precisou de uma segunda geração, porque o fecho pulou para cima da tampa; o pedido foi corrigido. Fogo, porta, moeda, brilho e alavanca usam o mesmo método, mas ainda não foram testados com imagem do Gemini, nem as animações em duas metades. Por isso ela ainda é beta.
 
 ## Limites
 
