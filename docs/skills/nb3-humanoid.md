@@ -43,7 +43,15 @@ The left side is a mirror of the right and takes no image. With 8 directions, th
 
 The 4-pose sheet and the diagonal walk, in all 4 sizes, with one character in each. They are the four in the image above.
 
-At 32, 48 and 64 px, the walk request was adjusted by hand: checkered mannequins, with 1 small square per pixel, and the pixel count of each body part. Even so, each character needed one or two corrections in Gemini, such as a hat with bigger pixels than the body or hair that shrank in some frames.
+At 32, 48 and 64 px, the skill now builds the walk request by itself. It measures the approved pose sheet and makes checkered mannequins, with 1 small square per pixel, and a text with the pixel count of each body part. This is what each size took in Gemini:
+
+| Size | Images generated for the walk | Corrections |
+| :- | :- | :- |
+| 32 px | 2: the first one didn't follow the mannequins | none |
+| 48 px | 2: the first one didn't follow the mannequins | 1, for an extra knot on a headband in one frame |
+| 64 px, in two halves | 1 for the first half and 2 for the second, whose first try came out with smaller pixels | 1 per half, for hair that changed shape between frames |
+
+After the first tries at 32 and 48 px, the request itself was changed. Expect to generate some images twice. The skill checks each one and says when to generate it again or what to correct.
 
 The other directions, running and standing idle have not been through the website yet with the current method.
 
