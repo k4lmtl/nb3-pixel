@@ -1,5 +1,11 @@
 nb3-non-humanoid
 
+Copyright (c) 2026 k4lmtl
+
+O que foi feito para esta skill (código, textos e imagens) está sob a licença MIT, com o texto completo no fim deste
+arquivo. O que veio de outros projetos está apontado abaixo e segue a licença de cada um, com o aviso que deve acompanhar as
+cópias.
+
 SKILL.md, PROMPTS.md, tools/cria.py, tools/rig.py, tools/bonecos.py,
 tools/prompts.py, tools/layout.py, tools/bonecos3d.py (os corpos e as animações), tools/estilo.py, tools/palette.py e tools/doctor.py: escritos para esta skill
 e para as skills nb3-humanoid, nb3-object e nb3-scene.
@@ -32,3 +38,27 @@ cards/bonecos/estilo_humanoide.png: os bonecos de gente da nb3-humanoid nas 4 po
 
 cards/style/criaturas/*.png: as folhas de 4 poses de criaturas originais geradas no site do Gemini pelo autor destas
 skills (21/12/2026), sobre os bonecos acima, guardadas sem mexer nos pixels.
+
+------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 k4lmtl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

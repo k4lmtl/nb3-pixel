@@ -4,5 +4,6 @@
   "description": "Skills de pixel art para jogos com o site grátis do Gemini (Nano Banana): direção de arte (nb3-bible), personagens animados (nb3-humanoid), qualquer outra ação deles (nb3-complement), criaturas (nb3-non-humanoid), objetos e itens (nb3-object) e cenário (nb3-scene), e efeitos e partículas (nb3-particle) e mapas de luz e volume (nb3-light) feitos por código, com um arquivo de estilo do projeto em comum.",
   "author": { "name": "k4lmtl" },
   "repository": "https://github.com/k4lmtl/nb3-pixel",
+  "license": "MIT",
   "keywords": ["pixel-art", "sprites", "gemini", "nano-banana", "normal-map", "gamedev"]
 }

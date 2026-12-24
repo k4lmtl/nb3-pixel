@@ -1,30 +1,21 @@
-nb3-pixel
+MIT License
 
-Each skill has its own license, which applies to the files in its folder and says where each part came from:
+Copyright (c) 2026 k4lmtl
 
-- skills/nb3-bible/LICENSE
-- skills/nb3-complement/LICENSE
-- skills/nb3-humanoid/LICENSE
-- skills/nb3-light/LICENSE
-- skills/nb3-non-humanoid/LICENSE
-- skills/nb3-object/LICENSE
-- skills/nb3-particle/LICENSE
-- skills/nb3-scene/LICENSE
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-What came from elsewhere:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-- from the nb3-pixel-character-craft skill (https://github.com/cayden970207/nb3-pixel-character-craft): the reference
-  puppets in skills/nb3-humanoid/cards/, under CC0 1.0 (public domain), and the tools adapted from it, under the MIT
-  license. The full notice is in skills/nb3-humanoid/tools/nb3/LICENSE and in the tools/LICENSE-nb3 files of the other
-  skills, and must accompany the copies;
-- from Sprite Fusion Pixel Snapper (https://github.com/Hugo-Dz/spritefusion-pixel-snapper), by Hugo Duprez: tools/snap.py,
-  under the MIT license, with the full notice in the tools/LICENSE-pixel-snapper files, which must accompany the copies.
-
-The finish images in cards/style/ are original works by the author of these skills, generated on the Gemini website; each
-skill's LICENSE says which ones. The rest (SKILL.md, PROMPTS.md, the other tools and scripts/build_zips.py) was written for
-this set.
-
-The images in docs/img/, used in the README and in the docs/ pages, are compositions made with what the skills produced: the
-characters, creatures, objects and the cave are original works by the author of these skills, generated on the Gemini
-website; the effects, light maps and mannequins came from the skills' own code. The walking mannequins come from the CC0
-puppets mentioned above, and the others are drawn by the code adapted from nb3-pixel-character-craft (MIT).
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

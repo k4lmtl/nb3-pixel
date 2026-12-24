@@ -1,5 +1,11 @@
 nb3-particle
 
+Copyright (c) 2026 k4lmtl
+
+O que foi feito para esta skill (código, textos e imagens) está sob a licença MIT, com o texto completo no fim deste
+arquivo. O que veio de outros projetos está apontado abaixo e segue a licença de cada um, com o aviso que deve acompanhar as
+cópias.
+
 SKILL.md, DESENHO.md, IMAGEM.md, EFEITOS.md, tools/fx.py, tools/pincel.py, tools/confere.py, tools/efeitos.py, tools/camadas.py,
 tools/cores.py, tools/analise.py, tools/imagem.py, tools/anima.py, tools/gomos.py e tools/vaos.py, e o que está em efeitos/,
 receitas/, quadros/ e modelos/: feitos para esta skill.
@@ -19,3 +25,27 @@ tools/grade.py adapta funções de tools/extract_nb3_strip.py da nb3-pixel-chara
 tools/snap.py é uma porta em Python do Sprite Fusion Pixel Snapper
 (https://github.com/Hugo-Dz/spritefusion-pixel-snapper, src/lib.rs), de Hugo Duprez: licença MIT, com o aviso completo em
 tools/LICENSE-pixel-snapper, que deve acompanhar as cópias.
+
+------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 k4lmtl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

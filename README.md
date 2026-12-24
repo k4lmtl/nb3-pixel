@@ -275,4 +275,4 @@ nb3-pixel would not exist without these projects:
 - **[Sprite Fusion Pixel Snapper](https://github.com/Hugo-Dz/spritefusion-pixel-snapper)**, by Hugo Duprez: the pixel grid cleanup (MIT).
 - **[nb3-pixel-scene-craft](https://github.com/cayden970207/nb3-pixel-scene-craft)**, by cayden970207: method ideas for the scenery, with no code or images copied.
 
-Each skill has its own `LICENSE`, which says where each part came from. The summary is in [LICENSE](LICENSE). The characters, objects and scenery in the images on this page are original, made with the skills themselves.
+The rest of nb3-pixel is under the [MIT license](LICENSE): you can use it, change it and sell what you make with it, as long as copies of the skills keep the copyright notice. Each skill has its own `LICENSE`, which says where each part came from, and the summary is in [CREDITS.md](CREDITS.md). The characters, objects and scenery in the images on this page are original, made with the skills themselves.
