@@ -1,4 +1,4 @@
-"""Ferramentas da skill nb3-objects-beta: objetos e itens em pixel art no site grátis do Gemini (Nano Banana).
+"""Ferramentas da skill nb3-object: objetos e itens em pixel art no site grátis do Gemini (Nano Banana).
 
 Um grupo de objetos mora numa pasta (pixel_objetos/<grupo>/) com ficha.json, plan.json, cards/, raw/, items/,
 anims/ e out/. Os objetos parados saem vários por imagem, cada um numa caixa cinza do tamanho dele; as animações
@@ -64,7 +64,7 @@ def _doctor():
         import snap  # noqa: F401
         return True, "grade, layout, manequins, palette, prompts, snap", ""
 
-    doctor.run("nb3-objects-beta", [("imagens de acabamento", style_images), ("ferramentas", tools),
+    doctor.run("nb3-object", [("imagens de acabamento", style_images), ("ferramentas", tools),
                                 ("estilo do projeto", doctor.style_check)])
 
 

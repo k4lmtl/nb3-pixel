@@ -45,13 +45,13 @@ VAZIO = {"", "-", "—", "…", "...", "?", "a decidir", "(a decidir)", "vazio",
 # campos da tabela Estilo: os que vão para o pixel_estilo.json e os que ficam só na bible
 NO_JSON = ("arch", "view", "tile", "palette", "light", "outline", "shading", "palette_hex", "anchor")
 SO_BIBLE = {"direcoes": ("4", "8", "2"), "quadros": ("4", "8"), "luz_do_jogo": ("sim", "não")}
-FACA = {"nb3-humanoid": "walk.py", "nb3-non-humanoid": "cria.py", "nb3-objects-beta": "obj.py", "nb3-scene": "cena.py",
+FACA = {"nb3-humanoid": "walk.py", "nb3-non-humanoid": "cria.py", "nb3-object": "obj.py", "nb3-scene": "cena.py",
         "nb3-complement": "comp.py", "nb3-particle": "fx.py", "nb3-light": "luz.py"}
 # skills que mudaram de nome: uma bible escrita antes continua valendo
-NOMES_ANTIGOS = {"nb3-objects": "nb3-objects-beta"}
+NOMES_ANTIGOS = {"nb3-objects": "nb3-object", "nb3-objects-beta": "nb3-object"}
 # opções que a coluna Opções pode levar, por skill (as do comando que cria a arte)
 FLAGS = {"nb3-humanoid": {"--arch", "--view"}, "nb3-non-humanoid": {"--body", "--tipo", "--size", "--view"},
-         "nb3-objects-beta": {"--kind", "--view", "--arch"}, "nb3-scene": {"--tile", "--view", "liso"},
+         "nb3-object": {"--kind", "--view", "--arch"}, "nb3-scene": {"--tile", "--view", "liso"},
          "nb3-complement": {"--frames", "--dirs"}, "nb3-light": {"--faces", "--strength"},
          "nb3-particle": {"--from", "--colors", "--frames", "--size", "--lock"}}
 ESTADOS = ("feito", "falta", "futuro", "sugestão")
@@ -281,11 +281,11 @@ def feitas(jogo):
         for pad, sk in ((r"(?:^|/)pixel_chars/([^/]+)/out/\1_(\w+)\.png$", "nb3-humanoid"),
                         (r"(?:^|/)pixel_chars/([^/]+)/acoes/([^/]+)/out/[^/]+\.png$", "nb3-complement"),
                         (r"(?:^|/)pixel_criaturas/([^/]+)/out/\1_(\w+)\.png$", "nb3-non-humanoid"),
-                        (r"(?:^|/)pixel_objetos/[^/]+/(?:items|anims)/([^/]+)\.png$", "nb3-objects-beta"),
+                        (r"(?:^|/)pixel_objetos/[^/]+/(?:items|anims)/([^/]+)\.png$", "nb3-object"),
                         (r"(?:^|/)pixel_cenario/[^/]+/tiles/([^/]+)\.png$", "nb3-scene"),
                         (r"(?:^|/)pixel_efeitos/([^/]+)/out/\1\.png$", "nb3-particle")):
             m = re.search(pad, r)
-            if m and not r.endswith(("_como_veio.png", "_fina.png")) and os.path.exists(re.sub(r"\.png$", ".meta.json", p)) or m and sk in ("nb3-objects-beta", "nb3-scene"):
+            if m and not r.endswith(("_como_veio.png", "_fina.png")) and os.path.exists(re.sub(r"\.png$", ".meta.json", p)) or m and sk in ("nb3-object", "nb3-scene"):
                 out.append((sk, m.group(1), r))
     return out
 
@@ -627,7 +627,7 @@ def custo(sk, e, fs, acs):
         out["ref1"] = 1
         for x in acs:
             out[x] = min(n, 3) * 2
-    elif sk == "nb3-objects-beta":
+    elif sk == "nb3-object":
         for x in acs:
             out[x] = 1
     elif sk == "nb3-scene":
@@ -672,7 +672,7 @@ def cmd_status(a):
             continue
         fs, _ = opcoes(r.get("opcoes", ""))
         c = custo(sk, e, fs, acoes(x["acao"]))
-        if sk == "nb3-objects-beta":
+        if sk == "nb3-object":
             itens[x["familia"]] = itens.get(x["familia"], 0) + 1
         n = sum(c.values())
         total += n
@@ -683,7 +683,7 @@ def cmd_status(a):
             continue
         det = ", ".join(f"{k} {v}" for k, v in c.items())
         print(f"  {x['nome']}: {sk}, " + ("por código, sem imagem no site" if sk in ("nb3-particle", "nb3-light") or "liso" in fs else
-              "junto na folha do grupo" + (f" + {det}" if det else "") if sk == "nb3-objects-beta" else f"{n} imagens ({det})"))
+              "junto na folha do grupo" + (f" + {det}" if det else "") if sk == "nb3-object" else f"{n} imagens ({det})"))
     for f, n in itens.items():
         total += folhas(n)
         print(f"  folha de {f}: {folhas(n)} {'imagem' if folhas(n) == 1 else 'imagens'} para {n} {'item' if n == 1 else 'itens'}")
@@ -752,7 +752,7 @@ def cmd_brief(a):
             ficha.append('"cycles": ' + json.dumps([c for c in ci if c]))
         if None in ci:
             ficha.append("sem ciclo pronto para: " + ", ".join(q for q, c in zip(acs, ci) if not c))
-    elif sk == "nb3-objects-beta":
+    elif sk == "nb3-object":
         g = f"pixel_objetos/{slug(x['familia'])}"
         kind = fs.pop("--kind", "objeto")
         cmds.append(f"obj.py new --set {g} --kind {kind} " + " ".join(f"{k} {v}" for k, v in fs.items())
@@ -787,14 +787,14 @@ def cmd_brief(a):
         print("na ficha:")
         for f in ficha:
             print("  " + f)
-    if sk in ("nb3-humanoid", "nb3-complement", "nb3-non-humanoid") or sk == "nb3-objects-beta" and acs:
+    if sk in ("nb3-humanoid", "nb3-complement", "nb3-non-humanoid") or sk == "nb3-object" and acs:
         print("ordem: a folha final inteira, pronta e aprovada pelo usuário (approve), antes de qualquer animação")
-    if tam and sk not in ("nb3-objects-beta",):
+    if tam and sk not in ("nb3-object",):
         print("tamanho:", tam)
-    if e.get("luz_do_jogo") == "sim" and kind != "icone" and sk in ("nb3-humanoid", "nb3-non-humanoid", "nb3-objects-beta"):
+    if e.get("luz_do_jogo") == "sim" and kind != "icone" and sk in ("nb3-humanoid", "nb3-non-humanoid", "nb3-object"):
         print("depois de aprovada: luz.py map --sheet <folha> (nb3-light), porque o jogo tem luz")
     c = {} if liso else custo(sk, e, fs, acs)
-    if sk == "nb3-objects-beta":
+    if sk == "nb3-object":
         print("imagens no site: junto na folha do grupo (até 12 itens por imagem)" + (f", mais {sum(c.values())} de animação" if c else ""))
     elif c:
         print(f"imagens no site: {sum(c.values())} ({', '.join(f'{k} {v}' for k, v in c.items())})")
@@ -850,11 +850,11 @@ def cmd_check(a):
             if f not in FLAGS[sk]:
                 falta.append(f"Tamanhos: '{r['tipo']}' usa {f}, que {FACA[sk]} não tem aqui ({', '.join(sorted(FLAGS[sk]))})")
         m = re.search(r"(\d+)\s*[x×]\s*(\d+)", r.get("tamanho", ""))
-        if sk == "nb3-objects-beta":
+        if sk == "nb3-object":
             if not m:
                 falta.append(f"Tamanhos: '{r['tipo']}' sem LARGURAxALTURA")
             elif not all(4 <= int(v) <= 96 for v in m.groups()):
-                falta.append(f"Tamanhos: '{r['tipo']}' com {m.group()}; a nb3-objects-beta vai de 4 a 96")
+                falta.append(f"Tamanhos: '{r['tipo']}' com {m.group()}; a nb3-object vai de 4 a 96")
         if sk == "nb3-non-humanoid":
             if "--body" not in fs:
                 falta.append(f"Tamanhos: '{r['tipo']}' sem --body em Opções (quadrupede, voador, patas ou flutuante)")

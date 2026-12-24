@@ -1,6 +1,6 @@
 ---
 name: nb3-scene
-description: Cenário em pixel art para o jogo gerado no site grátis do Gemini (Nano Banana), com a paleta e o estilo (pixel_estilo.json) que a nb3-humanoid e a nb3-objects-beta também usam. Faz texturas que repetem sem junta no tamanho do tile (chão, parede com papel, lambri e rodapé, teto ou topo das paredes, porta e janela na parede, variações com mancha e desgaste), para tilemap top-down 2D e para paredes e chão de um jogo 3D. Também pinta a cena inteira de um fundo de jogo de lado de uma vez (uma caverna, uma floresta) e a separa em camadas de parallax, com prévia animada e cena Parallax2D do Godot. Use ao pedir chão, parede, piso, teto, tileset, cenário, fundo de fase ou parallax em pixel art com o Nano Banana sem pagar.
+description: Cenário em pixel art para o jogo gerado no site grátis do Gemini (Nano Banana), com a paleta e o estilo (pixel_estilo.json) que a nb3-humanoid e a nb3-object também usam. Faz texturas que repetem sem junta no tamanho do tile (chão, parede com papel, lambri e rodapé, teto ou topo das paredes, porta e janela na parede, variações com mancha e desgaste), para tilemap top-down 2D e para paredes e chão de um jogo 3D. Também pinta a cena inteira de um fundo de jogo de lado de uma vez (uma caverna, uma floresta) e a separa em camadas de parallax, com prévia animada e cena Parallax2D do Godot. Use ao pedir chão, parede, piso, teto, tileset, cenário, fundo de fase ou parallax em pixel art com o Nano Banana sem pagar.
 ---
 
 # Cenário no site grátis do Nano Banana
@@ -21,7 +21,7 @@ Ferramentas: `python <pasta desta skill>/tools/cena.py <comando>` (a pasta onde 
 - **Cômodo de prova:** chão, parede com as peças, topo das paredes e um personagem da nb3-humanoid juntos, para ver a escala e a repetição (`montar`). Com a câmera inclinada de um jogo 3D, o chão e a parede encolhem como na tela do jogo.
 - **Atlas:** todos os tiles numa imagem com um JSON dos retângulos, para o TileSet do Godot (`exportar`).
 - **Cena inteira e parallax:** um fundo de jogo de lado pintado de uma vez, do tamanho de uma tela, e separado em camadas que andam cada uma na sua velocidade (`fundo.py`, em [FUNDO.md](FUNDO.md)).
-- **Não faz:** cenário isométrico (`iso8`), cena top-down pintada inteira (como a nb3-pixel-scene-craft faz com uma maquete 3D), nem móveis e objetos, que são da nb3-objects-beta (tapete, mesa, abajur).
+- **Não faz:** cenário isométrico (`iso8`), cena top-down pintada inteira (como a nb3-pixel-scene-craft faz com uma maquete 3D), nem móveis e objetos, que são da nb3-object (tapete, mesa, abajur).
 
 ## Limites do site, que decidem o método
 
@@ -41,9 +41,9 @@ O `plan` escolhe a grade mais grossa em que a caixa cabe.
 
 ## O estilo do projeto
 
-O mesmo `pixel_estilo.json` da nb3-humanoid e da nb3-objects-beta, lido com o mesmo código (`tools/estilo.py`): o `tile` dá o tamanho do tile em pixels do jogo; a paleta em palavras, os tons de sombra e a paleta travada (`palette_hex`) vão para o cenário; a luz vai só com `"luz": "estilo"` na ficha. `cena.py style` mostra o estilo achado e `--new`, `--palette-from` e `--anchor` funcionam como nas outras skills.
+O mesmo `pixel_estilo.json` da nb3-humanoid e da nb3-object, lido com o mesmo código (`tools/estilo.py`): o `tile` dá o tamanho do tile em pixels do jogo; a paleta em palavras, os tons de sombra e a paleta travada (`palette_hex`) vão para o cenário; a luz vai só com `"luz": "estilo"` na ficha. `cena.py style` mostra o estilo achado e `--new`, `--palette-from` e `--anchor` funcionam como nas outras skills.
 
-A Imagem 1 da amostra dá só o visual (tamanho do pixel, escuro das linhas, sombreado, cores): `look` na ficha (uma imagem aprovada do projeto, como uma folha de objetos da nb3-objects-beta), senão a âncora do estilo, senão a imagem de acabamento do formato dos personagens, com objetos de exemplo. O prompt manda não copiar nada dela. Num projeto que já tem objetos aprovados, ponha uma folha deles em `look`: é o que mais aproxima o cenário do resto.
+A Imagem 1 da amostra dá só o visual (tamanho do pixel, escuro das linhas, sombreado, cores): `look` na ficha (uma imagem aprovada do projeto, como uma folha de objetos da nb3-object), senão a âncora do estilo, senão a imagem de acabamento do formato dos personagens, com objetos de exemplo. O prompt manda não copiar nada dela. Num projeto que já tem objetos aprovados, ponha uma folha deles em `look`: é o que mais aproxima o cenário do resto.
 
 ## Entrega de cada geração
 

@@ -1,6 +1,6 @@
 ---
 name: nb3-bible
-description: "Direção de arte do jogo para o conjunto nb3: estuda o projeto, define com o usuário a escala, a câmera, a paleta, a luz, o contorno e a cor de cada função, levanta que artes faltam e quantas imagens cada uma custa, e grava tudo em docs/art-bible.md e no pixel_estilo.json, que as skills nb3-humanoid, nb3-non-humanoid, nb3-objects-beta, nb3-scene, nb3-complement, nb3-particle e nb3-light leem. É opcional: cada uma funciona sem ela. Use ao pedir art bible, direção de arte, estilo visual do jogo, lista das artes que faltam ou revisão do visual num projeto que usa ou vai usar as skills nb3. Não desenha: quem faz a arte são as outras. Para um projeto que gera arte no PixelLab, use a pixellab-art-bible; as duas podem dividir o mesmo arquivo."
+description: "Direção de arte do jogo para o conjunto nb3: estuda o projeto, define com o usuário a escala, a câmera, a paleta, a luz, o contorno e a cor de cada função, levanta que artes faltam e quantas imagens cada uma custa, e grava tudo em docs/art-bible.md e no pixel_estilo.json, que as skills nb3-humanoid, nb3-non-humanoid, nb3-object, nb3-scene, nb3-complement, nb3-particle e nb3-light leem. É opcional: cada uma funciona sem ela. Use ao pedir art bible, direção de arte, estilo visual do jogo, lista das artes que faltam ou revisão do visual num projeto que usa ou vai usar as skills nb3. Não desenha: quem faz a arte são as outras. Para um projeto que gera arte no PixelLab, use a pixellab-art-bible; as duas podem dividir o mesmo arquivo."
 ---
 
 # Art bible do conjunto nb3
@@ -72,7 +72,7 @@ De 5 a 8 por rodada, numeradas: o momento do jogo (com fonte), a intenção, se 
 | Skill | Imagens no site, se nenhuma for refeita |
 |---|---|
 | nb3-particle, nb3-light | nenhuma: é código |
-| nb3-objects-beta | 1 para até 12 itens, mais 1 por animação |
+| nb3-object | 1 para até 12 itens, mais 1 por animação |
 | nb3-humanoid | 1 (a folha de 4 poses), mais, por ciclo, 1 por direção; 2 no `studio_64` e no `heroic_128`. Direções que se geram: 3 no top-down de 4, 5 no de 8 e no isométrico. Andar em 4 lados: 7 no `studio_64` e no `heroic_128`, 4 no `chibi_32` e no `cozy_48`. Não faz a vista de lado |
 | nb3-complement | por ação (pular também), 1 por direção; 2 no `studio_64` e no `heroic_128` com 8 quadros (no `heroic_128`, 3 ou 4 numa ação larga, como um golpe de espada: `comp.py mannequin` diz o número certo). Não faz a vista de lado |
 | nb3-non-humanoid | 1 (a folha de poses, `ref1`), mais 2 por direção em cada ciclo: 6 no top-down, 2 de lado |
@@ -95,7 +95,7 @@ Aceita entra no inventário como `falta`, com a intenção; adiada, como `sugest
 ## Aprender
 
 - **Aprovada:** marque `feito`, com o arquivo. Na primeira arte aprovada do jogo, ofereça-a como âncora e paleta do projeto.
-- **Rejeitada:** pergunte o motivo em uma linha, se ele não disse, e escreva em Lições a regra que evita aquilo ("nb3-objects-beta: `rusty` deixa o lampião laranja demais em 16 px; use `dull iron`").
+- **Rejeitada:** pergunte o motivo em uma linha, se ele não disse, e escreva em Lições a regra que evita aquilo ("nb3-object: `rusty` deixa o lampião laranja demais em 16 px; use `dull iron`").
 - As outras skills não escrevem na bible. O `check` acha a arte que elas fizeram depois e que ainda não está no inventário.
 
 ## Revisar

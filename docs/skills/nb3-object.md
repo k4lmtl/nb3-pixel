@@ -2,9 +2,9 @@
 
 [← Voltar ao início](../../README.md) · [Todas as skills](README.md)
 
-<img src="../img/nb3-objects-beta.gif" width="480" alt="Ícones de espada, escudo, moeda girando, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção">
+<img src="../img/nb3-object.gif" width="480" alt="Ícones de espada, escudo, moeda girando, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção">
 
-`nb3-objects-beta`
+`nb3-object`
 
 Faz os objetos do mundo e os ícones do inventário, vários numa imagem só. Trabalha nos mesmos quatro tamanhos dos personagens: 32, 48, 64 e 128 px. Também anima um objeto da folha em 8 quadros, como um baú abrindo.
 
@@ -73,4 +73,4 @@ Folhas de objetos e de ícones, e o baú abrindo em 8 quadros numa imagem só, c
 
 ## Detalhes
 
-[`SKILL.md`](../../skills/nb3-objects-beta/SKILL.md) tem o método, e [`PROMPTS.md`](../../skills/nb3-objects-beta/PROMPTS.md) explica a ficha dos itens. Os pedidos completos do baú e da moeda estão em [`cards/exemplos`](../../skills/nb3-objects-beta/cards/exemplos).
+[`SKILL.md`](../../skills/nb3-object/SKILL.md) tem o método, e [`PROMPTS.md`](../../skills/nb3-object/PROMPTS.md) explica a ficha dos itens. Os pedidos completos do baú e da moeda estão em [`cards/exemplos`](../../skills/nb3-object/cards/exemplos).

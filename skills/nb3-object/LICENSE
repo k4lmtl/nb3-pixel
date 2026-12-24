@@ -1,4 +1,4 @@
-nb3-objects-beta
+nb3-object
 
 SKILL.md, PROMPTS.md, tools/obj.py, tools/prompts.py, tools/layout.py, tools/manequins.py, tools/estilo.py e
 tools/palette.py: escritos para esta skill e para a nb3-humanoid.

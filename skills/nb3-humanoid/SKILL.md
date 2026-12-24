@@ -20,7 +20,7 @@ Ferramentas: `python <pasta desta skill>/tools/walk.py <comando>` (a pasta onde 
 
 ## O estilo do projeto
 
-`pixel_estilo.json`, na pasta do jogo ou numa pasta acima, guarda o que todo personagem e objeto do projeto tem em comum: formato e vista, paleta em palavras, luz (`top-left`, `top-right`, `top`, `front`), contorno (`dark`, `black`, `selective`), tons de sombra, a paleta travada do projeto (`palette_hex`) e a imagem âncora (`anchor`, o visual aprovado). A skill nb3-objects-beta lê o mesmo arquivo, com o mesmo código (`tools/estilo.py`). Sem estilo, tudo sai como antes.
+`pixel_estilo.json`, na pasta do jogo ou numa pasta acima, guarda o que todo personagem e objeto do projeto tem em comum: formato e vista, paleta em palavras, luz (`top-left`, `top-right`, `top`, `front`), contorno (`dark`, `black`, `selective`), tons de sombra, a paleta travada do projeto (`palette_hex`) e a imagem âncora (`anchor`, o visual aprovado). A skill nb3-object lê o mesmo arquivo, com o mesmo código (`tools/estilo.py`). Sem estilo, tudo sai como antes.
 
 - `walk.py style` mostra o estilo achado a partir da pasta atual (`--from <pasta>` para outra).
 - `walk.py style --new <pasta do jogo> --arch <formato> --view <vista>` cria um. Edite os textos à mão depois.

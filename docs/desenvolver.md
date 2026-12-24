@@ -14,7 +14,7 @@ nb3-pixel/
 │   ├── nb3-humanoid/      SKILL.md, PROMPTS.md, cards/, tools/
 │   ├── nb3-complement/    SKILL.md, ACOES.md, PROMPTS.md, acoes/, cards/, tools/
 │   ├── nb3-non-humanoid/  SKILL.md, PROMPTS.md, cards/, tools/
-│   ├── nb3-objects-beta/  SKILL.md, PROMPTS.md, cards/, tools/
+│   ├── nb3-object/        SKILL.md, PROMPTS.md, cards/, tools/
 │   ├── nb3-scene/         SKILL.md, PROMPTS.md, FUNDO.md, cards/, tools/
 │   ├── nb3-particle/      SKILL.md, DESENHO.md, IMAGEM.md, EFEITOS.md, quadros/, modelos/, exemplos/, tools/
 │   └── nb3-light/         SKILL.md, GODOT.md, godot/, exemplos/, tools/

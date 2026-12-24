@@ -2,7 +2,7 @@ nb3-complement
 
 SKILL.md, ACOES.md, PROMPTS.md, tools/comp.py, tools/acoes.py, tools/formats.py, tools/prompts.py, tools/estilo.py,
 tools/palette.py, tools/conserto.py e tools/doctor.py, e as ações de acoes/*.json: escritos para esta skill e para as skills nb3-humanoid,
-nb3-non-humanoid, nb3-objects-beta e nb3-scene.
+nb3-non-humanoid, nb3-object e nb3-scene.
 
 tools/manequim.py adapta tools/build_mannequin_library.py da nb3-pixel-character-craft
 (https://github.com/cayden970207/nb3-pixel-character-craft): as proporções dos corpos chibi_32, cozy_48, studio_64 e

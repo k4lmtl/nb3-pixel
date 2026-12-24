@@ -2,7 +2,7 @@ nb3-non-humanoid
 
 SKILL.md, PROMPTS.md, tools/cria.py, tools/rig.py, tools/bonecos.py,
 tools/prompts.py, tools/layout.py, tools/bonecos3d.py (os corpos e as animações), tools/estilo.py, tools/palette.py e tools/doctor.py: escritos para esta skill
-e para as skills nb3-humanoid, nb3-objects-beta e nb3-scene.
+e para as skills nb3-humanoid, nb3-object e nb3-scene.
 
 cards/style/*.png (as imagens de acabamento: um personagem de exemplo em cada tamanho; lado.png é o de 48 px de perfil):
 personagens originais do autor destas skills, gerados no site do Gemini, os mesmos da nb3-humanoid.

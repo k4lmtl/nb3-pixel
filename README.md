@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <sub>Personagem da nb3-humanoid, objetos da nb3-objects-beta, caverna da nb3-scene e portal da nb3-particle.</sub>
+  <sub>Personagem da nb3-humanoid, objetos da nb3-object, caverna da nb3-scene e portal da nb3-particle.</sub>
 </p>
 
 <p align="center">
@@ -48,8 +48,8 @@ Toque numa imagem para abrir a página da skill.
       Bichos, monstros e fantasmas, com ataque, dano e morte.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/skills/nb3-objects-beta.md"><img src="docs/img/nb3-objects-beta.gif" width="100%" alt="Ícones de espada, escudo, moeda girando, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção"></a><br>
-      <strong><a href="docs/skills/nb3-objects-beta.md">Objetos e ícones</a></strong> · <code>nb3-objects-beta</code> (beta)<br>
+      <a href="docs/skills/nb3-object.md"><img src="docs/img/nb3-object.gif" width="100%" alt="Ícones de espada, escudo, moeda girando, chave, diamante e pergaminho, e objetos: tocha acesa, barril, baú abrindo e fechando, vaso e poção"></a><br>
+      <strong><a href="docs/skills/nb3-object.md">Objetos e ícones</a></strong> · <code>nb3-object</code> (beta)<br>
       Até 12 itens numa imagem só, e animações curtas.
     </td>
   </tr>
@@ -88,7 +88,7 @@ Você não precisa decorar os nomes: descreva o que quer, e o Claude escolhe. A 
 | um personagem que anda | `nb3-humanoid` | 1 folha de poses, mais 3 a 6 para andar em 4 lados |
 | esse personagem lutando, pescando, sentado | `nb3-complement` | 1 ou 2 por direção; até 4 em 128 px com arma comprida |
 | um bicho, um monstro ou um fantasma | `nb3-non-humanoid` | 1 folha de poses, mais 6 por animação, ou 2 em jogo de lado |
-| um baú, uma poção, ícones de inventário | `nb3-objects-beta` | 1 para até 12 itens, mais 1 por animação |
+| um baú, uma poção, ícones de inventário | `nb3-object` | 1 para até 12 itens, mais 1 por animação |
 | chão, parede ou fundo de fase | `nb3-scene` | 1 por superfície, mais 1 para as variações; 5 para um fundo de 4 camadas |
 | fogo, magia, explosão, portal | `nb3-particle` | nenhuma |
 | que a luz do jogo dê volume ao sprite | `nb3-light` | nenhuma |
@@ -205,7 +205,7 @@ O conjunto é novo. Esta tabela diz o que já passou pelo site do Gemini de verd
 | `nb3-humanoid` | folha de 4 poses e andar na diagonal, em 32, 48, 64 e 128 px | as outras direções, correr e ficar parado |
 | `nb3-complement` | brindar em 64 px; acenar na diagonal em 128 px | as outras ações no personagem (os 31 manequins já saem prontos) |
 | `nb3-non-humanoid` | folha de 4 poses das 11 criaturas de exemplo; mover de lado de raposa, gavião, aranha e slime, com a folha inteira | as outras animações e direções com a folha inteira |
-| `nb3-objects-beta` | folhas de objetos e de ícones, e o baú abrindo em 8 quadros, em 32, 48, 64 e 128, e a tocha acesa em 128 | os outros quatro modelos de animação; por isso ainda é **beta** |
+| `nb3-object` | folhas de objetos e de ícones, e o baú abrindo em 8 quadros, em 32, 48, 64 e 128, e a tocha acesa em 128 | os outros quatro modelos de animação; por isso ainda é **beta** |
 | `nb3-scene` | chão e parede com variações; caverna com 4 camadas de parallax | telas de outros tamanhos |
 | `nb3-particle` | os 15 efeitos, que saem iguais aos exemplos | efeitos novos variam: olhe os quadros antes de usar |
 | `nb3-light` | Godot 4.6.3, em 2D e em 3D, no renderizador Compatibility | os renderizadores Forward+ e Mobile; outros motores |

@@ -91,7 +91,7 @@ Os nove primeiros campos abaixo vão para o `pixel_estilo.json` com `bible.py ap
 |---|---|---|
 | nb3-humanoid | sai do `arch` | `--arch`, `--view`, só para fugir do estilo |
 | nb3-non-humanoid | `LxA`, de 16 a 96; vazio usa o do boneco | `--body quadrupede\|voador\|patas\|flutuante` (obrigatório), `--tipo` |
-| nb3-objects-beta | `LxA`, de 4 a 96 | `--kind objeto\|icone` |
+| nb3-object | `LxA`, de 4 a 96 | `--kind objeto\|icone` |
 | nb3-scene | `LxA` do tile ou da parede | `--tile`; a palavra `liso` numa superfície de uma cor só |
 | nb3-complement | sai do personagem | `--frames`, `--dirs` |
 | nb3-particle | o lado maior; vazio usa o tamanho comum | `--from <pronto>`, `--colors <rampa>` |

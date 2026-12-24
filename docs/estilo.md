@@ -22,7 +22,7 @@ Cada skill funciona sozinha, e dá para começar por qualquer uma. Para um jogo 
 1. **Direção de arte**, se quiser decidir tudo antes, com a [`nb3-bible`](skills/nb3-bible.md).
 2. **O primeiro personagem**, com a [`nb3-humanoid`](skills/nb3-humanoid.md). Quando você aprova a folha de poses, a skill oferece guardar a paleta e o visual dele no estilo.
 3. **Os outros personagens e as criaturas**, que herdam esse estilo. As ações especiais vêm da [`nb3-complement`](skills/nb3-complement.md), sem refazer a folha de poses.
-4. **Objetos e ícones**, com a [`nb3-objects-beta`](skills/nb3-objects-beta.md). Se o jogo começa por eles, é ela que cria o estilo.
+4. **Objetos e ícones**, com a [`nb3-object`](skills/nb3-object.md). Se o jogo começa por eles, é ela que cria o estilo.
 5. **Cenário**, com a [`nb3-scene`](skills/nb3-scene.md). Uma folha de objetos aprovada ajuda a deixar o chão e as paredes parecidos com o resto.
 6. **Efeitos**, com a [`nb3-particle`](skills/nb3-particle.md): a magia, o golpe, a poeira do pouso.
 7. **Luz**, com a [`nb3-light`](skills/nb3-light.md), se o jogo tem luzes de verdade.
@@ -39,7 +39,7 @@ O Claude roda estes comandos por você. Eles ficam aqui para quem quer mexer dir
 | `nb3-humanoid` | `walk.py style` |
 | `nb3-complement` | `comp.py style` |
 | `nb3-non-humanoid` | `cria.py style` |
-| `nb3-objects-beta` | `obj.py style` |
+| `nb3-object` | `obj.py style` |
 | `nb3-scene` | `cena.py style` |
 | `nb3-particle` | `fx.py style` |
 | `nb3-bible` | `bible.py style` |

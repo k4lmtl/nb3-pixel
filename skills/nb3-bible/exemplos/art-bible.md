@@ -54,9 +54,9 @@ chunky rounded shapes, worn oak wood, cold blue-grey stone, dull iron bands, glo
 | Gente | nb3-humanoid | 32x32 | | o `arch` |
 | Criatura | nb3-non-humanoid | 36x47 | --body voador --tipo morcego | cabe entre duas paredes de 3 tiles |
 | Slime de musgo | nb3-non-humanoid | 24x20 | --body flutuante | menor que o minerador, para não assustar |
-| Objeto da mina | nb3-objects-beta | 16x16 | --kind objeto | 1 tile |
-| Lampião de parede | nb3-objects-beta | 16x24 | --kind objeto | mais alto que largo, mais baixo que o minerador |
-| Item | nb3-objects-beta | 16x16 | --kind icone | o quadro do inventário |
+| Objeto da mina | nb3-object | 16x16 | --kind objeto | 1 tile |
+| Lampião de parede | nb3-object | 16x24 | --kind objeto | mais alto que largo, mais baixo que o minerador |
+| Item | nb3-object | 16x16 | --kind icone | o quadro do inventário |
 | Cenário | nb3-scene | 16x16 | | o tile |
 | Topo da parede | nb3-scene | 16x16 | liso | quase preto, para a sala recortar |
 | Efeito | nb3-particle | 48 | --from impacto --colors poeira | 1,5 minerador |

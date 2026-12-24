@@ -38,7 +38,7 @@ Chão de madeira e parede de papel com lambri, com porta, janela e manchas, e a 
 ## Limites
 
 - Não faz cenário isométrico, nem uma cena vista de cima pintada inteira.
-- Móveis e objetos ficam com a [`nb3-objects-beta`](nb3-objects-beta.md).
+- Móveis e objetos ficam com a [`nb3-object`](nb3-object.md).
 - O tamanho recomendado para a tela do fundo é 256×144, perto do máximo. Num jogo maior, amplie no motor.
 - A cena pronta do Godot pede a versão 4.3 ou mais nova. Em outro motor, o JSON diz a ordem e a velocidade de cada camada.
 

@@ -90,4 +90,4 @@ Outro qualquer, descrito por peças ao longo do eixo dele (distâncias a partir 
 - **Gesto que passa duas vezes pelo mesmo lugar custa metade.** Se os quadros 5 a 8 são iguais aos 1 a 4 (acenar), a segunda imagem não se gera: o `plan` avisa e o `extract` copia.
 - **Deitado.** Vire o rosto para quem olha (`cabeca_gira` de -40 a -55), apoie um braço no chão, ao lado do corpo, e mova só o tronco, com `folego`. Braço que sobe sozinho parece aceno, não respiração.
 - **Repetir é voltar.** Não ponha a chave final igual à primeira: o quadro 8 já é o caminho de volta ao 1.
-- **Cadeira e mesa não existem.** `sentado` e `mesa` só dão a pose; se o usuário pedir o móvel, ele é um objeto do jogo (nb3-objects-beta).
+- **Cadeira e mesa não existem.** `sentado` e `mesa` só dão a pose; se o usuário pedir o móvel, ele é um objeto do jogo (nb3-object).

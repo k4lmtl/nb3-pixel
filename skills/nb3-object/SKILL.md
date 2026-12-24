@@ -1,5 +1,5 @@
 ---
-name: nb3-objects-beta
+name: nb3-object
 description: Objetos e itens em pixel art para o jogo (baú, barril, tocha, poção, ícones de inventário) gerados no site grátis do Gemini (Nano Banana), vários numa imagem só, e animações de 8 quadros de um objeto (baú abrindo, tocha acesa, porta, moeda girando, brilho, alavanca) com manequins cinza como guia, em 32, 48, 64 ou 128 px. Extrai cada item no tamanho certo e com a paleta do projeto, e herda a luz, o contorno e as cores do arquivo de estilo (pixel_estilo.json) que os personagens da nb3-humanoid também usam. Use ao pedir objetos, itens, ícones ou props em pixel art com o Nano Banana sem pagar.
 ---
 
