@@ -314,17 +314,31 @@ def _m_bau(d, fr):
 def _m_fogo(d, fr):
     A = _alturas(fr)
     c = d["curto"]
-    alto = ["tall and narrow, its tip leaning a little to the {l}", "the tallest, its tip leaning to the {l}", "tall, its tip almost straight",
-            "tall, its tip starting to lean to the {r}", "of medium height, its tip leaning to the {r}", "short and wide, its tip leaning to the {r}",
-            "the shortest and widest, its tip leaning to the {r}", "of medium height, its tip coming back toward the {l}"]
+    from manequins import MOVE, CLARO
+    import numpy as np
+    ponta, cham = [], []
+    for f in fr:                      # para onde a ponta cai e a altura da chama, lidas do próprio manequim
+        m = np.isin(f, (MOVE, CLARO))
+        y = np.flatnonzero(m.any(1))
+        ponta.append(float(np.flatnonzero(m[y[0]]).mean() - np.flatnonzero(m[y[-1] - 1]).mean()))
+        cham.append(int(y[-1] - y[0] + 1))
+
+    def cai(v):
+        lado = "LEFT" if v < 0 else "RIGHT"
+        return "its tip almost straight up" if abs(v) < .8 else f"its tip leaning {'a little ' if abs(v) < 2 else ''}to the {lado}"
+
+    def porte(i):
+        return ("at its TALLEST" if cham[i] == max(cham) else "at its SHORTEST and widest" if cham[i] == min(cham)
+                else "growing" if cham[i] < cham[(i + 1) % 8] else "shrinking" if cham[i] < cham[i - 1] else "tall")
     return {
+        "contorno": "The HOLDER has its 1-block closed dark outline; the FLAME keeps the soft edge it has in Image 1, with NO dark outline.",
         "acao": "is burning", "conta": [f"the whole {c} is {d['w']} wide and {min(A)} to {max(A)} tall, flame included. Outline 1."],
         "junto": "The flame uses blocks as big as the ones of the holder.", "lugares": "places, sizes and flame shapes",
         "tons": ["lightest grey = the HOLDER, which never moves; medium grey = the outer flame; white = the bright core of the flame."],
         "movimento": "the flame sways like a wave that climbs from its base to its tip",
-        "quadros": [f"the flame is {t.format(l='left', r='right')}. {h} blocks tall in all." for t, h in zip(alto, A)],
-        "fixo": f"The HOLDER (everything below the flame) is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.",
-        "extra": ["THE FLAME keeps the same few flat colors in every frame, darker outside and brightest in the core, and its base stays on the holder. ZERO loose sparks, ZERO smoke, ZERO glow on the background."],
+        "quadros": [f"the flame is {porte(i)}, {cai(ponta[i])}. The flame alone is {cham[i]} blocks tall; the whole {c}, {A[i]}." for i in range(8)],
+        "fixo": f"The HOLDER (everything that is not the flame) is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.",
+        "extra": ["THE FLAME keeps the same few flat colors in every frame, darker outside and brightest in the core, and its base stays on the holder. ZERO loose sparks, not even the ones of Image 1, ZERO smoke, ZERO glow on the background."],
         "so_mexe": "Only the flame moves.",
         "avanca": "sways", "avanco": "The flame sways little by little", "metades": None, "meio": None, "volta": None,
     }
@@ -553,7 +567,7 @@ SAME {c.upper()} IN ALL 8 FRAMES OF THE ANIMATION:
 - {t['fixo']}
 {corpo('- ' + x for x in t['extra'])}
 - {t['so_mexe']}
-- Use only the flat colors of Image 1. {contorno} all the way around. {luz}
+- Use only the flat colors of Image 1. {t.get("contorno") or contorno + " all the way around."} {luz}
 
 ORDER:
 {corpo(ordem)}

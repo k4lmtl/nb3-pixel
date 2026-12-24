@@ -8,7 +8,7 @@
 
 Faz os objetos do mundo e os ícones do inventário, vários numa imagem só. Trabalha nos mesmos quatro tamanhos dos personagens: 32, 48, 64 e 128 px. Também anima um objeto da folha em 8 quadros, como um baú abrindo.
 
-<img src="../img/bau_abrindo.gif" width="215" alt="Baú de carvalho abrindo a tampa e fechando de volta">
+<img src="../img/bau_abrindo.gif" width="215" alt="Baú de carvalho abrindo a tampa e fechando de volta"> <img src="../img/tocha_acesa.gif" width="75" alt="Tocha de ferro acesa, com a chama balançando">
 
 ## O que pedir
 
@@ -58,7 +58,7 @@ São medidas de partida; você pode pedir outras, até 128×128.
 
 ## O que já foi testado
 
-Folhas de objetos e de ícones, e o baú abrindo em 8 quadros numa imagem só, certo na primeira geração. Esse baú é do tamanho 128. Em 32, 48 e 64 a folha saiu certa na primeira, e o baú também em 32 e 48. O de 64 precisou de uma segunda geração, porque o fecho pulou para cima da tampa; o pedido foi corrigido. Fogo, porta, moeda, brilho e alavanca usam o mesmo método, mas ainda não foram testados com imagem do Gemini, nem as animações em duas metades. Por isso ela ainda é beta.
+Folhas de objetos e de ícones, e o baú abrindo em 8 quadros numa imagem só, certo na primeira geração. Esse baú é do tamanho 128. Em 32, 48 e 64 a folha saiu certa na primeira, e o baú também em 32 e 48. O de 64 precisou de uma segunda geração, porque o fecho pulou para cima da tampa; o pedido foi corrigido. A tocha acesa saiu certa na primeira, no tamanho 128. Porta, moeda, brilho e alavanca usam o mesmo método, mas ainda não foram testados com imagem do Gemini, nem as animações em duas metades. Por isso ela ainda é beta.
 
 ## Limites
 

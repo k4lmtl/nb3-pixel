@@ -136,8 +136,54 @@ def tocha(w, h, chama):
     return a
 
 
-def fogo(k, w, h, forma=None, chama=None, **_):
-    """forma: a silhueta do objeto da folha; dela vem o suporte. chama: quantas linhas, de cima, são da chama."""
+def maior_parte(m):
+    """O maior pedaço ligado de uma máscara (vizinhança de 4)."""
+    from grade import components
+    lab, n = components(m)
+    return lab == int(np.argmax(n)) if len(n) > 1 else m
+
+
+def separa_chama(px, chama=None):
+    """O desenho de um objeto aceso (RGBA), dividido pela cor: (desenho sem as faíscas soltas, máscara da chama), ou o mesmo
+    desenho e None se a chama não for de cor quente. chama: quantas linhas, de cima, podem ser dela."""
+    x = px[..., :3].astype(int)
+    limpo = np.where(maior_parte(px[..., 3] > 0)[..., None], px, 0).astype(np.uint8)
+    quente = (limpo[..., 3] > 0) & (x[..., 0] >= 200) & (x[..., 0] - x[..., 2] >= 80)
+    if chama:
+        quente[chama:] = False
+    y0 = int(np.flatnonzero((limpo[..., 3] > 0).any(1))[0])
+    fogo_ = maior_parte(quente)
+    y = np.flatnonzero(fogo_.any(1))
+    if not len(y) or y[0] > y0 + 2 or fogo_.sum() < .05 * (limpo[..., 3] > 0).sum() or y[-1] - y[0] < 3:
+        return px, None
+    ys, xs = np.flatnonzero((limpo[..., 3] > 0).any(1)), np.flatnonzero((limpo[..., 3] > 0).any(0))
+    corte = (slice(ys[0], ys[-1] + 1), slice(xs[0], xs[-1] + 1))
+    return limpo[corte], fogo_[corte]
+
+
+def fogo_da_folha(k, forma, fogo_):
+    """A chama nasce atrás da borda do suporte, que fica inteiro (as garras ao lado da chama também), e ondula."""
+    t, y, x = 2 * math.pi * k / QUADROS, np.flatnonzero(fogo_.any(1)), np.flatnonzero(fogo_.any(0))
+    base, m, larg = int(y[-1]) + 1, (x[0] + x[-1]) / 2, (x[-1] - x[0] + 1) / 2
+    sobra = 4                         # a chama mais alta passa um pouco da que está na folha
+    a = np.pad(contorno(np.where(maior_parte(forma & ~fogo_), FIXO, VAZIO)), ((sobra, 0), (2, 2)))
+    base, m, total = base + sobra, m + 2, base - int(y[0])
+    b, alto = np.zeros_like(a), total * (.95 + .2 * math.sin(t))
+    for parte, l, q0 in ((MOVE, larg, 1.0), (CLARO, larg * .5, .55)):
+        for r in range(int(round(alto * q0))):
+            q, linha = r / (alto * q0), base - 1 - r
+            meia = l * (1 - q) ** .8 * (.8 + .3 * math.sin(math.pi * min(1, q * 1.4 + .25)))
+            cx = m + larg * .5 * q ** 1.2 * math.sin(t - 2.4 * q)
+            if linha >= 0:
+                b[linha, max(0, math.ceil(cx - meia - .3)):min(a.shape[1], math.floor(cx + meia + .3) + 1)] = parte
+    return np.where(a > 0, a, b)      # sem contorno escuro: a chama da folha não tem
+
+
+def fogo(k, w, h, forma=None, chama=None, fogo_da=None, **_):
+    """forma: a silhueta do objeto da folha; dela vem o suporte. fogo_da: a máscara da chama nela. chama: quantas linhas, de
+    cima, são da chama, quando ela não se separa pela cor."""
+    if forma is not None and fogo_da is not None:
+        return fogo_da_folha(k, forma, fogo_da)
     chama = chama or max(4, int(round(h * .38)))
     t = 2 * math.pi * k / QUADROS
     if forma is not None:

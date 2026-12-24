@@ -413,26 +413,37 @@ def make_gen(gid, gtype, members, sizes, one_row, plain, **extra):
     return g
 
 
-def item_shape(g, iid):
-    """A silhueta do item como está na folha, no pixel em que o site a desenhou (máscara), ou None sem folha nem item."""
+def item_pixels(g, iid):
+    """O item como está na folha, no pixel em que o site o desenhou (RGBA, cortado rente), ou None sem folha nem item."""
     src = sheet_of(g, iid)
     if src and src.get("escala", 1) == 1 and iid not in (src.get("picked") or {}):
         sg = at_drawn_grid(src, g.raw(src["id"]))
         for r in read_gen(g, sg, g.raw(src["id"]))[2]:
             if r["box"]["id"] == iid and r["n"]:
-                x0, y0, x1, y1 = r["bbox"]
-                return r["mask"][y0:y1, x0:x1]
+                return content_image(r)
     path = g.p("items", f"{iid}.png")
     if not os.path.exists(path):
         return None
-    m = rgba(path)[..., 3] > 0
+    px = rgba(path)
+    m = px[..., 3] > 0
     y, x = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
-    return m[y[0]:y[-1] + 1, x[0]:x[-1] + 1] if len(y) else None
+    return px[y[0]:y[-1] + 1, x[0]:x[-1] + 1] if len(y) else None
+
+
+def item_shape(g, an):
+    """(a silhueta do objeto da animação na folha, a máscara da chama dele num objeto aceso), ou (None, None)."""
+    px = item_pixels(g, an["item"]) if an.get("item") else None
+    if px is None:
+        return None, None
+    fire = None
+    if an.get("template") == "fogo":
+        px, fire = M.separa_chama(px, an.get("chama"))
+    return px[..., 3] > 0, fire
 
 
 def anim_frames(g, an, size=None):
     """Os 8 manequins de uma animação e a medida do objeto parado. size: a medida já usada nas imagens geradas."""
-    shape = item_shape(g, an["item"]) if an.get("item") else None
+    shape, fire = item_shape(g, an)
     w, h = size or ((shape.shape[1], shape.shape[0]) if shape is not None else (an["w"], an["h"]))
     if not M.serve(an["template"], None, w, h):
         raise SystemExit(f"a animação {an['id']}: o objeto tem {w}x{h}, e o manequim de {an['template']} precisa de pelo menos "
@@ -440,6 +451,8 @@ def anim_frames(g, an, size=None):
     op = {k: an[k] for k in ("corpo", "fecho", "chama") if k in an}
     if shape is not None and shape.shape == (h, w):
         op["forma"] = shape
+        if fire is not None:
+            op["fogo_da"] = fire
     return M.quadros(an["template"], w, h, **op), (w, h)
 
 
@@ -509,7 +522,7 @@ def update_plan(g, redo=(), plain=None, quiet=False):
         else:
             an = anims.get(gen["anim"])
             if gen.get("manequim"):
-                now = item_shape(g, an["item"]) if an and an.get("item") else None
+                now = item_shape(g, an)[0] if an else None
                 if now is not None and [now.shape[1], now.shape[0]] != gen["medidas"]:
                     msgs.append(f"{gen['id']}: o objeto mudou de tamanho na folha depois da imagem; para refazer: plan --redo {gen['id']}")
             elif an and not g.mannequin(an) and (an["w"], an["h"], len(P.anim_frames(an)[0])) != (gen["boxes"][0]["w"], gen["boxes"][0]["h"], len(gen["boxes"])):
@@ -1170,9 +1183,29 @@ def purple_fringe(a):
     return edge & (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
 
 
-def finish(img, outline, pal):
+def flame_edge(img, fringe):
+    """A chama não tem contorno escuro: na borda dela, o vermelho que o fundo magenta deixou rosado ganha a cor viva mais
+    parecida entre os vizinhos do mesmo quadro, em vez de virar um ponto escuro. Devolve (img, o que sobrou da franja, que é do suporte)."""
+    x = img.astype(int)
+    vivo = fringe & (x[..., 0] >= 180)
+    rosa = vivo & (x[..., 2] > x[..., 0] * .25)
+    ok = (x[..., 3] > 0) & (x[..., 0] >= 180) & ~rosa
+    for r, c in zip(*np.nonzero(rosa)):
+        perto = [(int(np.abs(x[r + i, c + j, :2] - x[r, c, :2]).sum()), r + i, c + j) for i in (-1, 0, 1) for j in (-1, 0, 1)
+                 if 0 <= r + i < x.shape[0] and 0 <= c + j < x.shape[1] and ok[r + i, c + j]]
+        if perto:
+            img[r, c] = x[min(perto)[1:]]
+        else:
+            vivo[r, c] = False
+    return img, fringe & ~vivo
+
+
+def finish(img, outline, pal, chama=False):
     img = img.copy()
-    img[purple_fringe(img)] = outline
+    fringe = purple_fringe(img)
+    if chama:
+        img, fringe = flame_edge(img, fringe)
+    img[fringe] = outline
     img[..., 3] = np.where(img[..., 3] > 0, 255, 0)
     img[img[..., 3] == 0] = 0
     info = None
@@ -1617,7 +1650,7 @@ def extract_mannequins(g, gen, a):
     for col, ys, xs in moved:
         f = np.zeros((FH, FW, 4), np.uint8)
         f[ys - y0, xs - x0] = col
-        f, info = finish(f, outline, own)
+        f, info = finish(f, outline, own, chama=an.get("template") == "fogo")
         if info:
             stats.append(info)
         frames.append(f)

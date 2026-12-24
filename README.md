@@ -205,7 +205,7 @@ O conjunto é novo. Esta tabela diz o que já passou pelo site do Gemini de verd
 | `nb3-humanoid` | folha de 4 poses e andar na diagonal, em 32, 48, 64 e 128 px | as outras direções, correr e ficar parado |
 | `nb3-complement` | brindar em 64 px; acenar na diagonal em 128 px | as outras ações no personagem (os 31 manequins já saem prontos) |
 | `nb3-non-humanoid` | folha de 4 poses das 11 criaturas de exemplo; mover de lado de raposa, gavião, aranha e slime, com a folha inteira | as outras animações e direções com a folha inteira |
-| `nb3-objects-beta` | folhas de objetos e de ícones, e o baú abrindo em 8 quadros, em 32, 48, 64 e 128 | os outros cinco modelos de animação; por isso ainda é **beta** |
+| `nb3-objects-beta` | folhas de objetos e de ícones, e o baú abrindo em 8 quadros, em 32, 48, 64 e 128, e a tocha acesa em 128 | os outros quatro modelos de animação; por isso ainda é **beta** |
 | `nb3-scene` | chão e parede com variações; caverna com 4 camadas de parallax | telas de outros tamanhos |
 | `nb3-particle` | os 15 efeitos, que saem iguais aos exemplos | efeitos novos variam: olhe os quadros antes de usar |
 | `nb3-light` | Godot 4.6.3, em 2D e em 3D, no renderizador Compatibility | os renderizadores Forward+ e Mobile; outros motores |
