@@ -73,8 +73,8 @@ Your game's art folders are not deleted.
 
 | What you see | What to do |
 | :- | :- |
-| Claude Code can't clone the repository | The repository is private. Run `gh auth login` and `gh auth setup-git`, with an account that has access to it, and try again. |
-| claude.ai says it can't find the repository | Connect GitHub and give the Claude app access to `nb3-pixel`, or use **Download ZIP**. |
+| Claude Code can't clone the repository | Check that `git` is installed and that the name is `k4lmtl/nb3-pixel`, and try again. |
+| claude.ai says it can't find the repository | Check that the name is `k4lmtl/nb3-pixel`. If it still fails, use **Code > Download ZIP** on the repository page. |
 | claude.ai rejects a skill's ZIP | The ZIP must have the skill's folder inside, with the same name, and not the loose files. |
 | `FALTA pillow` or `FALTA numpy` | In Claude Code: `pip install pillow numpy`. |
 | Claude doesn't use the skill | Say its name in the request: "use nb3-humanoid". |

@@ -120,8 +120,7 @@ Step 2 repeats until the animation is complete. Before animating, you always app
 **Before you start**, you need:
 
 - a **Claude** account with code execution turned on (on claude.ai, under **Settings > Capabilities**), or **Claude Code** with Python 3, `pillow` and `numpy` on your computer;
-- a **[Gemini](https://gemini.google.com)** account, for the skills that use images from the website;
-- access to this repository on GitHub, because it is **private**.
+- a **[Gemini](https://gemini.google.com)** account, for the skills that use images from the website.
 
 ### On claude.ai
 
@@ -129,7 +128,7 @@ This installs all 8 at once and keeps them updated.
 
 1. Open the **[Plugins](https://claude.ai/customize/plugins)** page.
 2. Choose **Add > Add marketplace**.
-3. Type `k4lmtl/nb3-pixel`. If Claude asks, connect your GitHub account and give the Claude app access to this repository.
+3. Type `k4lmtl/nb3-pixel`. If Claude asks, connect your GitHub account.
 4. Pick **nb3 pixel** from the list and add it.
 
 <details>
@@ -154,8 +153,6 @@ Inside Claude Code, one command at a time:
 ```text
 /plugin install nb3-pixel@nb3-pixel
 ```
-
-Because the repository is private, git on your computer needs to reach it without asking for a password. The simplest way is to run `gh auth login` and then `gh auth setup-git` in the terminal, once.
 
 Want just one skill, or need to update, remove or fix something? See [Installation in detail](docs/instalar.md).
 
