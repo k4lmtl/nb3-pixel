@@ -32,7 +32,9 @@ SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # chibi_32 e cozy_48 usam ARCH_GRID_2X4; studio_64 e side_chibi_64 usam ARCH_GRID. As outras linhas não são usadas.
 ARCH_GRID = {
     "chibi_32":      {"cell": 32,  "foot_y": 27,  "grid": (96, 54),   "centers": [13, 36, 59, 82],    "base_y": 46},
+    "chibi_32_25":   {"cell": 32,  "foot_y": 27,  "grid": (96, 54),   "centers": [13, 36, 59, 82],    "base_y": 46},
     "cozy_48":       {"cell": 48,  "foot_y": 40,  "grid": (128, 72),  "centers": [17, 48, 79, 110],   "base_y": 58},
+    "cozy_48_140":   {"cell": 48,  "foot_y": 40,  "grid": (128, 72),  "centers": [17, 48, 79, 110],   "base_y": 58},
     "studio_64":     {"cell": 64,  "foot_y": 58,  "grid": (160, 90),  "centers": [20, 60, 100, 140],  "base_y": 75},
     "heroic_128":    {"cell": 128, "foot_y": 110, "grid": (256, 144), "centers": [33, 96, 160, 223],  "base_y": 127},
     "side_chibi_64": {"cell": 64,  "foot_y": 59,  "grid": (192, 108), "centers": [24, 72, 120, 168],  "base_y": 92},
@@ -40,8 +42,12 @@ ARCH_GRID = {
 
 # V5 Single-Shot 4:3 2x4 Grids (All 8 frames in ONE NB3 call — 50% cheaper & zero h0/h1 seam!)
 ARCH_GRID_2X4 = {
-    "chibi_32":  {"cell": 32, "foot_y": 27, "grid": (104, 78),  "centers": [14, 39, 64, 89],   "row_base_y": [35, 73],  "x_bounds": [0, 26, 52, 78, 104], "y_bounds": [0, 39, 78]},
-    "cozy_48":   {"cell": 48, "foot_y": 40, "grid": (140, 105), "centers": [18, 53, 88, 123],  "row_base_y": [48, 100], "x_bounds": [0, 35, 70, 105, 140], "y_bounds": [0, 52, 105]},
+    # nb3-humanoid: o chibi_32 com as figuras a 26 blocos; chibi_32_25 é o lugar de antes, dos personagens já começados
+    "chibi_32":  {"cell": 32, "foot_y": 27, "grid": (104, 78),  "centers": [14, 40, 66, 92],   "row_base_y": [35, 74],  "x_bounds": [0, 26, 52, 78, 104], "y_bounds": [0, 39, 78]},
+    "chibi_32_25": {"cell": 32, "foot_y": 27, "grid": (104, 78),  "centers": [14, 39, 64, 89],   "row_base_y": [35, 73],  "x_bounds": [0, 26, 52, 78, 104], "y_bounds": [0, 39, 78]},
+    # nb3-humanoid: o cozy_48 na grade em que o site o desenha; cozy_48_140 é a de antes, dos personagens já começados
+    "cozy_48":   {"cell": 48, "foot_y": 40, "grid": (128, 96),  "centers": [15, 47, 79, 111],  "row_base_y": [42, 90],  "x_bounds": [0, 32, 64, 96, 128], "y_bounds": [0, 48, 96]},
+    "cozy_48_140": {"cell": 48, "foot_y": 40, "grid": (140, 105), "centers": [18, 53, 88, 123],  "row_base_y": [48, 100], "x_bounds": [0, 35, 70, 105, 140], "y_bounds": [0, 52, 105]},
     "studio_64": {"cell": 64, "foot_y": 58, "grid": (180, 135), "centers": [23, 68, 113, 158], "row_base_y": [60, 127], "x_bounds": [0, 45, 90, 135, 180], "y_bounds": [0, 67, 135]},
 }
 

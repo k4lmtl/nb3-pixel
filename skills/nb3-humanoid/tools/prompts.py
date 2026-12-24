@@ -5,6 +5,7 @@ o SKILL.md e o PROMPTS.md só explicam a ficha e por que cada parte existe.
 """
 
 import os
+import re
 
 import estilo as ES
 import formats as F
@@ -385,6 +386,247 @@ STRICT GRID & STYLE LOCK:
 ORDINAL = ("FIRST", "SECOND", "THIRD", "FOURTH")
 
 
+# ---------------------------------------------------------------- 32, 48 e 64 px: o pedido com régua
+# O modelo são os pedidos de 23/12/2026 (chibi_32, cozy_48 e studio_64, andar em SE), que funcionaram com a conta escrita à
+# mão. Os números vêm de regua.monta; as frases do SE são as daqueles pedidos, e as das outras direções seguem o molde delas.
+RULER = {"SE": {
+    1: "the RIGHT leg (bright) is in front, straight, reaching toward the lower right. The LEFT leg (dark) is behind it, almost hidden. "
+       "The LEFT arm (dark) swings forward, to the viewer's right.",
+    2: "the RIGHT leg takes the weight. The LEFT foot is off the floor behind it, almost hidden. The LEFT arm is still forward.",
+    3: "PASSING STEP. The RIGHT leg is straight under the body, foot flat on the floor. The LEFT knee is bent and passes in front, and "
+       "the LEFT foot is IN THE AIR: its sole is {pe} the sole of the RIGHT foot. Both arms hang close to the body.",
+    4: "the LEFT leg (dark) steps ahead, on the viewer's right. The RIGHT leg is behind, on the viewer's left. Both feet on the floor, "
+       "apart. The RIGHT arm (bright) starts to swing forward, in front of the body.",
+    5: "the LEFT leg (dark) is in front, straight, on the viewer's right. The RIGHT leg (bright) is behind, on the viewer's left, heel up. "
+       "This is the widest step. The RIGHT arm swings forward, in front of the body.",
+    6: "the LEFT leg takes the weight, straight. The RIGHT knee is bent and the RIGHT foot is behind it, on the viewer's left, heel up. "
+       "The RIGHT arm is still forward.",
+    7: "PASSING STEP. The LEFT leg is straight, foot flat on the floor. The RIGHT knee is bent and passes in front of it, and the RIGHT "
+       "foot is IN THE AIR: its sole is {pe} the sole of the LEFT foot, so the LEFT shoe shows below it. The two shoes are NEVER side by "
+       "side on the floor. Both arms hang close to the body.",
+    8: "the RIGHT leg (bright) steps ahead, on the viewer's right. The LEFT leg is behind, almost hidden. The LEFT arm (dark) starts to "
+       "swing forward, to the viewer's right."}}
+STEP_WORDS = {
+    # para onde vai a perna da frente, onde fica a de trás, por onde passa o pé esquerdo (quadro 3) e o direito (quadro 7)
+    "S": ("toward the camera, LOWER on the image", "HIGHER on the image, partly hidden", "beside it", "beside it"),
+    "E": ("to the RIGHT", "to the LEFT", "behind it, partly hidden", "in front of it"),
+    "NE": ("toward the upper right, HIGHER on the image", "LOWER on the image, to the left", "behind it, partly hidden", "in front of it"),
+    "N": ("away from the camera, HIGHER on the image", "LOWER on the image, closer to the camera", "beside it", "beside it")}
+
+
+def _steps(d, k, pe):
+    """A pose do quadro k (1 a 8) do andar, em palavras."""
+    pe = f"{pe} block{'s' if pe > 1 else ''} higher than" if pe else "clearly higher than"
+    if d in RULER:
+        return RULER[d][k].format(pe=pe)
+    ahead, back, left, right = STEP_WORDS[d]
+    return {
+        1: f"the RIGHT leg (bright) is in front, straight, reaching {ahead}. The LEFT leg (dark) is behind, {back}. The LEFT arm (dark) swings forward.",
+        2: "the RIGHT leg takes the weight. The LEFT leg is behind it, heel up. The LEFT arm is still forward.",
+        3: f"PASSING STEP. The RIGHT leg is straight under the body, foot flat on the floor. The LEFT knee is bent, the LEFT leg passes {left}, "
+           f"and the LEFT foot is IN THE AIR: its sole is {pe} the sole of the RIGHT foot. Both arms hang close to the body.",
+        4: f"the LEFT leg (dark) steps ahead, {ahead}. The RIGHT leg is behind. The RIGHT arm (bright) starts to swing forward.",
+        5: f"the LEFT leg (dark) is in front, straight, reaching {ahead}. The RIGHT leg (bright) is behind, {back}, heel up. This is the widest step. "
+           "The RIGHT arm swings forward.",
+        6: "the LEFT leg takes the weight, straight. The RIGHT knee is bent and the RIGHT foot is behind it, heel up. The RIGHT arm is still forward.",
+        7: f"PASSING STEP. The LEFT leg is straight under the body, foot flat on the floor. The RIGHT knee is bent, the RIGHT leg passes {right}, "
+           f"and the RIGHT foot is IN THE AIR: its sole is {pe} the sole of the LEFT foot. The two shoes are NEVER side by side on the floor. "
+           "Both arms hang close to the body.",
+        8: f"the RIGHT leg (bright) steps ahead, {ahead}. The LEFT leg is behind. The LEFT arm (dark) starts to swing forward."}[k]
+
+
+def _plain(text):
+    """Um texto da ficha sem os hexes entre parênteses e sem o ponto final."""
+    return re.sub(r"\s*\([^()]*#[0-9A-Fa-f]{6}[^()]*\)", "", text or "").strip().rstrip(".")
+
+
+def _who(sheet):
+    """Como chamar o personagem: "quem" da ficha, ou o começo de role ("an original young blacksmith in a..." vira
+    "young blacksmith"). Os pedidos que deram certo diziam quem ele é."""
+    if sheet.get("quem"):
+        return sheet["quem"]
+    text = re.split(r"[,.;:(]|\b(?:in|from|with|who|of|on|at|for)\b", sheet.get("role") or "")[0].strip()
+    text = re.sub(r"^(?:(?:an?|the|original|brand-new)\s+)+", "", text, flags=re.I)
+    return " ".join(text.split()[-3:]) if 1 <= len(text.split()) <= 6 else "character"
+
+
+SOLTOS = ("knot", "tails", "bow", "ponytail", "pigtails", "braid", "bun", "backpack", "satchel", "quiver", "sword", "hood", "cape", "wings", "tail")
+
+
+def _hidden_names(sheet, fam):
+    """As peças que a ficha só descreve de outro lado, como o nó da faixa: o site já o levou para um quadro da diagonal."""
+    front = " ".join(sheet.get(k) or "" for k in ("hair", "outfit", "outfit_ref"))
+    texts = {"front": front, "front3q": front, "side": f"{sheet.get('hair', '')} {sheet['outfit_side']}"}
+    here = texts.get(fam, f"{sheet.get('hair', '')} {sheet['outfit_back']}").lower()
+    every = f"{front} {sheet['outfit_side']} {sheet['outfit_back']}".lower()
+    has = lambda w, s: re.search(rf"\b{w}\b", s)
+    return [w for w in SOLTOS if has(w, every) and not has(w, here)]
+
+
+def _place_line(rows):
+    """Onde cada figura começa e pisa, em linhas de blocos: o site já desenhou todas na mesma altura, fora dos manequins."""
+    out = []
+    for i, name in enumerate(("top row", "bottom row") if len(rows) == 8 else ("",)):
+        part = rows[i * 4:i * 4 + 4]
+        nums = lambda j: ", ".join(str(r[j]) for r in part[:-1]) + f" and {part[-1][j]}"
+        out.append((f"{name}: " if name else "") + f"heads start on rows {nums(0)}, lowest soles on rows {nums(1)}")
+    return ("- PLACE, in block rows counted from the top of the image (the same as the mannequins): " + "; ".join(out)
+            + ".\n  The figures do NOT share one floor line.")
+
+
+def _light(sheet, style):
+    """Só a luz: a paleta vem da Imagem 1, e descrevê-la de novo tirava peso dos manequins."""
+    if style and style.get("light"):
+        return ES.LIGHTS[style["light"]]
+    hit = re.search(r"[^.]*\b(?:key )?light (?:is )?from\b[^.]*|[^.]*-(?:left|right) (?:key )?light\b[^.]*", sheet.get("palette") or "", re.I)
+    return hit.group(0).strip() + "." if hit else ""
+
+
+def _eyes_line(facts, sheet):
+    """A linha dos olhos: tamanho, distância e se um fica mais alto, medidos na folha."""
+    eyes, own = facts["olhos"], sheet.get("medidas") or {}
+    if not eyes:
+        gap = own.get("gap between the eyes")
+        return ("- EYES: " + (f"EXACTLY {gap} blocks between them, as in Image 1. " if gap else "as in Image 1. ")
+                + "Same eyes, same distance, same place on the face in EVERY frame. ZERO blinking.")
+    (a, b, c, e) = eyes[0]
+    size = f"{e - c} block{'s' if e - c > 1 else ''} wide and {b - a} tall"
+    if len(eyes) == 1:
+        return f"- EYE: ONE eye, {size}, as in Image 1. Same eye, same place on the face in EVERY frame. ZERO blinking."
+    g = eyes[1][2] - e
+    up = a - eyes[1][0]
+    row = "on the same row" if not up else f"the one on the right {abs(up)} block{'s' if abs(up) > 1 else ''} {'higher' if up > 0 else 'lower'}"
+    return (f"- EYES: two eyes, each {size}, with EXACTLY {g} block{'s' if g > 1 else ''} between them, {row}, as in Image 1. "
+            "Same eyes, same distance, same place on the face in EVERY frame. ZERO blinking.")
+
+
+def ruled(sheet, arch, view, cycle, d, half, facts, style=None, pose=None, whole=True, card=None):
+    """O pedido de uma geração em 32, 48 ou 64 px, com o manequim de regua.monta como Imagem 2."""
+    check_sheet(sheet, view, d, style)
+    f = F.fmt(arch)
+    fam, asp = F.DIRS[d][0], F.aspect(arch)
+    gw, gh = f["grid"]
+    px = f"{F.px_per_block(arch):.2f}".rstrip("0").rstrip(".")
+    site = f"{F.SITE_WIDTH[asp]}x{F.SITE_WIDTH[asp] * (3 if asp == '4:3' else 9) // (4 if asp == '4:3' else 16)}"
+    ks = range(5, 9) if half == "h1" else range(1, 5) if half == "h0" else range(1, 9)
+    n = len(ks)
+    who = _who(sheet)
+    word = {"walk": "walking", "run": "running", "idle": "idle"}[cycle]
+    doing = {"walk": "is walking", "run": "is running", "idle": "is standing still and breathing"}[cycle]
+    lay = (f"a grid of 8 frames of one {word} animation, 2 rows of 4, read left to right, top row first (frames 1 to 4 on top, 5 to 8 below)"
+           if n == 8 else f"a horizontal strip of 4 frames (frames {ks[0]} to {ks[-1]} of 8 in one {word} animation), read left to right")
+    shoe = next((w for w in ("boots", "sandals", "sneakers", "slippers") if w in sheet.get("outfit", "").lower()), "shoes")
+    one = shoe[:-1]
+    count = "; ".join(f"{k} {v}" for k, v in facts["conta"].items() if k != "gap between the eyes")
+    head = ""
+    if facts["cabeca"]:
+        w, h = facts["cabeca"]
+        down = facts["comprido"]
+        long = f"\n  The long hair goes on to {down} blocks below the chin, as in Image 1: the same length in every frame." if down else ""
+        if facts["chapeu"]:
+            name, hw, hh = facts["chapeu"]
+            hat = name.split()[-1]
+            head = (f"""
+- THE {hat.upper()} USES THE SAME BLOCKS AS THE BODY AND THE {shoe.upper()}. Do NOT enlarge the {hat} and do NOT draw it with bigger blocks. The tinted
+  shape on the head of each mannequin is the exact size and place of the {hat}: {hw} blocks wide from tip to tip, {hh} blocks from its top to the
+  lowest tip. Fill that shape with the {hat} of Image 1, block by block.{long}""")
+        if down and not head:
+            head = (f"""
+- THE HEAD USES THE SAME BLOCKS AS THE BODY. Do NOT enlarge it. With the hair it is {w} blocks wide and {h} blocks from its top to the chin.{long}""")
+        shape = "tinted shape on the head" if facts["tinta"] else "outline of the head"
+        head = head or (f"""
+- THE HEAD USES THE SAME BLOCKS AS THE BODY. Do NOT enlarge it. The {shape} of each mannequin is the exact size and place of the hair and
+  headwear: {w} blocks wide and {h} blocks from its top to the chin.{long}""")
+    k = F.POSE_ORDER.index(pose) + 1 if pose else 1
+    facing = {"S": "facing the camera, front view", "SE": "facing down-right, 3/4 front view", "E": "facing RIGHT, side profile",
+              "NE": "facing up-right, 3/4 back view", "N": "seen from behind, going away from the camera"}[d]
+    if whole:
+        at = {1: "the FIRST figure on the left", 2: "the SECOND figure from the left", 3: "the THIRD figure from the left",
+              4: "the LAST figure, on the right"}[k]
+        pv = {"SE": "3/4 front view, facing down-right", "S": "front view", "N": "back view", "E": "side view, facing right"}[pose]
+        turn = " Turn it a little to a 3/4 back view facing up-right." if d == "NE" else ""
+        names = _hidden_names(sheet, fam)
+        also = f" or the {_join_words(names)} they show" if names else ""
+        role1 = (f"- Image 1 is the approved character sheet, ONE {who} in 4 standing poses. Copy the look from {at} ({pv}).{turn} "
+                 f"The other 3 figures\n  only show the same {who} from other sides: do NOT draw them{also}, and do NOT copy the standing pose. "
+                 "The result is\n  NOT a character sheet.")
+    else:
+        role1 = "- " + _turned(d, pose) + "\n  Copy only its look. Do NOT copy the standing pose."
+    side = {"side": "the near side, closest to the viewer"}.get(fam, "viewer's right side" if fam.startswith("back") else "viewer's left side")
+    if cycle == "walk":
+        lines = "\n".join(f"- Frame {i}: " + _steps(d, q, facts["pe"].get(q)) for i, q in enumerate(ks, 1))
+        gait = "- A calm, relaxed walk with small steps. ZERO running, ZERO crouching.\n"
+        air = [str(i) for i, q in enumerate(ks, 1) if q in (3, 7)]
+        shoes = (f"- {shoe.upper()}: every leg you can see ends in a {one}, also when that foot is in the air (frame{'s' if len(air) > 1 else ''} "
+                 f"{' and '.join(air)}). ZERO legs ending without a {one}.\n")
+    else:
+        lines = F.describe_poses(arch, view, cycle, d, F.card(arch, view, cycle, d, half))
+        lines = "\n".join(x for x in lines.replace("pixels", "blocks").replace("Bright Silver", "bright").replace("Deep Slate", "dark").splitlines() if "head" not in x.lower())
+        gait = ("- A quick, light run. Bend each knee as its mannequin does.\n" if cycle == "run" else
+                "- Only the breathing moves. ZERO steps, both feet stay on the floor.\n")
+        shoes = f"- {shoe.upper()}: every leg you can see ends in a {one}. ZERO legs ending without a {one}.\n"
+    if fam in ("front", "front3q"):
+        look = f"{_plain(sheet['hair'])}. {_capital(_plain(sheet.get('outfit_ref') or sheet['outfit']))}"
+        face = f"- Face: {_plain(sheet['face_front'])}.\n"
+    elif fam == "side":
+        look = f"{_plain(sheet['hair'])}. {_capital(_plain(sheet['outfit_side']))}"
+        face = f"- Face: profile facing RIGHT, ONE eye. {_capital(_plain(sheet['face_side']))}.\n"
+    else:
+        look = _capital(_plain(sheet["outfit_back"]))
+        if "hair" not in look.lower():
+            look = f"{_plain(sheet['hair'])}. {look}"
+        face = "- BACK VIEW ONLY: ZERO eyes, ZERO face, ZERO nose in every frame.\n"
+    eyes = "" if fam.startswith("back") else _eyes_line(facts, sheet) + "\n"
+    fixed = ("hair, anything worn on the head and the back of the clothes" if fam.startswith("back") else
+             "hair, anything worn on the head, face, eyes and the top of the clothes")
+    moves = "the arms, the legs and the loose hem of the clothes move" if cycle != "idle" else "the chest and the arms move, by the breathing"
+    cloth = re.search(r"\b(skirt|dress|gown|robe|kilt|tunic|coat|cloak|cape)\b", sheet.get("outfit", "").lower())
+    skirt = (f"- The {cloth[1]} has the same length as in Image 1 and covers the top of the mannequins' legs: only what shows below it in Image 1 "
+             "shows here.\n" if cloth and cycle != "idle" else "")
+    place = _place_line(facts["lugar"])
+    if cycle == "walk" and n == 8:
+        place += "\n- The bottom row is NOT a copy of the top row: in frame 3 the LEFT foot is in the air, in frame 7 the RIGHT foot is."
+    outline = ES.outline_text(style, "1px closed dark colored outline").replace("1px", "1-block")
+    colors = _light(sheet, style)
+    text = f"""Create a NEW {asp} pixel-art image: {lay}.
+The {who} from Image 1 {doing}. Draw the same {who} {n} times, once on each grey mannequin of Image 2.
+
+PIXEL SIZE, THE MOST IMPORTANT RULE:
+- The whole image is ONE grid of {gw}x{gh} big square blocks. In a {site} image each block is {px} x {px} image pixels.
+- One block is the SMALLEST thing you can draw. Everything is made of whole blocks of this one size: hair, headwear, face, folds of the clothes, {shoe} and outline.
+  ZERO smaller pixels anywhere, ZERO half blocks, ZERO fine detail.
+- Image 1 is already drawn with these exact blocks. Match them.
+- The checkerboard on the mannequins of Image 2 is a RULER: each little square of it is ONE block. Draw with squares of that size.
+  Do NOT draw the checkerboard itself.
+- Low resolution on purpose: standing, the {who} is only {facts['altura']} blocks tall. Count the blocks: {count}; outline 1.{head}
+- The head, the clothes and the legs use blocks of the same size. Do NOT mix two pixel sizes.
+
+ROLE OF EACH IMAGE:
+{role1}
+- Image 2 gives the ONLY poses, places and sizes. Replace each mannequin completely with the {who}: same head height, arms, legs and feet, in
+  the same place. No grey may be left. Bright limbs are the RIGHT arm and leg ({side}); dark limbs are the LEFT arm and leg.
+  The flat-colored end of each leg is the {one}. The tones are only a guide: every color comes from Image 1.
+- TRACE Image 2: put every head, arm, leg and {one} on top of the same part of its mannequin. Do NOT invent other poses.
+{place}
+
+THE {n} FRAMES (all {facing}, seen from slightly above):
+{lines}
+- Height of the head: {facts['alturas']}.
+{shoes}{gait}
+SAME {who.upper()} IN ALL 8 FRAMES OF THE ANIMATION:
+- {_capital(look)}.
+{face}{eyes}- The {fixed} are IDENTICAL in every frame, block by block, only moved up or down with the mannequin's head.
+- Only {moves}.
+{skirt}- Use only the flat colors of Image 1. {_capital(outline)} all the way around, {shoe} included. {colors}
+
+BACKGROUND:
+- 100% flat solid pure magenta (#FF00FF), clean magenta between the {n} figures. ZERO floor, ZERO shadow, ZERO blur, ZERO anti-aliasing, ZERO text.
+"""
+    img1 = (f"a folha aprovada, com as 4 poses (o prompt usa a pose {F.POSE_NAME[pose]})" if whole else
+            f"a pose de {F.POSE_NAME[pose]} da folha de poses aprovada (só a aparência)")
+    return [("ref1", img1), ("card", f"os manequins em xadrez deste personagem ({d}, {half or 'quadros 1-8'})")], asp, text.rstrip("\n"), card
+
+
 def _figure(arch, k):
     """Como dizer ao site de que figura se fala: o quadro k (0 a 7) pela posição dele na imagem."""
     if F.fmt(arch)["layout"] == "2x4":
@@ -400,42 +642,53 @@ def _capital(s):
     return s[0].upper() + s[1:]
 
 
-def _edit(arch, only, wrong, do, rest=True, attached=""):
-    """O pedido de correção, para a mesma conversa que fez a imagem: o que mudar, o que está errado, o que fazer e o que
+def _edit(arch, only, wrong, do, rest=True, attached="", fresh=False):
+    """O pedido de correção, para a mesma conversa que fez a imagem (com fresh, para uma conversa nova, com ela anexada): o que mudar, o que está errado, o que fazer e o que
     não muda. O modelo são os pedidos que funcionaram no site em 23/12/2026."""
     gw, gh = F.fmt(arch)["grid"]
     size = f"{F.px_per_block(arch):.2f}".rstrip("0").rstrip(".")
-    text = f"""(Same conversation where you generated these frames.)
-
-Edit your last image. Change ONLY {only}.
-Everything else stays identical, block by block. Same grid of {gw}x{gh} square blocks, each block {size} x {size} image pixels.
+    if fresh:                       # o começo que funcionou em 24/12/2026: a imagem a corrigir vai anexada, e não há conversa para confundir
+        start = f"Edit Image 1, a 16:9 pixel-art strip of 4 frames. Return the same strip."
+        same, now = " to Image 1", " in Image 1"
+    else:
+        start = "(Same conversation where you generated these frames.)\n\nEdit your last image."
+        same, now = "", ""
+    text = f"""{start} Change ONLY {only}.
+Everything else stays identical{same}, block by block. Same grid of {gw}x{gh} square blocks, each block {size} x {size} image pixels.
 ZERO smaller pixels.
 {attached}
-What is wrong now:
+What is wrong now{now}:
 """ + "\n".join("- " + x for x in wrong) + "\n\nWhat to do:\n" + "\n".join("- " + x for x in do)
     if rest:
         text += "\n- The other figures do not change at all."
     return text + "\n- Background stays 100% flat pure magenta (#FF00FF)."
 
 
-def head_fix(arch, wrong, good, outside=False):
+def head_fix(arch, wrong, good, outside=False, crown=False):
     """O pedido de correção da cabeça. wrong: {quadro (0 a 7): [o que está errado, em inglês]}, com as listas vazias quando
     a imagem inteira tem outra cabeça; good: o quadro de onde o site copia a cabeça certa; outside: ele está na outra
-    metade, que vai anexada."""
+    metade, que vai anexada; crown: o alto do cabelo muda de forma entre os quadros (o texto segue o que consertou o cabelo da menina
+    de 64 em 23/12/2026)."""
     n = 8 if F.fmt(arch)["layout"] == "2x4" else 4
     every = len(wrong) == n
-    src = _figure(arch, good) + (" of the attached image" if outside else "")
+    src = _figure(arch, good) + (" of Image 2" if outside else "")
     if any(wrong.values()):
         lines = [f"{_capital(_figure(arch, k))}: {'; '.join(why)}." for k, why in sorted(wrong.items())]
     else:
-        lines = [f"All {n} figures: the head is not drawn the same way as in the attached image."]
-    return _edit(arch, "the head of " + ("every figure" if every else _join_words([_figure(arch, k) for k in sorted(wrong)])), lines,
-                 [f"Copy the head of {src} exactly: same hair, same height of the hair\n  above the face, same eyes and same gap "
-                  "between them, same face, same colors, same outline.",
+        lines = [f"All {n} figures: the head is not drawn the same way as in Image 2."]
+    part = "the hair on the head, from the top of the head down to the eyes, of " if crown else "the head of "
+    return _edit(arch, part + ("every figure" if every else _join_words([_figure(arch, k) for k in sorted(wrong)])), lines,
+                 ([f"The frames play one after the other, so the hair must have ONE shape. Copy the hair of {src},\n  block by block: "
+                   "same crown, same width, same height above the eyes, same fringe, same left side, same right side,\n  same hair "
+                   "accessories, same highlights in the same places, same dark 1-block outline.",
+                   "The hair sits over each face in the same position as on that figure. The FACE does not move and does not\n  change: "
+                   "same eyes, same gap between them, same mouth."] if crown else
+                  [f"Copy the head of {src} exactly: same hair, same height of the hair\n  above the face, same eyes and same gap "
+                   "between them, same face, same colors, same outline."]) + [
                   "Each corrected head stays where it is now, on the same neck and with the same tilt.",
                   "Body, arms, hands, legs, feet, clothes and poses do not change."], rest=not every,
-                 attached=("The attached image is the other half of the same animation. Use it ONLY for the look of the head: "
-                           "do NOT copy its poses.\n" if outside else ""))
+                 attached=("Image 2 is the other half of the same animation. Use it ONLY for the look of the head: "
+                           "do NOT copy its poses.\n" if outside else ""), fresh=n == 4)
 
 
 def height_fix(arch, off):

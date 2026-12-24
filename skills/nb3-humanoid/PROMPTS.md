@@ -20,7 +20,13 @@ Os campos ficam em inglês, que é como o modelo de imagem responde melhor. Escr
 | `outfit_ref` | a roupa numa frase curta, para a animação de frente e na diagonal repetir o que a folha aprovada mostra; bom para dizer que uma estampa é igual em todos os quadros (opcional) | `forest-green raincoat closed to the neck, brick-red toggles IDENTICAL on every frame, brown trousers, black boots. ZERO hat, no added items.` |
 | `palette` | paleta e luz; opcional quando o estilo do projeto já diz (aí, só o que é deste personagem) | `Muted, desaturated palette suited to a foggy coast at night. Top-left key light.` |
 | `style` | outro arquivo de estilo, ou `none` para nenhum (opcional; padrão, o `pixel_estilo.json` achado subindo as pastas) | `../../pixel_estilo.json` |
+| `passo` | só no `chibi_32`, e a ferramenta escreve sozinha: a quantos blocos uma figura fica da outra (26; 25 num personagem começado antes) | `26` |
 | `palette_hex` | a paleta travada, que `walk.py palette` tira da folha de poses aprovada; não vai no prompt, só no `extract` | `["#22302A", "#A8483A", ...]` |
+| `quem` | como o pedido com régua chama o personagem, em uma ou duas palavras (opcional; padrão, o começo de `role`, como `young apprentice blacksmith`) | `lighthouse keeper` |
+| `medidas` | medidas em blocos que valem no lugar das que o `prompt` tira da folha, ou peças que ele não achou (opcional; 32, 48 e 64 px) | `{"moon hairclip": "3 wide and 4 tall"}` |
+| `grade` | só no `cozy_48`: `128x96`, ou `140x105` num personagem começado antes; a ferramenta escreve | `128x96` |
+
+Os hexes não são só para o modelo: em 32, 48 e 64 px, o `prompt` acha a pele, o rosto e cada peça na folha por eles. Dê um hex a cada peça que importa, com o nome logo antes, como em `a brick-red bandana (#B5442F family)`.
 
 ### O rosto pelo formato
 
@@ -48,13 +54,21 @@ Cada parte entrou por uma falha que aconteceu no site:
 - **Virar o personagem** (só com o `ref1`, que está de frente, e no NE, que parte da pose de costas): sem a ordem explícita o rosto aparece nas costas. Com a folha, o prompt diz a pose e a direção dela.
 - **THE POSES:** a pose de cada quadro em palavras (qual pé vai à frente, quanto, e o balanço da cabeça), lida das cores dos bonecos: prata = braço e perna direitos, ardósia = esquerdos. Só com a figura, o site repetiu as poses da metade anterior.
 - **Estilo do projeto:** com `pixel_estilo.json`, a luz, o contorno e a sombra saem dele em todos os prompts, e a âncora entra no `ref1` no lugar da imagem de acabamento; assim personagens e objetos do mesmo jogo combinam.
-- **STRICT GRID:** o tamanho da grade e do corpo em pixels do desenho; sem isso, o personagem encolhe ou ganha detalhe mais fino que a grade.
+- **A régua e a conta** (32, 48 e 64 px, `prompts.ruled` e `tools/regua.py`): sem elas, o site desenhou chapéu e cabelo com pixel de ~12,5 px num corpo de 11,08. O xadrez mostra o tamanho do bloco, a conta diz quantos cabem em cada parte, e a regra do pixel vem antes de tudo.
+- **A forma da cabeça no manequim** (os mesmos três): com a cabeça redonda do boneco, o chapéu saiu maior que o da folha, a faixa do cabelo afinou em 3 quadros e o cabelo encurtou em 1. No 32, resolveu pôr no manequim um chapéu do tamanho certo, tingido só ele (`regua.chapeu`); no 48, a cabeça com a forma do cabelo deu 7 dos 8 quadros iguais; no 64, com cabelo comprido, fica a cabeça lisa do boneco, e o alto do cabelo ainda pediu correção nas duas metades (`CABELO`).
+- **O pé no ar com número** (os mesmos três): nos bonecos antigos, no quadro 7 as duas solas ficavam na mesma linha em várias direções, e o site punha as duas botas no chão. Os de agora (`cards/andar/`) levantam o pé que passa, e o texto diz quantos blocos.
+- **TRACE e PLACE** (os mesmos três): numa geração, o site desenhou o personagem certo e inventou o andar, todas as figuras na mesma altura. O texto diz para cobrir cada parte do manequim e em que linha de blocos cada figura começa e pisa. Com isso, no `cozy_48`, as 8 poses saíram em cima dos manequins. Pelo mesmo motivo a paleta em palavras saiu desse pedido: as cores vêm da Imagem 1.
+- **O que só as outras poses mostram** (os mesmos três): numa geração em SE, a cabeça do quadro 4 ganhou o nó da faixa, que na folha aparece só de lado e de costas. Quando a ficha descreve uma peça assim (nó, laço, mochila) só de outro lado, a frase que manda não desenhar as outras figuras cita a peça. Um aviso mais longo, com duas linhas próprias, só esteve num pedido que falhou, e saiu.
+- **Cabelo comprido e saia** (os mesmos três): o cabelo que passa do queixo, recortado em cima do ombro, virava um retalho no manequim; fica a cabeça lisa do boneco, e o texto diz a largura e até onde o cabelo desce. Uma saia, vestido ou casaco cobre as pernas do manequim, e o texto diz isso, como no pedido à mão de 64 px.
+- **O lugar das figuras no `chibi_32`:** cada figura tem 26 blocos de largura na imagem, e os bonecos antigos ficavam a 25 uns dos outros. Agora ficam a 26, como no pedido que deu certo. Um personagem já começado segue com 25 (`passo` na ficha), para a extração dele não mudar.
+- **BOOTS / SHOES** (os mesmos três): sem essa linha e sem o sapato marcado, a perna no ar acabou sem bota.
+- **STRICT GRID** (`heroic_128` e personagens do `ref1`)**:** o tamanho da grade e do corpo em pixels do desenho; sem isso, o personagem encolhe ou ganha detalhe mais fino que a grade.
 
 ## O pedido de correção
 
 `prompts.py` monta o pedido que o `join` e o `extract` imprimem quando um quadro destoa (`head_fix` para a cabeça, `height_fix` para a altura dela) e o de `walk.py detalhe` (`detail_fix`). O modelo são dois pedidos que funcionaram no site (a faixa do cabelo do ferreiro de 48 px e o topo do cabelo da menina de 64):
 
-- vai na mesma conversa que fez a imagem e começa com *Edit your last image*;
+- em 32 e 48 px, vai na mesma conversa que fez a imagem e começa com *Edit your last image*. O da cabeça, em 64 e 128 px, vai numa conversa nova, com a imagem a corrigir como Imagem 1, e começa com *Edit Image 1, a 16:9 pixel-art strip of 4 frames. Return the same strip*; quando a cabeça certa está na outra metade, ela é a Imagem 2, *ONLY for the look of the head*. Em 24/12/2026 essa forma igualou o cabelo de 4 quadros na primeira tentativa, sem mudar o corpo;
 - diz a figura pela posição (*the FOURTH figure from the left*, *the SECOND figure of the TOP row*);
 - diz o que está errado, em blocos, e de qual figura copiar o que está certo;
 - repete a grade e o tamanho do bloco e diz que o resto não muda, bloco a bloco.
@@ -68,9 +82,11 @@ As linhas da tabela de problemas do original (`references/prompt-templates.md` d
 | O que aparece | Como aparece | Por quê | O que fazer |
 |---|---|---|---|
 | Detalhe fino, mais fino que o pixel do formato (*fine/mixel sub-pixels*) | `MIXEL` na linha `grade` do `extract` (`var_score` acima de 3,0 ou `leak_pct` acima de 2,5%, os limites do original) | O site copiou o detalhe do `ref1` em vez da grade grossa dos bonecos | Gere de novo numa conversa nova: o prompt já dá a contagem de blocos do corpo e da cabeça e pede *coarse chunky virtual pixel blocks*. Nas tiras 16:9 do `studio_64`, o `extract` também tira uma cópia no pixel medido do desenho (`_autopitch.png`), como o `--auto-pitch` do original; se ela ficar melhor, `extract --auto-pitch`. Na imagem de 8 quadros (32 e 48 px) o original não tem essa medida |
+| Pixel de outro tamanho em 32, 48 ou 64 | `PIXEL` no `check` | O site às vezes desenha na grade fina dele (5,25 px) mesmo com o pedido certo; reduzido para o formato, o rosto borra | O mesmo pedido, numa conversa nova |
 | Olhos no N ou no NE | No olho | O site copiou o rosto do `ref1` | Gere de novo; o prompt de costas já proíbe rosto |
 | Cores neon comendo o fundo | Pixels faltando na roupa | Brilho magenta se mistura com o #FF00FF | Troque o brilho por ciano, âmbar ou verde-limão na ficha |
 | Roupa comprida engolindo as pernas | Pés juntos num borrão escuro | Casaco, calça e sapato escuros viram uma silhueta só | Abertura na barra do casaco, sapato em cor contrastante (veja "Roupas que funcionam") |
-| Cabeça diferente em um quadro (cabelo mais baixo, faixa mais fina, olho fora do lugar) | `DESTOA` na conferência da cabeça (`join`; no `chibi_32` e no `cozy_48`, `extract`) | O site desenha a cabeça de novo em cada quadro | O pedido de correção que o comando imprime, na mesma conversa. Nunca copiar a cabeça por código |
-| Cabeça de uma metade diferente da outra | `METADES` no `join` | Cada metade é uma geração | O mesmo pedido, com a outra metade anexada (ainda não testado no site) |
+| O cabelo pisca: o alto dele muda de forma entre os quadros | `CABELO` na conferência da cabeça, com a % de cada quadro (0 é igual à folha; até 5% não se notou na animação, e de 9% em diante piscava) | O site desenha o cabelo de novo em cada quadro; em 64 px, com cabelo comprido, apareceu nas duas vezes | O pedido que o comando imprime: copiar o cabelo do quadro igual à folha, sem mexer no rosto |
+| Cabeça diferente em um quadro (cabelo mais baixo, faixa mais fina, olho fora do lugar, uma ponta para fora) | `DESTOA` na conferência da cabeça (`join`; no `chibi_32` e no `cozy_48`, `extract`) | O site desenha a cabeça de novo em cada quadro | O pedido de correção que o comando imprime. Nunca copiar a cabeça por código |
+| Cabeça de uma metade diferente da outra | `METADES` no `join` | Cada metade é uma geração | O mesmo pedido, com a outra metade como Imagem 2 |
 | Metade 2 igual à metade 1 | `CÓPIA` ou `POSES` errado | O site repete a imagem anterior | Conversa nova; se não sair, `--imagem1 recorte` (o plano B do SKILL.md) |

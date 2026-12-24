@@ -36,7 +36,7 @@ FORMATS = {
         "leg": 0.30, "body": "~1.8-head chibi (~23-26 virtual pixel blocks tall, head ~11 blocks wide)",
     },
     "cozy_48": {
-        "cell": 48, "views": ("topdown4", "topdown8", "iso8"), "layout": "2x4", "grid": (140, 105), "height": (33, 39),
+        "cell": 48, "views": ("topdown4", "topdown8", "iso8"), "layout": "2x4", "grid": (128, 96), "height": (33, 39),
         "leg": 0.32, "body": "~2.2-head cozy RPG (~34-37 virtual pixel blocks tall, head ~13 blocks wide)",
     },
     "studio_64": {
@@ -49,6 +49,34 @@ FORMATS = {
                               "long legs, slim adult build)"),
     },
 }
+
+# O cozy_48 era pedido em 140x105 (8,23 px por bloco), e o site desenhou em 128x96 (9 px certos) mesmo assim. Desde 24/12/2026
+# a grade dele é essa; um personagem começado antes continua na antiga, com este nome só por dentro (Char.arch).
+# O chibi_32 punha as figuras a 25 blocos umas das outras numa imagem em que cada uma tem 26: elas escorregavam para a esquerda,
+# e a 4a ficava a 2 blocos da borda. Os pedidos que deram certo tinham 26; um personagem começado antes segue com 25.
+OLD_GRID = {"cozy_48_140": dict(FORMATS["cozy_48"], grid=(140, 105), base="cozy_48"),
+            "chibi_32_25": dict(FORMATS["chibi_32"], base="chibi_32")}
+FROM_ATLAS = {"cozy_48": "cozy_48_140", "chibi_32": "chibi_32_25"}      # em que lugar as cartas do atlas têm cada quadro
+
+# onde fica cada quadro nas cartas de 8 quadros: colunas do meio e linhas do chão (os da extração), e o chão do quadro solto
+LAYOUT = {
+    "chibi_32": {"centers": (14, 40, 66, 92), "base": (35, 74), "foot_y": 27},
+    "chibi_32_25": {"centers": (14, 39, 64, 89), "base": (35, 73), "foot_y": 27},
+    "cozy_48": {"centers": (15, 47, 79, 111), "base": (42, 90), "foot_y": 40},
+    "cozy_48_140": {"centers": (18, 53, 88, 123), "base": (48, 100), "foot_y": 40},
+    "studio_64": {"centers": (20, 60, 100, 140), "base": (75,), "foot_y": 58},
+}
+CARD_SCALE = {"chibi_32": 21, "chibi_32_25": 21, "cozy_48": 18, "cozy_48_140": 15, "studio_64": 16}
+# o andar com o pé que passa bem no ar nos quadros 3 e 7: cards/andar/<formato>.png, 1 pixel por bloco, uma fileira por direção
+WALK2 = (("topdown4", "S"), ("topdown4", "E"), ("topdown4", "N"),
+         ("iso8", "S"), ("iso8", "SE"), ("iso8", "E"), ("iso8", "NE"), ("iso8", "N"))
+CARD_COLORS = ((255, 0, 255), SILVER, SLATE, HEAD_GREY, (18, 18, 22))     # os números dos quadros soltos: 0 a 4
+
+
+def base(arch):
+    """O formato como a ficha o escreve: é o nome dos arquivos da skill."""
+    return OLD_GRID[arch]["base"] if arch in OLD_GRID else arch
+
 
 VIEWS = {
     "topdown4": {"dirs": ("S", "E", "N"), "mirrored": {"W": "E"}, "camera": "3/4 top-down camera",
@@ -83,13 +111,18 @@ def extractor_grid_mismatches():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     out = []
-    for arch, f in FORMATS.items():
+    for arch, f in {**FORMATS, **OLD_GRID}.items():
         table = mod.ARCH_GRID_2X4 if f["layout"] == "2x4" else mod.ARCH_GRID
         row = table.get(arch)
         if row is None:
             out.append(f"{arch}: a extração não tem a grade do layout {f['layout']}")
         elif tuple(row["grid"]) != tuple(f["grid"]) or row["cell"] != f["cell"]:
             out.append(f"{arch}: formats.py diz grade {f['grid']} e quadro {f['cell']}, a extração diz {tuple(row['grid'])} e {row['cell']}")
+        elif arch in LAYOUT:
+            own = LAYOUT[arch]
+            theirs = (tuple(row["centers"]), tuple(row["row_base_y"]) if "row_base_y" in row else (row["base_y"],), row["foot_y"])
+            if theirs != (own["centers"], own["base"], own["foot_y"]):
+                out.append(f"{arch}: o lugar dos quadros em formats.py não é o da extração")
     return out
 
 
@@ -102,6 +135,8 @@ GONE = ("o formato de plataforma (side_chibi_64, vista side2, com a animação d
 def fmt(arch):
     if arch == "side_chibi_64":
         raise SystemExit(GONE)
+    if arch in OLD_GRID:
+        return OLD_GRID[arch]
     if arch not in FORMATS:
         raise SystemExit(f"formato desconhecido: {arch}. Há: {', '.join(FORMATS)}")
     return FORMATS[arch]
@@ -161,6 +196,7 @@ def atlas_index():
 
 def card_dir(arch):
     """Pasta com as cartas do formato, recortadas dos atlas na primeira vez."""
+    arch = base(arch)
     if arch in _DIRS:
         return _DIRS[arch]
     index = {k: v for k, v in atlas_index().items() if k.startswith(arch + "/")}
@@ -222,10 +258,87 @@ def card_view(view, d):
     return view
 
 
-def card(arch, view, cycle, d, half):
+def card(arch, view, cycle, d, half, walk2=False):
+    """A carta de uma geração. walk2: o andar com o pé bem no ar (32, 48 e 64 px)."""
     lay = fmt(arch)["layout"]
     suffix = half if lay == "halves" else "2x4"
-    return card_file(arch, card_view(view, d), f"ref2_{cycle}_{d}_{suffix}.png")
+    v = card_view(view, d)
+    if walk2 and cycle == "walk" and arch in LAYOUT:
+        return _made(arch, v, f"ref2_walk2_{d}_{suffix}.png", lambda: walk2_frames(arch, v, d), half)
+    if arch in FROM_ATLAS:                      # os bonecos são os do atlas, cada um no lugar de agora
+        return _made(arch, v, f"ref2_{cycle}_{d}_{suffix}.png", lambda: atlas_frames(arch, v, cycle, d), half)
+    return card_file(arch, v, f"ref2_{cycle}_{d}_{suffix}.png")
+
+
+def walk2_frames(arch, v, d):
+    path = os.path.join(CARDS, "andar", f"{base(arch)}.png")
+    if not os.path.exists(path):
+        raise SystemExit(f"falta {path}: baixe a skill de novo")
+    a = np.asarray(Image.open(path)).astype(int)
+    c, r = fmt(arch)["cell"], WALK2.index((v, d))
+    return [a[r * c:(r + 1) * c, k * c:(k + 1) * c] for k in range(8)]
+
+
+def atlas_frames(arch, v, cycle, d):
+    """Os 8 quadros soltos de uma carta do atlas, em números (CARD_COLORS), cada um no quadro do formato."""
+    src = FROM_ATLAS.get(arch, arch)
+    f, lay = fmt(src), LAYOUT[src]
+    c, (gw, gh) = f["cell"], f["grid"]
+    rows = 2 if f["layout"] == "2x4" else 1
+    out = []
+    for k in range(8):
+        name = "2x4" if rows == 2 else f"h{k // 4}"
+        a = np.asarray(Image.open(card_file(src, v, f"ref2_{cycle}_{d}_{name}.png")).convert("RGB").resize((gw, gh), Image.NEAREST)).astype(int)
+        num = np.stack([np.abs(a - np.array(col)).sum(2) for col in CARD_COLORS]).argmin(0)
+        r = k // 4 if rows == 2 else 0
+        o = np.zeros((c, c), int)
+        for y in range(c):
+            yy = y - lay["foot_y"] + lay["base"][r]
+            if not r * gh // rows <= yy < (r + 1) * gh // rows:
+                continue
+            for x in range(c):
+                xx = x - c // 2 + lay["centers"][k % 4]
+                if (k % 4) * gw // 4 <= xx < (k % 4 + 1) * gw // 4:
+                    o[y, x] = num[yy, xx]
+        out.append(o)
+    return out
+
+
+def place(arch, k):
+    """Quanto somar à (linha, coluna) do quadro solto k (0 a 7) para o lugar dele na carta; nas metades, na metade dele."""
+    lay, c = LAYOUT[arch], fmt(arch)["cell"]
+    return lay["base"][(k // 4) % len(lay["base"])] - lay["foot_y"], lay["centers"][k % 4] - c // 2
+
+
+def lay_out(arch, frames, half, paint):
+    """A carta inteira: cada quadro solto no lugar dele. paint(quadro, colunas, linhas) dá as cores."""
+    gw, gh = fmt(arch)["grid"]
+    img = np.zeros((gh, gw, 3), np.uint8)
+    img[:] = (255, 0, 255)
+    for k in range(4, 8) if half == "h1" else range(4) if half == "h0" else range(8):
+        o, (dy, dx) = frames[k], place(arch, k)
+        ys, xs = np.nonzero(o)
+        Y, X = np.mgrid[:o.shape[0], :o.shape[1]]
+        rgb = paint(o, X + dx, Y + dy)
+        ok = (ys + dy >= 0) & (ys + dy < gh) & (xs + dx >= 0) & (xs + dx < gw)
+        img[ys[ok] + dy, xs[ok] + dx] = rgb[ys[ok], xs[ok]]
+    s = CARD_SCALE[arch]
+    return Image.fromarray(img).resize((gw * s, gh * s), Image.NEAREST)
+
+
+def _made(arch, view, name, frames, half):
+    """Uma carta montada aqui, guardada no cache ao lado das do atlas."""
+    src = os.path.join(CARDS, "andar", f"{base(arch)}.png")
+    mark = hashlib.sha256(open(src, "rb").read()).hexdigest()[:8]
+    path = os.path.join(card_dir(arch), f"montadas-{arch}-{mark}", view, name)
+    if not os.path.exists(path):
+        pal = np.array(CARD_COLORS, np.uint8)
+        img = lay_out(arch, frames(), half, lambda o, X, Y: pal[o])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.png"
+        img.save(tmp, compress_level=1)
+        os.replace(tmp, path)
+    return path
 
 
 # ---------------------------------------------------------------- folha de poses
@@ -256,7 +369,7 @@ def poses_card(arch, view):
     """A carta da folha de poses: o primeiro quadro do parado de cada direção (o diagonal do iso8 no top-down),
     no lugar que ele tem na carta, na mesma grade das cartas dos ciclos. Fica no cache, ao lado das outras cartas."""
     aspect_, rows, cols = poses_layout(arch)
-    out = os.path.join(card_dir(arch), "poses", f"ref_poses_{view}.png")
+    out = os.path.join(card_dir(arch), "poses", f"ref_poses_{view}{'_128' if arch == 'cozy_48' else ''}.png")
     if os.path.exists(out):
         return out
     lay = fmt(arch)["layout"]
@@ -295,13 +408,13 @@ def pose_boxes(arch, W, H):
 
 
 def style_image(arch):
-    return os.path.join(CARDS, "style", f"{arch}.png")
+    return os.path.join(CARDS, "style", f"{base(arch)}.png")
 
 
 def style_poses_image(arch):
     """A folha de acabamento de 4 poses do formato (outro personagem nas 4 poses, recortado da imagem do site sem
     mexer nos pixels: um quadrado por pose, lado a lado), se o formato tiver uma."""
-    return os.path.join(CARDS, "style", f"{arch}_poses.png")
+    return os.path.join(CARDS, "style", f"{base(arch) if arch == 'chibi_32_25' else arch}_poses.png")       # a do cozy_48_140 está na grade antiga dele
 
 
 def reference_images(arch):
@@ -310,7 +423,7 @@ def reference_images(arch):
     sheet = style_poses_image(arch)
     out = [("folha de 4 poses de exemplo", sheet)] if sheet and os.path.exists(sheet) else \
         [("figura de exemplo", style_image(arch))]
-    gif = os.path.join(CARDS, "exemplos", f"{arch}_andar.gif")
+    gif = os.path.join(CARDS, "exemplos", f"{base(arch)}_andar.gif")
     return out + ([("exemplo já animado", gif)] if os.path.exists(gif) else [])
 
 

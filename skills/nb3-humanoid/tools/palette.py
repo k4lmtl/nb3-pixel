@@ -11,7 +11,7 @@ from PIL import Image
 
 # cores por formato: o bastante para 3-4 tons por material, pouco para o ruído voltar
 DEFAULT_COLORS = {"chibi_32": 16, "cozy_48": 20, "studio_64": 24, "heroic_128": 32, "side_chibi_64": 20}
-MERGE_DIST = 8       # cores mais próximas que isso viram uma só
+MERGE_DIST = 8       # uma cor mais perto que isso de outra não ganha vaga
 FAR_DIST = 48        # pixel mais longe que isso da paleta: cor que o ref1 não tem
 FAR_WARN_PCT = 3.0   # acima disso, avisa
 
@@ -46,23 +46,36 @@ def build(path, n):
     px = flat_pixels(path)
     if len(px) < 200:
         raise SystemExit(f"o ref1 quase não tem áreas lisas fora do magenta ({len(px)} px): está borrado ou sem fundo magenta?")
-    img = Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8))
-    q = img.quantize(colors=n, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
-    pal = np.array(q.getpalette()[:3 * n]).reshape(-1, 3)
-    counts = np.bincount(np.asarray(q).ravel(), minlength=n)
-    order = np.argsort(-counts)
-    cols = []
-    for i in order:
-        if counts[i] == 0:
-            continue
-        c = pal[i]
-        if cols and dist(c, np.array(cols)).min() < MERGE_DIST:
-            continue
-        cols.append(c)
-    cols = np.array(cols)
+    cols = _tones(px, n)
     lum = cols @ np.array([0.299, 0.587, 0.114])
     cols = cols[np.argsort(lum)]
     return [to_hex(c) for c in cols], len(px)
+
+
+def _tones(px, n):
+    """As n cores que melhor contam a folha: a que mais aparece e, uma por vez, o tom que mais erraria sem cor própria; depois
+    cada cor vai para a média dos tons dela. A redução de antes (FASTOCTREE) juntava a cor pequena à vizinha: a faixa vermelha
+    do ferreiro virava marrom, e a bota do jardineiro, uma mistura com o verde da fita."""
+    bins, inv, k = np.unique(px // 6, axis=0, return_inverse=True, return_counts=True)
+    tones = np.stack([np.bincount(inv.ravel(), px[:, i], len(k)) / k for i in range(3)], 1)
+    top = np.argsort(-k)[:3000]
+    tones, k = tones[top], k[top]
+    mass = np.concatenate([(dist(part, tones) <= MERGE_DIST / 2) @ k for part in np.array_split(tones, max(1, len(tones) // 300))])
+    keep = mass >= max(12, 0.0003 * len(px))                # a mancha de cada tom, com o ruído do site; o resto não pede cor
+    tones, k, mass = tones[keep], k[keep], mass[keep]
+    cols = [tones[k.argmax()]]
+    while len(cols) < n:
+        off = dist(tones, np.array(cols)).min(1)
+        far = (off > MERGE_DIST) & ((mass >= 0.0012 * len(px)) | (off > 1.5 * MERGE_DIST))    # a cor pequena só entra se é outra
+        want = np.where(far, off ** 2 * np.sqrt(mass), 0)
+        if not want.max():
+            break
+        cols.append(tones[want.argmax()])
+    cols = np.array(cols)
+    for _ in range(12):
+        own = dist(tones, cols).argmin(1)
+        cols = np.array([np.average(tones[own == i], axis=0, weights=k[own == i]) if (own == i).any() else cols[i] for i in range(len(cols))])
+    return np.round(cols).astype(int)
 
 
 def to_hex(c):

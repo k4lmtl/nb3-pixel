@@ -24,6 +24,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SHARED = ["tools/estilo.py", "tools/palette.py", "tools/doctor.py", "tools/snap.py", "tools/LICENSE-pixel-snapper"]
+# a paleta nova da nb3-humanoid ainda não foi para as outras skills; quando for, esvazie isto
+OWN_COPY = {"tools/palette.py": {"nb3-humanoid"}}
 SKIP_DIRS = {"__pycache__", ".git"}
 SKIP_FILES = {".DS_Store", "Thumbs.db"}
 SKIP_SUFFIXES = {".pyc", ".pyo"}
@@ -68,7 +70,7 @@ def check_skill(folder):
 def check_shared(folders):
     erros = []
     for rel in SHARED:
-        com = [f for f in folders if (f / rel).is_file()]
+        com = [f for f in folders if (f / rel).is_file() and f.name not in OWN_COPY.get(rel, ())]
         for f in com[1:]:
             if not filecmp.cmp(com[0] / rel, f / rel, shallow=False):
                 erros.append(f"{rel} diferente entre {com[0].name} e {f.name}: "

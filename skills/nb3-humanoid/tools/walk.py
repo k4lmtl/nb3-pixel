@@ -86,6 +86,10 @@ def _doctor():
     def extractor():
         import formats as F
         names = ("extract_nb3_strip.py", "assemble_sheet.py", "stabilize_strip.py")
+        lost = [f"cards/andar/{b}.png" for b in sorted({F.base(x) for x in F.LAYOUT})
+                if not os.path.exists(os.path.join(F.CARDS, "andar", f"{b}.png"))]
+        if lost:
+            return False, "faltam " + ", ".join(lost), "baixe a skill de novo"
         gone = [n for n in names if not os.path.exists(os.path.join(here, "nb3", n))]
         if gone:
             return False, "faltam " + ", ".join(gone), "baixe a skill de novo"
@@ -115,6 +119,7 @@ import estilo as ES  # noqa: E402
 import formats as F  # noqa: E402
 import palette as PAL  # noqa: E402
 import prompts as P  # noqa: E402
+import regua as RG  # noqa: E402
 
 NB3_TOOLS = os.path.join(HERE, "nb3")
 OUTLINE = (26, 24, 32, 255)          # cor que substitui a franja roxa na borda, sem paleta
@@ -134,12 +139,59 @@ class Char:
             raise SystemExit(f"sem ficha: {fp}. Crie com: walk.py new --char {path} --arch <formato> --view <vista>")
         self.sheet = json.load(open(fp, encoding="utf-8"))
         self.name = self.sheet.get("name") or os.path.basename(self.dir)
-        self.arch = self.sheet["arch"]
+        self.base = self.sheet["arch"]
+        self.arch = self._grid_arch()
+        self._ruled = {}
         self.view = self.sheet["view"]
         self.f = F.fmt(self.arch)
         F.check_view(self.view)
         self.cell = self.f["cell"]
         self.style = ES.find_and_load(self.dir, self.sheet.get("style"))
+
+    def _grid_arch(self):
+        """O cozy_48 pede a grade de 128x96, em que o site o desenha. Um personagem começado antes dela, sem "grade" na ficha,
+        continua na de 140x105, para as gerações novas combinarem com as que ele já tem."""
+        grade = self.sheet.get("grade")
+        if self.base == "chibi_32":             # o mesmo, com o lugar das figuras: a 26 blocos umas das outras, e não a 25
+            raw = os.path.join(self.dir, "raw")
+            step = self.sheet.get("passo") or (25 if os.path.isdir(raw) and any(
+                n.lower().endswith(".png") and not n.startswith(("poses", "ref1")) for n in os.listdir(raw)) else 26)
+            if step not in (25, 26):
+                raise SystemExit(f'o passo da ficha é 26 ou 25, não {step!r}')
+            return "chibi_32" if step == 26 else "chibi_32_25"
+        if self.base != "cozy_48" or grade == "128x96":
+            return self.base
+        if grade not in (None, "140x105"):
+            raise SystemExit(f'a grade da ficha é "128x96" ou "140x105", não {grade!r}')
+        raw = os.path.join(self.dir, "raw")
+        started = os.path.isdir(raw) and any(n.lower().endswith(".png") for n in os.listdir(raw))
+        return "cozy_48_140" if grade or started else self.base
+
+    def ruled(self, cycle, step):
+        """De que bonecos veio esta geração: dos de agora, com o pé bem no ar, ou dos de antes? O manequim guardado pelo prompt
+        responde; sem ele, uma imagem que já está em raw/ vai com os bonecos em que as pernas dela mais batem."""
+        if self.arch not in F.LAYOUT or cycle != "walk":
+            return False
+        raw = self.raw(cycle, step)
+        if os.path.exists(self.doll(cycle, step)) or not os.path.exists(raw):
+            return True
+        if step not in self._ruled:
+            d, h = self.step(cycle, step)
+            size = Image.open(raw).size
+            x, fit = mask_of(raw, size), []
+            for new in (False, True):
+                m = mask_of(F.card(self.arch, self.view, cycle, d, h, new), size)
+                boxes = slot_boxes(*size, 2 if self.f["layout"] == "2x4" else 1)
+                fit.append(np.mean([leg_iou(x[y], m[y], self.f["leg"]) or 0.0 for y in boxes]))
+            self._ruled[step] = bool(fit[1] > fit[0])
+        return self._ruled[step]
+
+    def doll(self, cycle, step):
+        return self.p("manequins", f"{self.prefix(cycle)}_{step}.png")
+
+    def card(self, cycle, d, half):
+        """A carta que vale para conferir e extrair uma geração: a mesma do pedido dela."""
+        return F.card(self.arch, self.view, cycle, d, half, self.ruled(cycle, f"{d}_{half}" if half else d))
 
     def outline(self):
         """Cor do contorno: preto se o estilo pede; senão a mais escura da paleta (a da ficha, ou a do projeto);
@@ -333,6 +385,8 @@ def cmd_new(a):
         raise SystemExit(f"já existe: {fp}")
     sheet = {"name": os.path.basename(os.path.abspath(a.char)), "arch": a.arch, "view": a.view,
              "role": "", "hair": "", "outfit": "", "accent": "", "skin": "", "face_front": "", "palette": ""}
+    if a.arch == "cozy_48":
+        sheet["grade"] = "128x96"
     if st and ES.has_palette_text(st):
         print("palette: opcional, porque o estilo do projeto já diz a paleta e a luz; escreva só o que é deste personagem")
     fams = {F.DIRS[d][0] for d in F.VIEWS[a.view]["dirs"]}
@@ -396,8 +450,23 @@ def poses_style_image(c, only_front=False):
     return F.style_image(c.arch), "style"
 
 
+def ruler_notes(c, facts):
+    """O que a ferramenta mediu na folha, para conferir antes de entregar o pedido."""
+    print("MEDIDO NA FOLHA: " + "; ".join(f"{k}: {v}" for k, v in [("altura", facts["altura"])] + list(facts["conta"].items())))
+    for n in facts["notas"]:
+        print(n)
+    if facts["folha"] != c.f["grid"][0]:
+        print(f"AVISO: a folha foi desenhada com {facts['folha']} blocos de largura, e a grade deste personagem tem {c.f['grid'][0]}"
+              + ('. Se ele ainda não tem nenhum ciclo, ponha "grade": "128x96" na ficha e peça de novo'
+                 if c.arch == "cozy_48_140" and facts["folha"] == 128 else ""))
+
+
 def cmd_prompt(a):
     c = Char(a.char)
+    if c.base == "cozy_48" and not c.sheet.get("grade"):
+        c.save_sheet_choice("grade", "128x96" if c.arch == "cozy_48" else "140x105")
+    if c.base == "chibi_32" and not c.sheet.get("passo"):
+        c.save_sheet_choice("passo", 26 if c.arch == "chibi_32" else 25)
     if a.poses:
         if a.ref1:
             raise SystemExit("use --poses ou --ref1, não os dois")
@@ -436,7 +505,15 @@ def cmd_prompt(a):
         raise SystemExit("use --poses A|B|C (ou --ref1 A|B|C), ou --cycle e --step")
     d, h = c.step(a.cycle, a.step)
     img1, pose, whole = c.pose_ref(d, a.imagem1 == "recorte")
-    imgs, aspect, text, card = P.generation(c.sheet, c.arch, c.view, a.cycle, d, h, c.style, pose, whole)
+    sheet4 = c.final_sheet() if os.path.exists(c.final_sheet()) else c.p("raw", "poses.png")
+    if c.arch in F.LAYOUT and pose and os.path.exists(sheet4):
+        card = c.doll(a.cycle, a.step)
+        os.makedirs(os.path.dirname(card), exist_ok=True)
+        facts = RG.monta(c.arch, c.view, a.cycle, d, h, c.sheet, sheet4, card)
+        imgs, aspect, text, card = P.ruled(c.sheet, c.arch, c.view, a.cycle, d, h, facts, c.style, pose, whole, card)
+        ruler_notes(c, facts)
+    else:
+        imgs, aspect, text, card = P.generation(c.sheet, c.arch, c.view, a.cycle, d, h, c.style, pose, whole)
     if c.style:
         print("ESTILO DO PROJETO:", c.style["_path"])
     show_generation([(img1, imgs[0][1]), (card, imgs[1][1])], aspect, text, c.raw(a.cycle, a.step))
@@ -467,7 +544,7 @@ def cmd_palette(a):
     src = a.image or (c.p("raw", "poses.png") if os.path.exists(c.p("raw", "poses.png")) else c.p("raw", "ref1.png"))
     if not os.path.exists(src):
         raise SystemExit(f"sem folha de poses nem ref1: {src}")
-    n = a.colors or PAL.DEFAULT_COLORS.get(c.arch, 20)
+    n = a.colors or PAL.DEFAULT_COLORS.get(c.base, 20)
     project = (c.style or {}).get("palette_hex") or []
     if a.only_style:
         if not project:
@@ -755,7 +832,7 @@ def cmd_check_poses(c, image, crop=True):
         im.crop(box).save(path)
         print(f"pose {F.POSE_NAME[d]} ({d}): {path}")
     pal = c.sheet.get("palette_hex")
-    low, info = SN.snap(np.asarray(im.convert("RGBA")), k=PAL.DEFAULT_COLORS.get(c.arch, 20),
+    low, info = SN.snap(np.asarray(im.convert("RGBA")), k=PAL.DEFAULT_COLORS.get(c.base, 20),
                         palette=PAL.from_hex(pal) if pal else None, pixel=block, outline=c.outline())
     os.makedirs(c.p("out"), exist_ok=True)
     nat = c.p("out", "poses_nativo.png")
@@ -767,6 +844,26 @@ def cmd_check_poses(c, image, crop=True):
     bg.convert("RGB").save(prev)
     print(f"no pixel do desenho: {nat} ({low.shape[1]}x{low.shape[0]}); prévia: {prev}")
     return True
+
+
+OFF_PLACE = 3         # blocos, na maioria dos quadros, a partir dos quais as figuras não estão em cima dos manequins
+
+
+def off_place(c, cycle, step, x, boxes):
+    """Quantos blocos (para baixo, para a direita) separam as figuras dos manequins do pedido, pela mediana dos quadros.
+    Quando o site usa a Imagem 2, isso é zero. Sem manequim guardado, None."""
+    if not os.path.exists(c.doll(cycle, step)):
+        return None
+    gw, gh = c.f["grid"]
+    H, W = x.shape
+    ys, xs = (((np.arange(n) + 0.5) * size / n).astype(int) for n, size in ((gh, H), (gw, W)))
+    fig, doll = x[ys][:, xs], mask_of(c.doll(cycle, step), (gw, gh))
+    moves = []
+    for r, k in slot_boxes(gw, gh, len(boxes) // 4):
+        f, d = fig[r, k], doll[r, k]
+        if f.any() and d.any():
+            moves.append(max((iou(_shift(f, -dy, -dx), d), -abs(dy) - abs(dx), dy, dx) for dy in range(-8, 9) for dx in range(-4, 5))[2:])
+    return tuple(int(np.median(v)) for v in zip(*moves)) if moves else None
 
 
 def cmd_check(a):
@@ -803,7 +900,7 @@ def cmd_check(a):
     for cyc in F.VIEWS[c.view]["cycles"]:
         for hh in (("h0", "h1") if c.f["layout"] == "halves" else (None,)):
             try:
-                card = F.card(c.arch, c.view, cyc, d, hh)
+                card = c.card(cyc, d, hh)
             except SystemExit:
                 continue
             m = mask_of(card, (W, H))
@@ -815,7 +912,7 @@ def cmd_check(a):
     want = (a.cycle, h)
 
     # a carta pedida, quadro a quadro: ordem dos quadros e lado para onde anda
-    m = mask_of(F.card(c.arch, c.view, a.cycle, d, h), (W, H))
+    m = mask_of(c.card(a.cycle, d, h), (W, H))
     n = len(boxes)
     M = np.zeros((n, n))
     for i, (ys, xs) in enumerate(boxes):
@@ -832,11 +929,30 @@ def cmd_check(a):
     mirrored = mir is not None and mir > diag + CHECK_MARGIN
     if mirrored:
         reordered = False
+    if c.arch in F.LAYOUT:
+        rgb, p = np.asarray(im.convert("RGB")).astype(int), W / c.f["grid"][0]
+        if not pixel_rhythm(rgb, 0.8 * p, 1.25 * p)[1]:
+            for lo, hi in ((0.45 * p, 0.8 * p), (1.25 * p, 2 * p)):
+                q, clear = pixel_rhythm(rgb, lo, hi)
+                if clear and abs(q / p - 0.5) > 0.03:
+                    print(f"PIXEL: o desenho saiu com pixel de {q:.2f} px, e o pedido era {p:.2f}".replace(".", ",")
+                          + "   <- na grade do formato ele fica borrado. Gere de novo numa conversa nova, com o mesmo pedido")
+                    problems.append("pixel de outro tamanho")
+                    break
+    off = off_place(c, a.cycle, a.step, x, boxes)
+    if off and max(map(abs, off)) >= OFF_PLACE:
+        dy, dx = off
+        print("FORA DO LUGAR: as figuras estão uns " + " e ".join(
+            f"{abs(n)} blocos {'abaixo' if n > 0 and v else 'acima' if v else 'à direita' if n > 0 else 'à esquerda'}"
+            for n, v in ((dy, True), (dx, False)) if n) + " dos manequins   <- o site não usou a Imagem 2 e inventou as poses. "
+            "Confira se ela foi anexada, depois da Imagem 1, e gere numa conversa nova com o mesmo pedido")
+        problems.append("poses fora dos manequins")
     if best == want or reordered or (mirrored and mir >= np.mean(scores[best]) - 0.01):
         print(f"POSES = {a.cycle} {h or ''}".rstrip())
     else:
         print(f"POSES = {best[0]} {best[1] or ''}".rstrip() + f"   <- ERRADO: o pedido era {a.cycle} {h or ''}")
-        problems.append("poses de outro ciclo")
+        if "poses fora dos manequins" not in problems:
+            problems.append("poses de outro ciclo")
     if reordered:
         print(f"FORA DE ORDEM: os quadros batem melhor com os bonecos {order_name} ({order_val:.2f} contra {diag:.2f})")
         problems.append("fora de ordem")
@@ -959,7 +1075,7 @@ def snap_clean(c, image, measured, pitch=None):
     want = src.shape[1] / c.f["grid"][0]
     pal = c.sheet.get("palette_hex")
     cents = PAL.from_hex(pal) if pal else None
-    k = PAL.DEFAULT_COLORS.get(c.arch, 20)
+    k = PAL.DEFAULT_COLORS.get(c.base, 20)
     if measured and pitch:
         kw = {"pixel": float(pitch)}          # o pixel que a extração mediu no desenho
     elif measured:
@@ -1022,7 +1138,7 @@ def cmd_extract(a):
     if auto and c.f["layout"] == "halves":
         print("--auto-pitch: use nas duas metades desta direção, para os pés ficarem na mesma linha no join")
     cmd = [sys.executable, os.path.join(NB3_TOOLS, "extract_nb3_strip.py"), "--input", image,
-           "--archetype", c.arch, "--layout", lay, "--ref2", F.card(c.arch, c.view, a.cycle, d, h), "--output", out]
+           "--archetype", c.arch, "--layout", lay, "--ref2", c.card(a.cycle, d, h), "--output", out]
     res = subprocess.run(cmd + (["--auto-pitch"] if auto else []), capture_output=True, text=True)
     if res.returncode:
         sys.exit(res.stderr)
@@ -1116,21 +1232,40 @@ def head_masks(c, fs):
 def doll_height(c, fs, cycle, d):
     """Quanto cada figura é mais alta que o boneco do quadro dela, em relação aos outros quadros: a cabeça que sobe ou
     desce fora do ritmo dos bonecos."""
-    dolls = [p for h in (("h0", "h1") if c.f["layout"] == "halves" else (None,)) for p in F.read_poses(c.arch, F.card(c.arch, c.view, cycle, d, h))]
+    dolls = [p for h in (("h0", "h1") if c.f["layout"] == "halves" else (None,)) for p in F.read_poses(c.arch, c.card(cycle, d, h))]
     spans = [CO.span(f[..., 3] > 0) for f in fs]
     more = [(s[1] - s[0]) - round(p["bot"] - p["top"]) for s, p in zip(spans, dolls)]
     mid = int(np.floor(np.median(more) + 0.5))
     return [m - mid for m in more]
 
 
-def show_fix(c, cycle, step, text, attach=None):
-    print(f"---- pedido de correção de {step}, na mesma conversa que fez a imagem")
+def show_fix(c, cycle, step, text, attach=()):
+    """attach: vazio quando o pedido vai na mesma conversa que fez a imagem; senão, as imagens a anexar numa conversa nova, em ordem."""
     if attach:
-        print(f"ANEXE NA CONVERSA: {attach}")
+        print(f"---- pedido de correção de {step}, numa conversa NOVA, em 16:9")
+        for n, path in enumerate(attach, 1):
+            print(f"IMAGEM {n}: {path}")
+    else:
+        print(f"---- pedido de correção de {step}, na mesma conversa que fez a imagem")
     print(f"SALVAR COMO: {c.raw(cycle, step)} (guarde a imagem antiga com outro nome); depois check --extract"
           + (" e join de novo" if c.f["layout"] == "halves" else ""))
     print("PROMPT:")
     print(text)
+
+
+def sheet_head(c, d):
+    """A cabeça da pose aprovada desta direção, no tamanho dos quadros: (RGBA, máscara), ou None (folha antiga, NE)."""
+    if d not in F.POSE_FOR or c.arch not in F.LAYOUT or not os.path.exists(c.final_sheet()):
+        return None
+    try:
+        low = RG.nativa(c.final_sheet(), c.f["grid"])
+    except SystemExit:
+        return None
+    w = low.shape[1] // 4
+    k = F.POSE_ORDER.index(F.POSE_FOR[d])
+    m = RG._maior(low[:, k * w:(k + 1) * w, 3] > 0)
+    f = np.where(m[..., None], low[:, k * w:(k + 1) * w], 0)
+    return (f.astype(int), head_mask(f, HEAD_ROWS, CB.NECK[c.arch])[0]) if m.any() else None
 
 
 def head_report(c, fs, cycle, d):
@@ -1139,14 +1274,24 @@ def head_report(c, fs, cycle, d):
     if any(not (f[..., 3] > 0).any() for f in fs):
         print("CABEÇA: há quadro vazio; nada a comparar")
         return
-    res = CB.compare(fs, head_masks(c, fs), c.cell)
+    res = CB.compare(fs, head_masks(c, fs), c.cell, sheet_head(c, d))
     ref, odd = res["modelo"], res["destoa"]
     halves = c.f["layout"] == "halves"
     where = lambda k: f"quadro {k + 1}" + (f" ({k % 4 + 1}º da metade h{k // 4})" if halves else "")
-    print(f"CABEÇA dos 8 quadros, comparada com a do {where(ref)}, a que mais se parece com as outras:")
+    crown = any(r.get("coroa", 0) >= CB.CROWN for r in res["medidas"])
+    if crown:                              # o cabelo pisca: quem serve de modelo é o quadro com o cabelo da folha
+        ref = res["coroa"]
+    print(f"CABEÇA dos 8 quadros, comparada com a do {where(ref)}, " + ("a que tem o cabelo da folha aprovada:" if crown else "a que mais se parece com as outras:"))
     for k, r in enumerate(res["medidas"]):
         print(f"  quadro {k + 1}: altura {r['altura']} px, topo na linha {r['topo']}, "
-              + (f"{r['olhos']} px entre os olhos, " if r["olhos"] is not None else "") + f"{r['mudou']:.0f}% diferente")
+              + (f"{r['olhos']} px entre os olhos, " if r["olhos"] is not None else "") + f"{r['mudou']:.0f}% diferente"
+              + (f", alto do cabelo {r['coroa']:.0f}%" if "coroa" in r else ""))
+    if crown:
+        print(f"  CABELO: o alto dele muda de forma de um quadro para o outro, e pisca na animação; o certo é o do {where(ref)}")
+    aside = [k for k, r in enumerate(res["medidas"]) if r.get("lado") and k not in odd]
+    if aside:
+        print(f"  ROSTO: nos quadros {', '.join(str(k + 1) for k in aside)} o cabelo tem a forma certa e está 1 px para o lado em relação ao rosto; "
+              "é pouco, olhe no GIF")
     if res["medidas"][ref]["olhos"] is None:
         print("  olhos: não medidos (costas, perfil ou desenho pequeno demais); confira no olho")
     jumps = [(k, n) for k, n in enumerate(doll_height(c, fs, cycle, d)) if abs(n) >= 2]
@@ -1169,17 +1314,18 @@ def head_report(c, fs, cycle, d):
             print("Se ela pula no GIF, este é o pedido (o site já ignorou a altura da cabeça nas gerações; na correção, ainda não foi testado):")
             show_fix(c, cycle, f"{d}_h{part}" if halves else d, P.height_fix(c.arch, {k: n for k, n in jumps if not halves or k // 4 == part}))
         return
-    print("CABEÇA: CORRIGIR NO GEMINI. Um pedido por imagem, na mesma conversa que a fez; a skill não copia a cabeça por código")
+    print("CABEÇA: CORRIGIR NO GEMINI. Um pedido por imagem, " + ("numa conversa nova, com ela anexada" if halves else "na mesma conversa que a fez") + "; a skill não copia a cabeça por código")
     for part in ((0, 1) if halves else (0,)):
         bad = [k for k in sorted(odd) if not halves or k // 4 == part]
         if not bad:
             continue
         step = f"{d}_h{part}" if halves else d
         good = [k for k in range(8) if k not in odd and (not halves or k // 4 == part)]
-        good.sort(key=lambda k: res["medidas"][k]["mudou"])
-        other = None if good else c.raw(cycle, f"{d}_h{ref // 4}" if halves else step)
-        text = P.head_fix(c.arch, {k: [en for _, en in odd[k]] for k in bad}, good[0] if good else ref, outside=not good)
-        show_fix(c, cycle, step, text, other)
+        good.sort(key=lambda k: (res["medidas"][k].get("coroa", 0), res["medidas"][k]["mudou"]))
+        attach = [c.raw(cycle, step)] + ([] if good else [c.raw(cycle, f"{d}_h{ref // 4}")]) if halves else []
+        only_hair = all(len(odd[k]) == 1 and res["medidas"][k].get("coroa", 0) >= CB.CROWN for k in bad)
+        text = P.head_fix(c.arch, {k: [en for _, en in odd[k]] for k in bad}, good[0] if good else ref, outside=not good, crown=only_hair)
+        show_fix(c, cycle, step, text, attach)
 
 
 def line_up(fs, dxs):
@@ -1251,7 +1397,7 @@ def cmd_sheet(a):
             raise SystemExit("falta juntar: " + ", ".join(missing))
     out = c.out(a.cycle)
     cmd = [sys.executable, os.path.join(NB3_TOOLS, "assemble_sheet.py"), "--perspective", SHEET_PERSPECTIVE.get(c.view, c.view),
-           "--archetype", c.arch, "--input-dir", c.p("strips"), "--prefix", c.prefix(a.cycle), "--output", out, "--emit-meta"]
+           "--archetype", c.base, "--input-dir", c.p("strips"), "--prefix", c.prefix(a.cycle), "--output", out, "--emit-meta"]
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode:
         sys.exit(res.stderr)
