@@ -167,8 +167,9 @@ def poses(sheet, arch, view, start, style=None, style_kind="style"):
                       f"  and its {shading}. Do NOT copy its character, clothes, colors, accessories, hair or face.")
     else:
         style_line = (f"- Image {k_style} is ONLY the reference for pixel craftsmanship: {craft}.\n"
-                      f"  Do NOT copy its character, clothes, colors, accessories or face.")
+                      f"  Do NOT copy its character, clothes, colors, accessories, face, stance or feet.")
     src_line = (f"- Image {k_src} is the character to draw: keep its identity, hair, outfit and palette.\n" if k_src else "")
+    up = lambda d: f"{F.pe_de_tras(arch, d)} virtual pixel{'s' if F.pe_de_tras(arch, d) > 1 else ''}"
     pose_lines = "\n".join(f"- {slots[i]}: {F.POSE_WORD[d]}." for i, d in enumerate(F.POSE_ORDER))
     text = f"""{head} Draw the SAME character 4 times on ONE {aspect} image: {where}, one on each
 greyscale mannequin of Image {k_card}, standing still, copying each mannequin's position, size and facing exactly.
@@ -179,6 +180,8 @@ ROLE OF EACH IMAGE:
 {src_line}{style_line}
 - Image {k_card} gives the ONLY layout, size and facing: 4 standing mannequins on a {gw}x{gh} virtual pixel grid.
   Draw over each mannequin, in its place; do NOT draw its grey colors.
+- The checkerboard on the mannequins is a RULER: each little square of it is ONE virtual pixel. Draw with squares of that size.
+  Do NOT draw the checkerboard itself. The flat dark end of each leg is the shoe.
 
 THE 4 POSES:
 {pose_lines}
@@ -189,8 +192,9 @@ CHARACTER:
 - Diagonal (Slot 1) face: seen in 3/4, both eyes visible, shifted toward the right side of the face.
 - Side (Slot 4): profile facing RIGHT, ONE eye; {sheet['face_side'].strip().rstrip('.')}. Outfit from the side: {sheet['outfit_side']}.
 - Back (Slot 3): ZERO eyes, ZERO face, ZERO nose; back of the hair and back of the outfit: {sheet['outfit_back'].strip().rstrip('.')}.
-- Legs: standing upright on fully STRAIGHT legs in all 4 slots, knees locked, thigh and shin in one vertical line,
-  feet flat on the ground side by side. ZERO bent knees, ZERO crouch, especially in Slots 1 and 4.
+- Legs: standing upright on fully STRAIGHT legs in all 4 slots, knees locked, thigh and shin in one vertical line.
+  BOTH feet flat on the SAME ground, side by side. In Slots 2 and 3 the two soles end on the same row. The far foot
+  is only {up("SE")} higher in Slot 1 and {up("E")} higher in Slot 4, half hidden behind the near one. ZERO lifted foot, ZERO step, ZERO bent knees, ZERO crouch.
 - Arms relaxed at the sides, a neutral standing pose in all 4 slots.
 - Draw ONLY the clothes and items listed here; add nothing else.
 
@@ -530,6 +534,13 @@ def ruled(sheet, arch, view, cycle, d, half, facts, style=None, pose=None, whole
 - THE {hat.upper()} USES THE SAME BLOCKS AS THE BODY AND THE {shoe.upper()}. Do NOT enlarge the {hat} and do NOT draw it with bigger blocks. The tinted
   shape on the head of each mannequin is the exact size and place of the {hat}: {hw} blocks wide from tip to tip, {hh} blocks from its top to the
   lowest tip. Fill that shape with the {hat} of Image 1, block by block.{long}""")
+        if down and not head and facts["coroa"]:
+            cw, ch = facts["coroa"]
+            head = (f"""
+- THE HEAD USES THE SAME BLOCKS AS THE BODY. Do NOT enlarge it. With the hair it is {w} blocks wide and {h} blocks from its top to the chin.
+- TOP OF THE HAIR: from its highest block down to the {'level of the eyes' if fam.startswith('back') else 'eyes'}, the outline of every mannequin's head is already the exact outline of the
+  hair: {cw} blocks wide and {ch} blocks tall, the SAME shape in all the frames. Fill that shape with the hair of Image 1 and keep its outline
+  block by block: same crown, same left side, same right side. Below {'that line' if fam.startswith('back') else 'the eyes'} the mannequin's head is only a guide: there the hair falls as in Image 1.{long}""")
         if down and not head:
             head = (f"""
 - THE HEAD USES THE SAME BLOCKS AS THE BODY. Do NOT enlarge it. With the hair it is {w} blocks wide and {h} blocks from its top to the chin.{long}""")

@@ -5,8 +5,13 @@ ajustados à mão em 23/12/2026, foi um manequim em xadrez de 1 bloco, com o cha
 tamanho certos, e a conta de blocos de cada parte no texto. Aqui os dois saem da folha, sem edição à mão.
 
 Só sai manequim: do personagem vêm a silhueta da cabeça, pintada de uma cor só, o lugar dos olhos e a altura do sapato.
+
+Os bonecos da folha de 4 poses também saem daqui, com o mesmo xadrez e o sapato marcado, em todos os tamanhos. Eles são o
+boneco padrão: carecas e sem nada do personagem, que nessa hora ainda não existe.
 """
 
+import hashlib
+import os
 import re
 
 import numpy as np
@@ -19,7 +24,8 @@ import palette as PAL
 VAZIO, CLARO, ESCURO, MEIO, LINHA, TOUCA, SAPATO_D, SAPATO_E = range(8)
 CORES = {CLARO: F.SILVER, ESCURO: F.SLATE, MEIO: F.HEAD_GREY, LINHA: (18, 18, 22)}
 XADREZ = {CLARO: 12, ESCURO: 12, MEIO: 12, TOUCA: 10}      # o sapato fica liso, como no pedido que deu certo
-SAPATO_ALTO = {32: 3, 48: 4, 64: 5}
+SAPATO_ALTO = {32: 3, 48: 4, 64: 5, 128: 8}
+SAPATO_PADRAO = (61, 57, 69)            # o sapato do boneco das 4 poses: escuro e sem cor, para não virar cor da roupa
 TOUCA_COR, SAPATO_COR = (206, 184, 120), (139, 90, 43)     # quando a folha não diz
 OUTRAS_CORES = 40           # soma das diferenças de cor em que dois hexes da ficha ainda se confundem
 
@@ -401,6 +407,20 @@ def _cabeca(q, cell):
     return m, int(ys.min()), (xs.min() + xs.max()) / 2.0
 
 
+def coroa(head, corte, boneco):
+    """A cabeça do manequim com cabelo comprido: a do personagem do topo até a linha corte (a de baixo dos olhos), com o
+    contorno do cabelo dele, e dali até o queixo fechada em curva, como a do boneco. O cabelo que cai no ombro fica de fora:
+    recortado ali, ele virava um retalho. boneco: a máscara da cabeça do boneco parado."""
+    out = head.copy()
+    out[corte + 1:] = False
+    cols, end = np.nonzero(head[corte])[0], int(np.nonzero(head.any(1))[0][-1])
+    wide = boneco.sum(1)[boneco.any(1)]
+    for i, w in enumerate(wide[len(wide) - (end - corte):]):
+        inset = int(wide.max() - w) // 2
+        out[corte + 1 + i, cols[0] + inset:cols[-1] + 1 - inset] = True
+    return out
+
+
 def _poe(o, m, y, x, v):
     """Pinta v nos pixels de m deslocados de (y, x), sem sair do quadro."""
     ys, xs = np.nonzero(m)
@@ -476,7 +496,8 @@ def veste(frames, idle, p, sheet, head=None, hat=None):
     return out
 
 
-def _sapatos(o, tall, cell):
+def _sapatos(o, tall, cell, parado=False):
+    """Marca o sapato de cada perna. parado: na folha de 4 poses, o pouco que aparece da perna de trás já é o pé."""
     ys = np.nonzero((o > 0).any(1))[0]
     low = int(ys[-1])
     span = low - int(ys[0])
@@ -490,7 +511,7 @@ def _sapatos(o, tall, cell):
         i = int(lab[bottom][leg[bottom]][0])
         foot = lab == i
         foot[:bottom - tall + 1] = False
-        if np.ptp(np.nonzero(foot)[1]) + 1 < max(3, cell // 14):        # só um pedaço de canela atrás da outra perna
+        if np.ptp(np.nonzero(foot)[1]) + 1 < (1 if parado else max(3, cell // 14)):        # só um pedaço de canela atrás da outra perna
             continue
         o[foot] = mark
 
@@ -566,16 +587,28 @@ def monta(arch, view, cycle, d, half, sheet, folha, out):
     edge = None
     if hat:                                     # o chapéu com o contorno
         edge = (cresce(hat[1]) & head & ~hat[2] & ~(p.face if p.face is not None else np.zeros_like(head))) | hat[1]
-    # o cabelo comprido recortado em cima do ombro vira um retalho no manequim: com ele ficam a cabeça lisa e os olhos do boneco, como
-    # no pedido que deu certo em 64 px, e o texto diz a largura e até onde o cabelo desce
-    down = int(np.nonzero(whole.any(1))[0][-1] - np.nonzero(head.any(1))[0][-1]) if whole is not None else 0
-    dressed = veste(frames, idle, p, sheet, None if down and not hat else head, edge)
+    # o cabelo comprido recortado em cima do ombro vira um retalho no manequim, e com a cabeça lisa do boneco o alto do cabelo mudava
+    # de forma entre os quadros e piscava: entra só o alto dele, até os olhos, igual nos 8 quadros; o texto diz até onde ele desce
+    below = lambda all_, up_to: int(np.nonzero(all_.any(1))[0][-1] - np.nonzero(up_to.any(1))[0][-1])
+    down = below(whole, head) if whole is not None else 0
+    if d == "N" and head is not None and not down:          # de costas uma mochila pode tapar a ponta do cabelo: vale o da frente
+        down = below(q.hair(q.head()), q.head())
+    shape, crown = head, None
+    if down and not hat:
+        r = q if d == "N" else p                # de costas, a linha dos olhos é a da pose de frente
+        shape = None                            # sem os olhos não há onde cortar: fica a cabeça do boneco
+        if r.eyes:
+            first = int(np.nonzero(head.any(1))[0][0])
+            cut = first + max(e[1] for e in r.eyes) - 1 - r.top
+            shape = coroa(head, cut, _cabeca(idle, cell)[0])
+            crown = int(np.ptp(np.nonzero(shape[:cut + 1])[1])) + 1, cut + 1 - first
+    dressed = veste(frames, idle, p, sheet, shape, edge)
     if head is not None:
         cap = hat[1] if hat else head & ~(p.face if p.face is not None else np.zeros_like(head))
         touca = p.tint(cap, TOUCA_COR)
     else:
         touca = TOUCA_COR
-    if touca is None:
+    if touca is None or crown:                  # no cabelo comprido, só a forma
         for o in dressed:
             o[o == TOUCA] = MEIO
     shoe = p.shoe(sheet)
@@ -595,6 +628,120 @@ def monta(arch, view, cycle, d, half, sheet, folha, out):
         ys = np.nonzero((dressed[k] > 0).any(1))[0] + F.place(arch, k)[0]
         rows.append((int(ys[0]) + 1, int(ys[-1]) + 1))
     return {"lugar": rows, "tinta": head is not None and touca is not None and not (down and not hat), "altura": p.height, "conta": counts, "chapeu": over, "olhos": p.eyes, "cabeca": size,
-            "comprido": down, "sapato": shoe[0],
+            "comprido": down, "coroa": crown, "sapato": shoe[0],
             "pe": {k + 1: altura_do_pe(dressed[k], k == 6) for k in (2, 6) if k in ks} if cycle == "walk" else {},
             "alturas": alturas_da_cabeca([dressed[k] for k in ks]), "notas": notes, "folha": low.shape[1]}
+
+
+# ------------------------------------------------------------------------------------------------ os bonecos da folha de 4 poses
+def _cabeca_lisa(q, cell):
+    """O boneco sem as pontas de 1 ou 2 blocos que a redução deixou em volta da cabeça, que o site poderia ler como orelha ou enfeite."""
+    o, (old, _, _) = q.copy(), _cabeca(q, cell)
+    new = old.copy()
+    for side in (lambda m: m[::1], lambda m: m.T, lambda m: m[:, ::-1].T):       # em cima, à esquerda e à direita
+        v = side(new)
+        first = int(np.nonzero(v.any(1))[0][0])
+        if v[first].sum() <= 2:
+            v[first] = False
+    o[old & ~new] = LINHA
+    inside = np.pad((o > 0) & (o != LINHA), 1)
+    fill = np.any([np.roll(np.roll(inside, y, 0), x, 1) for y in (-1, 0, 1) for x in (-1, 0, 1) if not (y and x)], 0)[1:-1, 1:-1]
+    o[(o == LINHA) & cresce8(cresce8(old)) & ~fill & ~old] = VAZIO
+    return o
+
+
+def _sola(o, tone):
+    """A perna do tom, só na parte de baixo do boneco, e a linha da sola dela."""
+    ys = np.nonzero((o > 0).any(1))[0]
+    leg = o == tone
+    leg[:int(ys[-1] - np.ptp(ys) * 0.30)] = False
+    return leg, int(np.nonzero(leg.any(1))[0][-1])
+
+
+def _pe_na_linha(o, tone, linha, tall):
+    """O boneco com a sola da perna desse tom na linha: a canela estica ou encolhe acima do sapato, e o resto não muda."""
+    leg, sole = _sola(o, tone)
+    move, cut = linha - sole, sole - tall + 1
+    if not move:
+        return o
+    o = o.copy()
+    foot = leg.copy()
+    foot[:cut + min(move, 0)] = False                       # encolher come a canela, nunca o sapato
+    shoe = leg.copy()
+    shoe[:cut] = False
+    new = np.zeros_like(leg)
+    ys, xs = np.nonzero(shoe)
+    new[ys + move, xs] = True
+    for y in range(cut, cut + move):                        # esticar repete a linha de cima do sapato
+        new[y] |= leg[cut - 1] if leg[cut - 1].any() else leg[cut]
+    o[foot] = VAZIO
+    other = (o > 0) & (o != LINHA) & (o != tone)
+    o[new & ((o == VAZIO) | ((o == LINHA) & ~cresce(other)))] = tone
+    fill = (o > 0) & (o != LINHA)
+    near = cresce8(cresce8(foot | new))
+    o[near & (o == LINHA) & ~cresce(fill)] = VAZIO
+    o[near & (o == VAZIO) & cresce(fill)] = LINHA
+    return o
+
+
+def _pe_de_tras(o, tall, lift, ahead):
+    """De perfil, parado: o sapato de trás é o da frente, lift blocos acima e ahead à frente, só no que aparece atrás dele; a
+    canela de trás fica escondida pela da frente."""
+    o = o.copy()
+    back, _ = _sola(o, ESCURO)
+    front, sole = _sola(o, CLARO)
+    front[:sole - tall + 1] = False
+    o[back] = VAZIO
+    new = np.zeros_like(front)
+    ys, xs = np.nonzero(front)
+    new[ys - lift, xs + ahead] = True
+    other = (o > 0) & (o != LINHA)
+    o[new & ((o == VAZIO) | ((o == LINHA) & ~cresce(other)))] = ESCURO
+    fill = (o > 0) & (o != LINHA)
+    near = cresce8(cresce8(back | new))
+    o[near & (o == LINHA) & ~cresce(fill)] = VAZIO
+    o[near & (o == VAZIO) & cresce(fill)] = LINHA
+    return o
+
+
+def bonecos_da_folha(arch, view):
+    """A imagem dos 4 bonecos parados (diagonal, frente, costas, lado), a mesma para todo personagem: o primeiro quadro do parado de
+    cada direção (o diagonal do iso8 no top-down), no lugar que ele tem na carta, em xadrez de 1 bloco e com o sapato marcado.
+    Os dois pés ficam no chão: de frente e de costas na mesma linha, e de lado e na diagonal o de trás só um pouco acima, pela câmera. O boneco do
+    parado tem um pé mais alto que o outro, e o site desenhava o personagem com esse pé no ar. Fica no cache, ao lado das cartas."""
+    f = F.fmt(arch)
+    gw, gh = f["grid"]
+    _, rows, cols = F.poses_layout(arch)
+    half = f["layout"] == "halves"
+    srcs = []
+    for d in F.POSE_ORDER:
+        v = view if view == "iso8" else F.card_view("topdown8", d)
+        srcs.append(F.card(arch, v, "idle", d, "h0" if half else None))
+    mark = hashlib.sha256(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:8]
+    out = os.path.join(F.card_dir(arch), "poses", f"bonecos_{arch}_{view}_{mark}.png")
+    if os.path.exists(out):
+        return out
+    o = np.zeros((gh, gw), int)
+    h, w = gh if half else gh // 2, gw // 4
+    tall, floor = SAPATO_ALTO[f["cell"]], None
+    for k, src in enumerate(srcs):
+        a = np.asarray(Image.open(src).convert("RGB").resize((gw, gh), Image.NEAREST)).astype(int)[:h, :w]      # o quadro 1
+        q = np.stack([np.abs(a - np.array(c)).sum(2) for c in F.CARD_COLORS]).argmin(0)
+        q = _cabeca_lisa(q, f["cell"])
+        floor = _sola(q, CLARO)[1] if floor is None else floor      # o chão é o do pé da frente na diagonal, a primeira pose
+        d = F.POSE_ORDER[k]
+        q = _pe_na_linha(q, CLARO, floor, tall)
+        if d == "E":
+            q = _pe_de_tras(q, tall, F.pe_de_tras(arch, d), min(4, max(2, round(f["cell"] / 21))))
+        else:
+            q = _pe_na_linha(q, ESCURO, floor - F.pe_de_tras(arch, d), tall)
+        _sapatos(q, tall, f["cell"], parado=True)
+        o[(gh - h) // 2:(gh - h) // 2 + h, k * w:(k + 1) * w] = q
+    Y, X = np.mgrid[:gh, :gw]
+    img = Image.fromarray(pinta(o, X, Y, TOUCA_COR, SAPATO_PADRAO))
+    s = Image.open(srcs[0]).size[0] // gw
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tmp = out + f".{os.getpid()}.png"
+    img.resize((gw * s, gh * s), Image.NEAREST).save(tmp, compress_level=6)
+    os.replace(tmp, out)
+    return out

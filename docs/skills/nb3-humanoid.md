@@ -51,7 +51,11 @@ At 32, 48 and 64 px, the skill now builds the walk request by itself. It measure
 | 48 px | 2: the first one didn't follow the mannequins | 1, for an extra knot on a headband in one frame |
 | 64 px, in two halves | 1 for the first half and 2 for the second, whose first try came out with smaller pixels | 1 per half, for hair that changed shape between frames |
 
-After the first tries at 32 and 48 px, the request itself was changed. Expect to generate some images twice. The skill checks each one and says when to generate it again or what to correct.
+That table was made with a plain round head on the mannequins. For characters with long hair, the mannequin now carries the outline of the top of the hair, taken from the approved sheet. The same 64 px character was generated again, once per half and with no correction: the top of the hair kept its shape in 7 of the 8 frames, against 2 before. Those frames weren't perfect: one head came out 2 pixels too high, one face 1 pixel too high, and the eyes changed color between the two halves.
+
+The pose sheet uses the same standard mannequins for every character, in each size: bald, checkered, with marked shoes and both feet on the ground. Each size was tested with one good image, so check the result every time. At 64 and 128 px, the character's face picked up details from the style reference image, such as white in the eyes and a mouth the request asked not to draw.
+
+After the first tries at 32 and 48 px, the walk request itself was changed. Expect to generate some images twice. The skill checks each one and says when to generate it again or what to correct.
 
 The other directions, running and standing idle have not been through the website yet with the current method.
 

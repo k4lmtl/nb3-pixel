@@ -439,7 +439,7 @@ def show_generation(images, aspect, text, save_as):
 
 def poses_style_image(c, only_front=False):
     """A Imagem de acabamento da folha de poses: a âncora do estilo; senão a folha de acabamento de 4 poses do formato
-    (como o site desenhou, no mesmo pixel das cartas); senão a de sempre. only_front: a imagem de sempre, que é a pose
+    (como o site desenhou, no mesmo pixel das cartas); senão a de sempre, que é também a do cozy_48. only_front: a imagem de sempre, que é a pose
     de frente da folha (quando o site copia a folha inteira)."""
     anchor = ES.anchor_path(c.style) if c.style else None
     if anchor:
@@ -470,7 +470,7 @@ def cmd_prompt(a):
     if a.poses:
         if a.ref1:
             raise SystemExit("use --poses ou --ref1, não os dois")
-        st_path, st_kind = poses_style_image(c, getattr(a, "acabamento", "folha") == "frente")
+        st_path, st_kind = poses_style_image(c, getattr(a, "acabamento", "folha") == "frente" or c.arch in F.SO_A_FRENTE)
         imgs, aspect, text = P.poses(c.sheet, c.arch, c.view, a.poses, c.style, st_kind)
         paths = []
         for kind, what in imgs:
@@ -479,7 +479,7 @@ def cmd_prompt(a):
                     raise SystemExit("--source <imagem do usuário> é obrigatório em A e B")
                 paths.append((os.path.abspath(a.source), what))
             elif kind == "poses":
-                paths.append((F.poses_card(c.arch, c.view), what))
+                paths.append((RG.bonecos_da_folha(c.arch, c.view), what))
             else:
                 paths.append((st_path, what))
         if c.style:
@@ -761,8 +761,9 @@ def cmd_check_poses(c, image, crop=True):
         print("FUNDO: a borda não é magenta liso   <- a extração precisa de #FF00FF chapado")
         problems.append("fundo")
     grey = np.zeros(a.shape[:2], bool)
-    for col in F.MANNEQUIN_GREYS:
-        grey |= np.abs(a - np.array(col)).max(2) <= 8
+    for col in F.MANNEQUIN_GREYS:               # os dois tons do xadrez e o do meio
+        for step in (-12, 0, 12):
+            grey |= np.abs(a - np.array(col) - step).max(2) <= 8
     heights, periods = [], []
     boxes = F.pose_boxes(c.arch, W, H)
     for d, box in zip(F.POSE_ORDER, boxes):
@@ -1532,7 +1533,7 @@ def main():
     p = add("prompt", cmd_prompt, cycle="opt", step="opt")
     p.add_argument("--poses", choices=["A", "B", "C"], help="a folha de 4 poses (diagonal, frente, costas, lado)")
     p.add_argument("--acabamento", choices=["folha", "frente"], default="folha",
-                   help="com --poses: a folha de acabamento inteira (padrão) ou só a pose de frente dela")
+                   help="com --poses: a folha de acabamento inteira (padrão) ou só a pose de frente dela (no cozy_48, sempre a de frente)")
     p.add_argument("--ref1", choices=["A", "B", "C"], help="o ref1 de frente (só personagens começados antes da folha)")
     p.add_argument("--source", help="a imagem do usuário, em A e B")
     p.add_argument("--imagem1", choices=["folha", "recorte"], default="folha",

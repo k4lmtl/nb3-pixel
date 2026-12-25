@@ -365,36 +365,10 @@ def poses_layout(arch):
     return "4:3", 1, 4
 
 
-def poses_card(arch, view):
-    """A carta da folha de poses: o primeiro quadro do parado de cada direção (o diagonal do iso8 no top-down),
-    no lugar que ele tem na carta, na mesma grade das cartas dos ciclos. Fica no cache, ao lado das outras cartas."""
-    aspect_, rows, cols = poses_layout(arch)
-    out = os.path.join(card_dir(arch), "poses", f"ref_poses_{view}{'_128' if arch == 'cozy_48' else ''}.png")
-    if os.path.exists(out):
-        return out
-    lay = fmt(arch)["layout"]
-    half = "h0" if lay == "halves" else None
-    srcs = []
-    for d in POSE_ORDER:
-        v = view if view == "iso8" else card_view("topdown8", d)
-        srcs.append(np.asarray(Image.open(card(arch, v, "idle", d, half)).convert("RGB")))
-    H, W = srcs[0].shape[:2]
-    canvas = np.zeros_like(srcs[0])
-    canvas[:] = (255, 0, 255)
-    src_rows = 2 if lay == "2x4" else 1
-    sw, sh = W // 4, H // src_rows
-    for k, a in enumerate(srcs):
-        slot = a[:sh, :sw]                      # o quadro 1
-        r, c = divmod(k, cols)
-        cw, ch = W // cols, H // rows
-        x0 = c * cw + (cw - sw) // 2
-        y0 = r * ch + (ch - sh) // 2
-        canvas[y0:y0 + sh, x0:x0 + sw] = slot
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    tmp = out + f".{os.getpid()}.png"
-    Image.fromarray(canvas).save(tmp)
-    os.replace(tmp, out)
-    return out
+def pe_de_tras(arch, d):
+    """Quantos blocos o pé de trás fica acima do da frente na pose parada: só o que a câmera de cima pede."""
+    cell = fmt(arch)["cell"]
+    return {"SE": max(1, round(cell / 40)), "E": max(1, cell // 64)}.get(d, 0)
 
 
 def pose_boxes(arch, W, H):
@@ -409,6 +383,11 @@ def pose_boxes(arch, W, H):
 
 def style_image(arch):
     return os.path.join(CARDS, "style", f"{base(arch)}.png")
+
+
+# Em 48 px a folha de acabamento de 4 poses não vai no pedido: o site desenhou as pernas dela, com um pé no ar, no lugar das dos
+# bonecos (25/12/2026: pernas 96 a 100% iguais às dela e 63 a 74% às dos bonecos). Vai só a pose de frente, sem fileira para copiar.
+SO_A_FRENTE = ("cozy_48",)
 
 
 def style_poses_image(arch):
