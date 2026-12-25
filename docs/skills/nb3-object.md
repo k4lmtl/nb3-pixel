@@ -46,9 +46,11 @@ These are starting measurements; you can ask for others, up to 128×128.
 ## The four steps
 
 1. **The sheet.** You see an example sheet, get the image of the grey boxes and the request, and create your own objects in Gemini.
-2. **The animation.** Your sheet goes in with the grey mannequins of the 8 frames, each part in its own tone. The request says which object moves.
-3. **The second half,** only if the object is too big for the 8 frames to fit in one image.
+2. **The movement.** Claude makes 8 mannequins with the colors and details of the object you approved, and shows them in a GIF. You approve the movement before spending an image.
+3. **The animation.** The object cut out from your sheet and the mannequins go to Gemini. If the 8 frames don't fit in one image, they go in parts, and each part waits for you to approve the one before.
 4. **The assembly.** Claude cuts out the frames, checks each one and builds the strip and the GIF.
+
+If something is wrong with an image, Claude says what it is and what fixing it costs, and asks if you want to fix it or keep it. A correction goes in the same Gemini conversation, and the earlier image is kept.
 
 ## What you get
 
@@ -58,16 +60,16 @@ These are starting measurements; you can ask for others, up to 128×128.
 
 ## How many Gemini images
 
-1 for up to 12 items, plus 1 per animation. An object more than 56 px wide or 64 px tall, movement included, takes 2. There are 6 ready-made animation models: chest opening, fire, door, spinning coin, sparkle and lever.
+1 for up to 12 items, plus 1 per animation. An object more than 56 px wide or 64 px tall, movement included, takes 2, and one that passes both takes 4. There are 6 ready-made animation models: chest opening, fire, door, spinning coin, sparkle and lever.
 
 ## What has been tested
 
-Object and icon sheets, and the chest opening in 8 frames in a single image, right on the first generation. That chest is the 128 size. At 32, 48 and 64 the sheet came out right the first time, and so did the chest at 32 and 48. The one at 64 needed a second generation, because the clasp jumped on top of the lid; the request was corrected. The lit torch came out right the first time, at the 128 size. The spinning coin got the turn right the first time, but needed two more generations for the outline, the light and the rim to match in all 8 frames; the request was corrected. The door, sparkle and lever use the same method, but have not been tested with a Gemini image yet, and neither have animations in two halves.
+Object and icon sheets, and the chest opening in 8 frames in a single image, right on the first generation. That chest is the 128 size. At 32, 48 and 64 the sheet came out right the first time, and so did the chest at 32 and 48. The one at 64 needed a second generation, because the clasp jumped on top of the lid; the request was corrected. The 64 px chest was made again with the mannequins in the colors of the approved object, and came out right the first time. The other tests here used grey mannequins. The lit torch came out right the first time, at the 128 size. The spinning coin got the turn right the first time, but needed two more generations for the outline, the light and the rim to match in all 8 frames; the request was corrected. The door, sparkle and lever use the same method, but have not been tested with a Gemini image yet, and neither have animations in two halves.
 
 ## Limits
 
 - At most 12 items per sheet. A large group becomes several sheets.
-- The chest and door mannequins face the front. In the isometric view, those two animations use boxes instead, in 4 frames.
+- The chest and door mannequins face the front. In the isometric view, those two animations use boxes instead.
 - Gemini sometimes draws with finer pixels than requested. The skill measures this and stops before it extracts anything, because the detail would be lost. You can generate the sheet again, or keep the drawing at its own pixel size, about twice as large.
 - Fire, magic and explosions work better in [`nb3-particle`](nb3-particle.md).
 

@@ -2,11 +2,11 @@
 
 Para quando o usuário traz um efeito desenhado (um PNG dele, de um pacote ou de outro programa) e quer vê-lo se mexer. A forma e as cores ficam as da imagem; o código faz o movimento. Para um efeito do zero, o caminho é `fx.py make`.
 
-1. `fx.py check --effect pixel_efeitos/<nome> --image <arquivo> --from <receita>` copia a imagem para `raw/`, mede o pixel do desenho, tira o fundo e separa em partes. Serve PNG transparente, no tamanho do jogo ou ampliado, e imagem com fundo de **uma cor só**. Receitas: `chama` (o que corre e se rasga: fogo, cauda, vapor), `buraco_negro` (o que gira em volta de um núcleo escuro), `estouro` (energia que abre e some), `explosao` (fogo e fumaça em bolotas).
-2. **Abra `partes/partes.png` e `partes/mapa.png` sempre.** Cada célula tem de mostrar a parte inteira e só ela. O que veio colado, separe com `onde` e rode `fx.py parts` até ficar certo.
+1. `fx.py check --effect pixel_efeitos/<nome> --image <arquivo> --from <receita>` copia a imagem para `raw/`, mede o pixel do desenho, tira o fundo e separa em partes. Serve PNG transparente, no tamanho do jogo ou ampliado, e imagem com fundo de **uma cor só**. Se o `check` achar um erro na imagem (`ERRO ACHADO`, ou o que vem depois de `mas olhe`), diga ao usuário o que é e pergunte antes de mexer: ela é dele. Receitas: `chama` (o que corre e se rasga: fogo, cauda, vapor), `buraco_negro` (o que gira em volta de um núcleo escuro), `estouro` (energia que abre e some), `explosao` (fogo e fumaça em bolotas).
+2. **Abra `partes/partes.png` e `partes/mapa.png` sempre.** Cada célula tem de mostrar a parte inteira e só ela. O que veio colado, separe com `onde` e rode `fx.py parts` até ficar certo; isso é montagem, sem pergunta.
 3. `fx.py animate --effect <pasta> [--frames 4|8|12|16]`. Abra `out/quadros.png` ao lado de `partes/limpa.png`: nada pula, e o que devia ficar parado ficou.
 
-`--size` leva o desenho ao tamanho do jogo; `--pixel` diz o tamanho do pixel na imagem, quando a medida sai errada; `--fill` fecha vãos vazios em volta do núcleo; `--keep` mantém o seu `onde`. `exemplos/imagem_buraco_negro/` e `exemplos/imagem_explosao/` mostram dois prontos.
+`--size` leva o desenho ao tamanho do jogo; `--pixel` diz o tamanho do pixel na imagem, quando a medida sai errada; `--fill` fecha vãos vazios em volta do núcleo, e muda o desenho dele, então só com o sim; `--keep` mantém o seu `onde`. `exemplos/imagem_buraco_negro/` e `exemplos/imagem_explosao/` mostram dois prontos.
 
 **O limite:** nada nasce que não esteja na imagem. Um efeito que troca de forma no meio (bolha que estoura, raio que desce) pede o `make`, ou uma segunda imagem.
 
@@ -60,6 +60,8 @@ O `check` propõe e mostra em `partes/partes.png`. O que veio colado, separe voc
 `circulo: [cx, cy, r]` no núcleo completa o pedaço que o disco esconde.
 
 ## Quando a animação não convence
+
+Antes de mostrar, mexa à vontade. Depois que o usuário viu, avise o que está errado e pergunte antes de mexer ("Achou um erro", no SKILL.md).
 
 | O que se vê | O que mexer |
 |---|---|

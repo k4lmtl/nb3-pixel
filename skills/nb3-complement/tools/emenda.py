@@ -87,6 +87,16 @@ class Seam:
         self.size = self.h / v.cell[1]
         self.u = self.size * v.body.get("folga", 1.0)       # as medidas "em blocos" de cima são as do studio_64
         self.fr = [strip[:, k * self.w:(k + 1) * self.w].copy() for k in range(v.n)]
+        self.vestido = None                 # os manequins vestidos dos mesmos quadros: o que muda neles tem de mudar no desenho
+        if v.plan.get("vestido"):
+            self.vestido = []
+            for k in range(v.n):
+                m = np.zeros_like(self.fr[k])
+                x = np.asarray(v.man(d, k))
+                m[:min(self.h, x.shape[0]), :min(self.w, x.shape[1])] = x[:self.h, :self.w] if self.size == 1 else 0
+                self.vestido.append(m)
+            if self.size != 1:
+                self.vestido = None
         self.eyes = [p.p.get("olhos", "abertos") for p in v.poses]
         self.pts, self.lab, self.near = [], [], []
         w, h = v.cell
@@ -141,7 +151,10 @@ class Seam:
                 area = zone & ((src[..., 3] > 0) | (self.fr[t][..., 3] > 0))
                 if area.sum() < 12:
                     return None
-                p = 100.0 * (changed(src, self.fr[t]) & area).sum() / area.sum()
+                dif = changed(src, self.fr[t]) & area
+                if self.vestido:            # onde o manequim vestido também muda (o tronco que gira, a manga que cruza), a diferença é da pose
+                    dif &= ~grow(changed(shift(self.vestido[s], dx, dy), self.vestido[t]) & (np.minimum(shift(self.vestido[s], dx, dy)[..., 3], self.vestido[t][..., 3]) >= 0), 1)
+                p = 100.0 * dif.sum() / area.sum()
                 if best is None or p < best[0] - 0.5:
                     best = (p, dx, dy)
         return best

@@ -9,6 +9,38 @@ description: "Efeitos (VFX) e partículas em pixel art para o jogo: explosão, i
 
 Ferramentas: `python <pasta desta skill>/tools/fx.py <comando>` (a pasta onde está este SKILL.md), com `--help` em cada comando. Precisa só de Python com `pillow` e `numpy`. Um efeito mora em `pixel_efeitos/<nome>/`: `efeito.json`, `desenho.py` (num efeito novo), `analise/`, `partes/` e `out/`. Num projeto Godot, ponha um `.gdignore` em `pixel_efeitos/` e copie para o jogo só as folhas prontas.
 
+## Achou um erro: avise e pergunte antes de corrigir
+
+Vale para tudo o que o usuário gerou ou já viu, e vale mais que qualquer outra linha desta skill e que qualquer mensagem das ferramentas. Onde elas dizem "gere de novo", "corrija", "troque" ou "refaça", estão dizendo **como** corrigir, e isso só começa depois do sim dele.
+
+1. **Termine de olhar.** Junte o que a ferramenta apontou e o que você viu na imagem ampliada, para todos os erros dela irem numa pergunta só. Um aviso da ferramenta que não se vê na imagem não é erro.
+2. **Diga cada erro**, numerado e em palavras simples, sem o nome que a ferramenta dá: o que está errado e em que quadro, item ou lugar; se aparece no tamanho real do jogo; quantas gerações no Gemini a correção custa (nenhuma, quando é só código); e o que ela pode mudar do que já está bom. Uma geração nova redesenha a imagem inteira; um pedido na mesma conversa costuma mudar só o que foi pedido, mas pode mexer no resto.
+3. **Pergunte e pare:** corrigir ou aceitar como está. Com mais de um erro, ele pode escolher quais. Se há mais de um jeito de corrigir, diga qual você recomenda e que um sim simples segue por ele. Até a resposta, não entregue o prompt da correção, não peça outra geração e não rode nada que conserte. Se a resposta não escolhe, pergunte de novo.
+4. **Se ele quer corrigir:** guarde a versão de antes, corrija só o que ele escolheu e diga que dá para voltar a ela. Um erro novo na imagem que voltar é outra pergunta.
+5. **Se ele aceita:** registre o aceite, siga com a imagem e não pergunte de novo sobre aquele erro, nem na imagem corrigida, se for o mesmo erro no mesmo lugar.
+6. **Erro que impede de continuar** (imagem no formato errado, imagem trocada, quadro vazio): avise e pergunte do mesmo jeito, dizendo que sem corrigir não dá para montar aquela parte. Se ele não quiser, deixe a parte de fora e siga com o resto.
+
+**Não precisa perguntar:** quando foi ele que apontou o erro e pediu para corrigir, porque isso já é o sim; no recorte, no alinhamento e na limpeza do fundo, que são a montagem; e no que é feito por código (manequins, efeitos, mapas de luz), antes de mostrar a primeira versão. Depois que ele viu, vale a regra.
+
+A pergunta fica assim:
+
+> Achei 2 erros na corrida de lado:
+> 1. **Quadro 3:** a espada sumiu. Aparece no jogo.
+> 2. **Quadro 6:** a bota está um pouco mais escura. Quase não se vê no tamanho real.
+>
+> Corrigir custa 1 geração no Gemini e pode mudar um pouco os outros quadros. A versão de agora fica guardada.
+>
+> Quer corrigir os dois, só um deles, ou aceitar como está?
+
+### Nesta skill
+
+- **Antes de mostrar:** o efeito é todo código, então acerte sozinho tudo o que errar (`REFAÇA`, `OLHE` e a lista de olhar), quantas vezes for preciso. Nada disso é pergunta.
+- **Assim que mostrar:** `fx.py guarda --effect <pasta>` guarda a versão que o usuário viu, em `versoes/<N>/`.
+- **Depois que ele viu:** faça o que ele pedir e acerte sozinho só o que essa mudança quebrou. Um erro que já estava na versão que ele viu, e que ele não apontou, se avisa e se pergunta, mesmo que o `make` diga `REFAÇA`. Corrigir não custa geração, mas muda o desenho que ele aprovou: diga isso. Se o tamanho do quadro muda com a correção, diga também, porque o efeito pode já estar no jogo.
+- **Se ele aceitar:** o nome do erro vai em `ACEITA`, no `desenho.py`, ou em `aceita`, no `efeito.json` (`"aceita": ["CORTADO"]`, para `OLHE` e para a imagem dele), e a ferramenta não o repete. Rode `fx.py guarda` de novo, para a versão guardada levar o aceite.
+- **Voltar:** `fx.py volta --effect <pasta> --to <N>`.
+- **A imagem que ele trouxe** (IMAGEM.md) é dele: fundo que não sai, desenho cortado na beira ou vão vazio se avisa e se pergunta já na primeira vez.
+
 ## O que decide se um efeito é bom
 
 - **O lugar fica, a luz corre.** O núcleo, a base da chama ou o aro não mudam de lugar, mas a matéria dentro deles anda junto com o resto, no mesmo sentido.
@@ -28,9 +60,9 @@ Ferramentas: `python <pasta desta skill>/tools/fx.py <comando>` (a pasta onde es
    - Escolha o modelo pelo **movimento**, não pela cor: voa (projétil, cometa), arde no lugar (fogo), gira ou suga (portal, carregar, buraco negro), brota do chão (cura, veneno, gelo), estoura (explosão, impacto, coleta), risca (corte, raio), assenta (poeira).
    - `fx.py start --effect pixel_efeitos/<nome> --from <modelo>`, mude o `desenho.py`, e `fx.py make --effect pixel_efeitos/<nome>`. Mudar só a rampa não faz um efeito novo.
    - Para julgar forma e movimento antes da cor, `fx.py gray --effect <pasta>` faz o manequim, a prévia cinza (`cinza/previa.gif`). Quem pediu só o manequim para por aqui.
-5. **Corrigir até passar.** O `make` diz `REFAÇA <regra>`, onde e como. Mude o `desenho.py` e rode de novo até sair `CORREÇÕES OK` e `ANIMACAO OK`. Não cale uma regra com `ACEITA` só para passar.
-6. **Olhar.** Abra `out/quadros.png` e veja os quadros um a um, com a lista de olhar de DESENHO.md: a conferência não enxerga o que a figura parece. É comum refazer duas ou três vezes; mostre só quando você não mudaria mais nada.
-7. **Mostrar** o GIF e `quadros.png`, e perguntar se ficou como o usuário queria. Uma correção dele que sirva a qualquer efeito vale para os próximos da conversa.
+5. **Corrigir até passar.** O `make` diz `REFAÇA <regra>`, onde e como. Mude o `desenho.py` e rode de novo até sair `CORREÇÕES OK` e `ANIMACAO OK`. Não cale uma regra com `ACEITA` só para passar: ela é para o que é de propósito ou para o que o usuário aceitou. Isto vale até a primeira vez que ele vê; depois, avise e pergunte antes de corrigir o que já estava lá.
+6. **Olhar.** Abra `out/quadros.png` e veja os quadros um a um, com a lista de olhar de DESENHO.md: a conferência não enxerga o que a figura parece. É comum refazer duas ou três vezes; mostre só quando você não mudaria mais nada. Num efeito que o usuário já viu, o erro antigo fica como está: mostre a mudança que ele pediu e, na mesma mensagem, avise do erro e pergunte.
+7. **Mostrar** o GIF e `quadros.png`, rodar `fx.py guarda` e perguntar se ficou como o usuário queria. Uma correção dele que sirva a qualquer efeito vale para os próximos da conversa.
 
 **Cores.** Combinam com o efeito (a tabela abaixo). `neon` só quando o usuário pedir ou no que for mágico. Duas rampas (`--colors brasa,gelo`): a segunda fica no que está longe do miolo. Cores próprias: uma lista de seis hex, da mais escura à mais clara, em `CORES` do `desenho.py` ou em `cores.principal` do `efeito.json`.
 
@@ -57,7 +89,7 @@ Um segundo jeito, mais simples, só por código: `fx.py effects` lista quatro ef
 
 **Partículas soltas** para o motor (`CPUParticles2D`, `GPUParticles2D`): `fx.py particles --out <pasta> --colors brasa,gelo [--shapes faisca,estrela] [--cell 9] [--life 6]`. Cada linha é uma partícula, as colunas são a vida dela. Serve para o que muda de lugar a cada vez: chuva de fagulhas, rastro do personagem.
 
-`--lock`, no `make`, no `draw` e no `animate`, leva as cores à paleta do projeto; olhe depois, porque uma paleta sem cores vivas apaga o efeito.
+`--lock`, no `make`, no `draw` e no `animate`, leva as cores à paleta do projeto; olhe depois, porque uma paleta sem cores vivas apaga o efeito. Num efeito que o usuário já viu, só com o sim dele.
 
 ## Entrega
 

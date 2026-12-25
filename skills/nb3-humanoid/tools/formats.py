@@ -55,8 +55,10 @@ FORMATS = {
 # O chibi_32 punha as figuras a 25 blocos umas das outras numa imagem em que cada uma tem 26: elas escorregavam para a esquerda,
 # e a 4a ficava a 2 blocos da borda. Os pedidos que deram certo tinham 26; um personagem começado antes segue com 25.
 OLD_GRID = {"cozy_48_140": dict(FORMATS["cozy_48"], grid=(140, 105), base="cozy_48"),
-            "chibi_32_25": dict(FORMATS["chibi_32"], base="chibi_32")}
-FROM_ATLAS = {"cozy_48": "cozy_48_140", "chibi_32": "chibi_32_25"}      # em que lugar as cartas do atlas têm cada quadro
+            "chibi_32_25": dict(FORMATS["chibi_32"], base="chibi_32"),
+            # os 8 quadros de 64 px numa imagem só, 2 fileiras de 4, no pixel do heroic_128 (5,25 px). A folha de 4 poses continua na grade dela
+            "studio_64_8": dict(FORMATS["studio_64"], layout="2x4", grid=(256, 144), aspect="16:9", base="studio_64", folha="studio_64")}
+FROM_ATLAS = {"cozy_48": "cozy_48_140", "chibi_32": "chibi_32_25", "studio_64_8": "studio_64"}      # em que lugar as cartas do atlas têm cada quadro
 
 # onde fica cada quadro nas cartas de 8 quadros: colunas do meio e linhas do chão (os da extração), e o chão do quadro solto
 LAYOUT = {
@@ -65,8 +67,11 @@ LAYOUT = {
     "cozy_48": {"centers": (15, 47, 79, 111), "base": (42, 90), "foot_y": 40},
     "cozy_48_140": {"centers": (18, 53, 88, 123), "base": (48, 100), "foot_y": 40},
     "studio_64": {"centers": (20, 60, 100, 140), "base": (75,), "foot_y": 58},
+    "studio_64_8": {"centers": (32, 96, 160, 224), "base": (64, 136), "foot_y": 58},
 }
-CARD_SCALE = {"chibi_32": 21, "chibi_32_25": 21, "cozy_48": 18, "cozy_48_140": 15, "studio_64": 16}
+# o heroic_128 não entra em LAYOUT, porque o pedido e a conferência dele são outros; aqui, só o lugar de cada quadro na carta
+LUGARES = {**LAYOUT, "heroic_128": {"centers": (32, 96, 160, 224), "base": (127,), "foot_y": 110}}
+CARD_SCALE = {"heroic_128": 10, "chibi_32": 21, "chibi_32_25": 21, "cozy_48": 18, "cozy_48_140": 15, "studio_64": 16, "studio_64_8": 10}
 # o andar com o pé que passa bem no ar nos quadros 3 e 7: cards/andar/<formato>.png, 1 pixel por bloco, uma fileira por direção
 WALK2 = (("topdown4", "S"), ("topdown4", "E"), ("topdown4", "N"),
          ("iso8", "S"), ("iso8", "SE"), ("iso8", "E"), ("iso8", "NE"), ("iso8", "N"))
@@ -151,7 +156,16 @@ def check_view(view):
 
 
 def aspect(arch):
-    return "4:3" if fmt(arch)["layout"] == "2x4" else "16:9"
+    return fmt(arch).get("aspect") or ("4:3" if fmt(arch)["layout"] == "2x4" else "16:9")
+
+
+def da_folha(arch):
+    """O formato em que a folha de 4 poses está desenhada: quase sempre o mesmo da animação."""
+    return fmt(arch).get("folha", arch)
+
+
+def folha_grid(arch):
+    return fmt(da_folha(arch))["grid"]
 
 
 def px_per_block(arch):
@@ -282,7 +296,7 @@ def walk2_frames(arch, v, d):
 def atlas_frames(arch, v, cycle, d):
     """Os 8 quadros soltos de uma carta do atlas, em números (CARD_COLORS), cada um no quadro do formato."""
     src = FROM_ATLAS.get(arch, arch)
-    f, lay = fmt(src), LAYOUT[src]
+    f, lay = fmt(src), LUGARES[src]
     c, (gw, gh) = f["cell"], f["grid"]
     rows = 2 if f["layout"] == "2x4" else 1
     out = []
@@ -306,7 +320,7 @@ def atlas_frames(arch, v, cycle, d):
 
 def place(arch, k):
     """Quanto somar à (linha, coluna) do quadro solto k (0 a 7) para o lugar dele na carta; nas metades, na metade dele."""
-    lay, c = LAYOUT[arch], fmt(arch)["cell"]
+    lay, c = LUGARES[arch], fmt(arch)["cell"]
     return lay["base"][(k // 4) % len(lay["base"])] - lay["foot_y"], lay["centers"][k % 4] - c // 2
 
 
@@ -385,9 +399,9 @@ def style_image(arch):
     return os.path.join(CARDS, "style", f"{base(arch)}.png")
 
 
-# Em 48 px a folha de acabamento de 4 poses não vai no pedido: o site desenhou as pernas dela, com um pé no ar, no lugar das dos
-# bonecos (25/12/2026: pernas 96 a 100% iguais às dela e 63 a 74% às dos bonecos). Vai só a pose de frente, sem fileira para copiar.
-SO_A_FRENTE = ("cozy_48",)
+# Formatos em que a folha de acabamento de 4 poses não vai no pedido, só a pose de frente. O cozy_48 esteve aqui enquanto a folha dele tinha os pés
+# desnivelados e o site os copiava (25/12/2026); com a folha corrigida, saiu.
+SO_A_FRENTE = ()
 
 
 def style_poses_image(arch):

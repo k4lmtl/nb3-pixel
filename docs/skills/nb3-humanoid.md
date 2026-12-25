@@ -10,6 +10,10 @@ Creates a humanoid character and animates it walking, running and standing idle,
 
 First comes a sheet with the character standing in 4 poses. You adjust and approve that sheet, and only then comes the animation.
 
+Before each animation, the skill dresses 8 mannequins with the character you approved: the helmet, hat or hair, the sleeves and gloves, the skirt, the boots and the eyes, each one in the place and size it has on the sheet. You see them moving in a GIF and say if the movement is right. Changing it at that point takes no Gemini image. After your yes, Gemini draws the character over the mannequins.
+
+If something is wrong with an image, Claude says what it is and what fixing it costs, and asks if you want to fix it or keep it. A correction goes in the same Gemini conversation, and the earlier image is kept.
+
 ## What to ask for
 
 ```text
@@ -34,30 +38,42 @@ I have this drawing. Turn it into a 32 px character for my game.
 | :- | :- | :-: | :-: |
 | `chibi_32` | 32×32 | 1 | 3 |
 | `cozy_48` | 48×48 | 1 | 3 |
-| `studio_64` | 64×64 | 1 | 6 |
+| `studio_64` | 64×64 | 1 | 3 |
 | `heroic_128` | 128×128 | 1 | 6 |
 
-The left side is a mirror of the right and takes no image. With 8 directions, there are 5 sides to generate instead of 3. Running and standing idle cost the same as walking.
+The left side is a mirror of the right and takes no image. With 8 directions, there are 5 sides to generate instead of 3. At 64 px, the 8 frames come in a single image whenever they fit. If they don't, for example with a very tall hat, the skill splits that direction into two halves of 4 frames, which takes 2 images instead of 1. Running and standing idle cost the same as walking.
 
 ## What has been tested
 
-The 4-pose sheet and the diagonal walk, in all 4 sizes, with one character in each. They are the four in the image above.
+The 4-pose sheet, the diagonal walk and the diagonal run, in all 4 sizes.
 
-At 32, 48 and 64 px, the skill now builds the walk request by itself. It measures the approved pose sheet and makes checkered mannequins, with 1 small square per pixel, and a text with the pixel count of each body part. This is what each size took in Gemini:
+The run was made with the dressed mannequins, with the same knight in every size. This is what each size took in Gemini:
+
+| Size | Images generated for the run | Corrections |
+| :- | :- | :- |
+| 32 px | 1, with all 8 frames | none |
+| 48 px | 1, with all 8 frames | none |
+| 64 px | 1, with all 8 frames | none |
+| 128 px | 1 per half | 1 per half, for the eye color, a sleeve and a skirt that looked like shorts in one frame |
+
+It is only one character, so don't expect every one to come out right the first time.
+
+The walk was tested earlier, with a different character in each size: the four in the image above. Those mannequins carried only the character's head:
 
 | Size | Images generated for the walk | Corrections |
 | :- | :- | :- |
 | 32 px | 2: the first one didn't follow the mannequins | none |
 | 48 px | 2: the first one didn't follow the mannequins | 1, for an extra knot on a headband in one frame |
 | 64 px, in two halves | 1 for the first half and 2 for the second, whose first try came out with smaller pixels | 1 per half, for hair that changed shape between frames |
+| 128 px | 1 per half | none |
 
-That table was made with a plain round head on the mannequins. For characters with long hair, the mannequin now carries the outline of the top of the hair, taken from the approved sheet. The same 64 px character was generated again, once per half and with no correction: the top of the hair kept its shape in 7 of the 8 frames, against 2 before. Those frames weren't perfect: one head came out 2 pixels too high, one face 1 pixel too high, and the eyes changed color between the two halves.
+At 64 px, that table was made with a plain round head on the mannequins. For characters with long hair, the mannequin then got the outline of the top of the hair, taken from the approved sheet. The same 64 px character was generated again, once per half and with no correction: the top of the hair kept its shape in 7 of the 8 frames, against 2 before. Those frames weren't perfect: one head came out 2 pixels too high, one face 1 pixel too high, and the eyes changed color between the two halves.
 
 The pose sheet uses the same standard mannequins for every character, in each size: bald, checkered, with marked shoes and both feet on the ground. Each size was tested with one good image, so check the result every time. At 64 and 128 px, the character's face picked up details from the style reference image, such as white in the eyes and a mouth the request asked not to draw.
 
-After the first tries at 32 and 48 px, the walk request itself was changed. Expect to generate some images twice. The skill checks each one and says when to generate it again or what to correct.
+After the first tries at 32 and 48 px, the request itself was changed. Expect to generate some images twice. The skill checks each one and says when to generate it again or what to correct.
 
-The other directions, running and standing idle have not been through the website yet with the current method.
+The other directions and standing idle have not been through the website yet in any size. The walk hasn't been through it with the dressed mannequins, and at 64 px it has only been tested in two halves.
 
 ## Limits
 

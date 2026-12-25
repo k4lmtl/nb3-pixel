@@ -1,48 +1,56 @@
 Create a NEW 16:9 pixel-art image: a grid of 8 frames of one animation, 2 rows of 4, read left to right, top row first (frames 1 to 4 on top, 5 to 8 below).
-The treasure chest from Image 1 is opening. Draw the same chest 8 times, once on each grey mannequin of Image 2.
+The treasure chest from Image 1 is opening. Draw the same chest 8 times, once on each dressed mannequin of Image 2.
 
 PIXEL SIZE, THE MOST IMPORTANT RULE:
 - The whole image is ONE grid of 256x144 square blocks. In a 1344x756 image each block is 5.25 x 5.25 image pixels.
-- One block is the SMALLEST thing you can draw. Everything is made of whole blocks of this one size: planks, iron bands, brass, highlights and outline.
+- One block is the SMALLEST thing you can draw. Everything is made of whole blocks of this one size: every part, detail, highlight and outline.
   ZERO smaller pixels anywhere, ZERO half blocks, ZERO fine detail.
 - Image 1 is drawn on this same 256x144 grid: its chest already has the right blocks and the right size. Match them.
 - The chest is small on purpose. Do NOT make it bigger and do NOT add detail.
-- The pale checkerboard on the mannequins of Image 2 is ONLY a ruler: each little square of it is ONE block. The finished chest has ZERO checkerboard
+- The checkerboard on the mannequins of Image 2 is ONLY a ruler: each little square of it is ONE block. The finished chest has ZERO checkerboard
   and ZERO dithering: every surface is made of flat colors.
-- Count the blocks: the chest is 43 wide in every frame. Front of the body 43 wide and 18 tall. Closed, the whole chest is 36 tall.
-  Brass clasp of the lid 7 wide and up to 7 tall, brass lock plate of the body 7 wide and 6 tall, iron edges 3 wide, outline 1.
+- Count the blocks: the chest is 36 wide in every frame. Front of the body 36 wide and 14 tall. Closed, the whole chest is 30 tall.
+  Gold lock plate 8 wide and 7 tall, gold catch on the body 8 wide and 4 tall, both with their outline, outline 1.
 - The lid uses blocks as big as the ones of the body. Do NOT mix two pixel sizes.
+- THE MANNEQUINS ALREADY WEAR THIS CHEST, as flat colored areas. Each area is the exact place, outline and size of one part of it:
+  * blue (#88A1B2 in Image 1): most of it.
+  * brown (#BF7943 in Image 1): top to bottom, left to right.
+  * gold (#ECB943 in Image 1): middle and bottom, left to right.
+  * yellow (#FDEA95 in Image 1): middle and bottom, left and center.
+  Fill every area with that same part of Image 1, block by block, and keep its outline. The colors only show WHERE each part is: every real color,
+  light, shadow and detail comes from Image 1. ZERO new, missing, bigger or smaller parts.
 
 ROLE OF EACH IMAGE:
-- Image 1 is the approved object sheet: 6 DIFFERENT objects. Copy ONLY the THIRD object of the top row, the closed wooden chest on the right, with the same
-  planks, iron edges, brass, colors and size. The torch, barrel, crate, vase and potion are NOT part of this animation: do NOT draw them.
-  The result is NOT an object sheet: it is 8 frames of one chest.
+- Image 1 is the approved treasure chest, alone. Copy its shapes, parts, details, colors and size.
 - Image 2 gives the ONLY places, sizes and lid positions: 8 mannequins in 2 rows of 4, and the 4 of each row stand on the same floor line. Replace each mannequin completely with the chest, in the same place and with the same size.
-  No grey mannequin may be left. What each tone means:
-  lightest grey = the BODY of the chest, which never moves; medium grey = the OUTSIDE and the edge of the lid; dark grey = the INSIDE of the lid;
-  almost black = the dark opening of the body; white = the 2 brass pieces (the clasp is fixed to the LID and moves with it; the lock plate is fixed to the BODY).
+  No checkerboard may be left. What each part is:
+  the lower box, the same in every mannequin = the BODY of the chest, which never moves; the colored part above it = the LID, which turns;
+  the plain darker brown area = the INSIDE of the lid; almost black = the dark opening of the body.
 
 CAMERA: seen straight from the front and slightly from above, as in Image 1. ZERO side faces, NOT turned, NOT isometric.
 
 THE 8 FRAMES (the lid turns up and back on hinges at the back of the chest, hidden behind it):
-- Frame 1 (top row, first): CLOSED, exactly as in Image 1, 36 blocks tall. The clasp hangs over the lock plate.
-- Frame 2 (top row, second): the lid lifts just a crack: a thin black gap, 2 blocks tall, between the lid and the body. The clasp starts to leave the lock plate. 38 blocks tall.
-- Frame 3 (top row, third): the lid is up about a quarter: the dark opening of the body shows, 4 or 5 blocks tall, and the clasp hangs in front of it. The lock plate is free. 41 blocks tall.
-- Frame 4 (top row, fourth): the lid is up almost halfway: the full dark opening shows, 5 blocks tall, and above it a thin strip of the inside of the lid, 3 blocks tall. Most of the lid
-  still shows its outside. 43 blocks tall.
-- Frame 5 (bottom row, first): the lid is past halfway. From top to bottom: the outside of the lid, 9 blocks tall; the inside of the lid, 8 blocks tall; the dark opening, 5 blocks tall; the body. 44 blocks tall.
-- Frame 6 (bottom row, second): the lid is almost upright: only 6 blocks of its outside show at the top, and 11 blocks of its inside. The clasp is at the top edge. 43 blocks tall.
-- Frame 7 (bottom row, third): the lid is FULLY open and leans back a little: only its iron edge and its inside show, 12 or 13 blocks tall. The clasp is a small brass tab on the top edge. 43 blocks tall.
-- Frame 8 (bottom row, fourth): the lid comes to rest: the same as frame 7, with the edge at the top 1 block thicker. The final open pose.
+- Frame 1 (top row, first): CLOSED, exactly as in Image 1, 30 blocks tall.
+- Frame 2 (top row, second): the lid lifts just a crack: a thin black gap, 2 blocks tall, between the lid and the body. 32 blocks tall.
+- Frame 3 (top row, third): the lid is up about a quarter: the dark opening of the body shows, 3 or 4 blocks tall. 34 blocks tall.
+- Frame 4 (top row, fourth): the lid is up almost halfway: the full dark opening shows, 4 blocks tall, and above it a thin strip of the inside of the lid, 3 blocks tall. Most of the lid
+  still shows its outside. 36 blocks tall.
+- Frame 5 (bottom row, first): the lid is past halfway. From top to bottom: the outside of the lid, 8 blocks tall; the inside of the lid, 7 blocks tall; the dark opening, 4 blocks tall; the body. 37 blocks tall.
+- Frame 6 (bottom row, second): the lid is almost upright: only 5 blocks of its outside show at the top, and 10 blocks of its inside. 36 blocks tall.
+- Frame 7 (bottom row, third): the lid is FULLY open and leans back a little: only a dark outline at the top and its inside show, 11 or 12 blocks tall. 35 blocks tall.
+- Frame 8 (bottom row, fourth): the lid comes to rest: the same as frame 7, but now the iron edge of the lid shows as a thin line 1 block tall at the top. The final open pose.
 
 SAME CHEST IN ALL 8 FRAMES OF THE ANIMATION:
-- oak planks in a few flat browns, grey iron edges and corner pieces with 1 light rivet each, brass clasp on the lid, brass lock plate with a dark keyhole on
-  the body, dark plum-brown outline.
-- The FRONT OF THE BODY is IDENTICAL in every frame, block by block: same planks, same iron corners, same 2 small brass marks on the iron band, same lock
-  plate, in the same place. ZERO changes.
-- INSIDE OF THE LID, whenever it shows: the same oak, 2 tones darker, 3 plain wide horizontal planks inside the iron edge. ZERO cloth, ZERO jewels, ZERO pattern.
-- INSIDE OF THE BODY, whenever it shows: one flat, very dark plum-brown. The chest is EMPTY: ZERO gold, ZERO glow, ZERO light, ZERO sparkles.
-- Only the lid and its brass clasp move.
+- an oak treasure chest seen straight from the front, wider than tall: warm brown horizontal planks (#8A5530 family), a curved lid, four vertical blue-grey iron bands (#6E7B8C family), one at each end and two between, a thin iron rim along the lid, the body and the base, small gold corner pieces, and one square gold lock plate (#E0AE45 family) with a dark keyhole in the exact middle of the front. ZERO hanging padlock
+- The FRONT OF THE BODY is IDENTICAL in every frame, block by block: same planks, same four iron bands, same gold corners, in the same place. ZERO changes.
+- The gold LOCK PLATE is ONE whole piece fixed to the front edge of the LID, hanging over the body when the chest is closed. It turns WITH the lid: the same shape and size in frames 1 to 5,
+  then it tilts away and looks flatter: 5 blocks tall in frame 6, 1 block tall in frame 7, 1 block tall in frame 8. It NEVER gets bigger and NEVER stands up on top of the lid.
+- The gold CATCH is a small plate on the top edge of the BODY, right under the lock plate. Closed, the lock plate covers it. From frame 3 to frame 8 it shows whole, IDENTICAL and in the same place.
+- HEIGHT LIMIT: ZERO frame taller than 37 blocks.
+  The dark opening of the body is never more than 4 blocks tall.
+- INSIDE OF THE LID, whenever it shows: plain brown, 2 tones darker than the outside, flat. ZERO cloth, ZERO jewels, ZERO pattern.
+- INSIDE OF THE BODY, whenever it shows: one flat, very dark tone. The chest is EMPTY: ZERO gold, ZERO glow, ZERO light, ZERO sparkles.
+- Only the lid and its gold lock plate move.
 - Use only the flat colors of Image 1. 1-block closed dark outline all the way around. Light from the top-left.
 
 ORDER:
@@ -51,5 +59,5 @@ ORDER:
 - It does NOT loop by itself: frame 8 is the final open pose. In the game the chest closes by playing the same 8 frames backwards, from 8 to 1.
 
 BACKGROUND:
-- 100% flat solid pure magenta (#FF00FF), with a wide clean magenta gap between the 8 chests: about 21 blocks side by side and about 28 blocks between the 2 rows.
+- 100% flat solid pure magenta (#FF00FF), with a wide clean magenta gap between the 8 chests: about 28 blocks side by side and about 35 blocks between the 2 rows.
   The chests NEVER touch each other or the edge of the image. ZERO floor, ZERO shadow, ZERO blur, ZERO anti-aliasing, ZERO text, ZERO numbers.

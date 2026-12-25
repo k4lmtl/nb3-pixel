@@ -115,7 +115,17 @@ QUARTER_GRIDS = [(256, 144), (288, 162)]
 # O fantasma grande (flutuante do tipo "grande") é do tamanho de um personagem da nb3-humanoid e segue o padrão de
 # imagem dela: grade de 160x90 blocos e a carta em 2560x1440, com o quadro de 40x64 no seu quarto da largura.
 HUMANO_GRID = (160, 90)
-CARD_SIZE = {HUMANO_GRID: (2560, 1440)}
+CARD_SIZE = {HUMANO_GRID: (2560, 1440), (256, 144): (1280, 720), (288, 162): (1440, 810), (336, 189): (1344, 756)}   # sempre um número inteiro de px por bloco
+XADREZ = 12         # quanto os dois tons do xadrez dos bonecos se afastam da cor da parte
+
+
+def xadrez(rgb, X, Y, forca=XADREZ):
+    """Os bonecos em xadrez de 1 bloco, a régua do site: cada quadradinho é um pixel do desenho. O contorno, os olhos e o nariz ficam lisos.
+    X, Y: a coluna e a linha de cada bloco na imagem inteira."""
+    out = rgb.astype(int)
+    m = out.sum(-1) >= 80
+    out[m] += np.where((X + Y) % 2 == 0, forca, -forca)[m][:, None]
+    return np.clip(out, 0, 250).astype(np.uint8)
 
 
 def quarter_grid(w, h, body=None, apoio=None):
@@ -137,6 +147,54 @@ def plan_quarters(n, w, h, apoio, body=None):
     return aspect, grid, quarters(n, w, h, grid, apoio, body)
 
 
+FILEIRAS = 2        # os 8 quadros numa imagem só: 2 fileiras de 4
+VAO_LADO, VAO_ALTO = 4, 6       # o magenta que sobra entre dois vizinhos e entre as duas fileiras, em blocos
+
+
+def vagas(n, caixa, grid, filas, cols, vao=VAO_ALTO):
+    """n quadros em filas x cols vagas iguais da imagem, a criatura no meio de cada uma: [(x, y, fileira)], ou None se ela não couber.
+    caixa: (x0, y0, x1, y1), a área que a criatura ocupa dentro do quadro, com o contorno."""
+    x0, y0, x1, y1 = caixa
+    vw, vh = grid[0] / cols, grid[1] / filas
+    if x1 - x0 + VAO_LADO > vw or y1 - y0 + vao > vh:
+        return None
+    folga = vh - (y1 - y0)
+    embaixo = max(vao / 2, min(folga / 2, 7 if filas > 1 else grid[1] * (1 - FLOOR)))
+    pos = []
+    for i in range(n):
+        f, k = divmod(i, cols)
+        pos.append((round((k + .5) * vw - (x0 + x1) / 2), int((f + 1) * vh - embaixo - y1), f + 1))
+    if all(x + x0 >= 1 and x + x1 <= grid[0] - 1 and y + y0 >= 1 and y + y1 <= grid[1] - 1 for x, y, _ in pos):
+        return pos
+    return None
+
+
+def plan_inteira(n, w, h, caixa, apoio, body=None):
+    """Os n quadros numa imagem só, em 2 fileiras de 4, cada um no meio da sua vaga: (formato, grade, posições), ou None se não couberem.
+    caixa: (x0, y0, x1, y1), a área que a criatura ocupa dentro do quadro no ciclo inteiro."""
+    got = quarter_grid(w, h, body, apoio)
+    for grid in dict.fromkeys(([tuple(got[1])] if got else []) + QUARTER_GRIDS):
+        pos = vagas(n, caixa, grid, FILEIRAS, -(-n // FILEIRAS))
+        if pos:
+            return "16:9", grid, pos
+    return None
+
+
+FORMAS = [(1, 4), (2, 2), (1, 3), (1, 2), (1, 1)]       # quando os 8 não cabem: quantas fileiras e quantas por fileira
+
+
+FOLHA_GRIDS = QUARTER_GRIDS + [(336, 189)]        # a folha de poses de uma criatura muito grande: 4 px por bloco, o mais fino que ainda se lê
+
+
+def plan_partes(caixa, formas=FORMAS, grades=QUARTER_GRIDS, vao=VAO_ALTO):
+    """Uma criatura grande demais para os quartos: a forma com mais quadros por imagem em que ela cabe: (formato, grade, fileiras, por fileira) ou None."""
+    for filas, cols in formas:
+        for grid in grades:
+            if vagas(filas * cols, caixa, grid, filas, cols, vao):
+                return "16:9", grid, filas, cols
+    return None
+
+
 def slot(box, grid):
     gw, gh = grid
     m = GAP // 2
@@ -147,9 +205,10 @@ def mannequin(body, box, params, apoio):
     return rig.draw(body, box["dir"], box["w"], box["h"], params, apoio)
 
 
-def draw_card(gen, body, apoio, poses, path):
+def draw_card(gen, body, apoio, poses, path, veste=None):
     """A carta: magenta, caixas cinza com borda e xadrez de um pixel do desenho, e o boneco da pose em cada caixa. Numa
-    geração no recorte da nb3-humanoid (gen["recorte"]), sem caixa: só os bonecos, como nas cartas dos humanoides."""
+    geração no recorte da nb3-humanoid (gen["recorte"]), sem caixa: só os bonecos, como nas cartas dos humanoides. veste: a função que
+    desenha o boneco com a criatura aprovada."""
     gw, gh = gen["grid"]
     a = np.zeros((gh, gw, 3), np.uint8)
     a[:] = MAGENTA
@@ -157,10 +216,15 @@ def draw_card(gen, body, apoio, poses, path):
     checker = ((yy + xx) % 2 == 0)
     for b in gen["boxes"]:
         x0, y0, x1, y1 = b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]
-        if gen.get("recorte"):
-            m = mannequin(body, b, poses[b["frame"]], apoio)
-            sub = a[y0:y1, x0:x1]
-            sub[m > 0] = rig.to_rgb(m, rig.palette_of(body))[m > 0]
+        if veste or gen.get("recorte"):
+            Y, X = np.mgrid[y0:y1, x0:x1]      # a folga vazia de um quadro alto pode passar da borda da imagem: só o desenho conta
+            if veste:              # com a criatura aprovada: a cor de cada bloco já vem com o xadrez
+                rgb, m = veste(b, poses[b["frame"]], X, Y)
+            else:
+                m = mannequin(body, b, poses[b["frame"]], apoio)
+                rgb = xadrez(rig.to_rgb(m, rig.palette_of(body)), X, Y)
+            m = (m > 0) & (Y >= 0) & (Y < gh) & (X >= 0) & (X < gw)
+            a[Y[m], X[m]] = rgb[m]
             continue
         a[y0:y1, x0:x1] = BOX_BORDER
         inner = (slice(y0 + 1, y1 - 1), slice(x0 + 1, x1 - 1))
@@ -171,7 +235,8 @@ def draw_card(gen, body, apoio, poses, path):
         rgb = rig.to_rgb(m, rig.palette_of(body))
         sub = a[y0:y1, x0:x1]
         sub[m > 0] = rgb[m > 0]
-    # a carta tem o tamanho da imagem que o site devolve (1344x756 em 16:9): o site não desenha maior que o pedido
+    # a carta tem perto do tamanho da imagem que o site devolve (1344x756 em 16:9), com um número inteiro de px por bloco: o site não
+    # desenha maior que o pedido, e cada quadradinho do xadrez sai do mesmo tamanho
     Image.fromarray(a).resize(CARD_SIZE.get(tuple(gen["grid"]), SITE[gen["aspect"]]), Image.NEAREST).save(path)
     return path
 
@@ -185,10 +250,22 @@ def box_grey(rgb):
     return hit
 
 
+def xadrez_deixado(rgb, m):
+    """A parte da figura que ficou com o xadrez do manequim: blocos vizinhos que clareiam e escurecem alternados, do mesmo tanto."""
+    c = rgb[..., :3].astype(int)
+    d = c[:, 1:] - c[:, :-1]
+    Y, X = np.mgrid[:d.shape[0], :d.shape[1]]
+    d = d * np.where((X + Y) % 2 == 0, 1, -1)[..., None]
+    par = m[:, 1:] & m[:, :-1]
+    n = max(1, int(par.sum()))
+    return max(float(((s * d > 5) & (s * d < 40)).all(2)[par].sum()) / n for s in (1, -1))
+
+
 def mannequin_grey(rgb):
     """Pixels com os cinzas do boneco: o site deixou o boneco no desenho."""
     rgb = rgb.astype(int)
     hit = np.zeros(rgb.shape[:2], bool)
     for c in list(rig.COLORS.values()) + [rig.HUMANO[k] for k in (rig.FAR, rig.BODY, rig.NEAR)]:
-        hit |= np.abs(rgb - np.array(c)).max(-1) <= 7
+        for tom in (0, XADREZ, -XADREZ):               # liso (cartas antigas) e os dois tons do xadrez
+            hit |= np.abs(rgb - np.clip(np.array(c) + tom, 0, 250)).max(-1) <= 7
     return hit

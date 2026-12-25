@@ -180,6 +180,10 @@ class Bible:
                         "intencao": next((r[k] for k in r if k.startswith("intencao")), "")})
         return out
 
+    def aceitos(self):
+        """O que não bate e o usuário aceitou como está, uma linha por pendência, com as palavras do check."""
+        return {x.strip()[2:].strip() for x in self.linhas("Aceitos", SECAO) if x.strip().startswith("- ")}
+
     def regra(self, el):
         """A linha de Tamanhos de um elemento: a do nome dele, senão a da família."""
         t = {plano(r["tipo"]): r for r in self.tamanhos()}
@@ -430,6 +434,30 @@ def copia_antes(path):
     return f"{base}_antes{n}{ext}"
 
 
+def aceita(b, textos):
+    """Escreve em Aceitos, no fim da seção das nb3, o que o usuário aceitou. O resto do arquivo não muda. Devolve a bible relida."""
+    novos = [x for x in dict.fromkeys(textos) if x not in b.aceitos()]
+    if not novos:
+        return b
+    print("cópia de antes:", copia_antes(b.path))
+    t = open(b.path, encoding="utf-8", newline="").read()
+    nl = "\r\n" if "\r\n" in t else "\n"
+    ls = t.splitlines()
+    ini = next(i for i, x in enumerate(ls) if re.match(r"^##\s+" + re.escape(SECAO), x))
+    fim = next((i for i in range(ini + 1, len(ls)) if re.match(r"^#{1,2}\s", ls[i])), len(ls))
+    tit = next((i for i in range(ini, fim) if re.match(r"^###\s+Aceitos", ls[i])), None)
+    if tit is not None:
+        fim = next((i for i in range(tit + 1, fim) if ls[i].startswith("#")), fim)
+    while not ls[fim - 1].strip():
+        fim -= 1
+    bloco = ([] if tit is not None else ["", "### Aceitos", ""]) + (["- " + x for x in novos])
+    if tit is not None and fim == tit + 1:
+        bloco = [""] + bloco
+    open(b.path, "w", encoding="utf-8", newline="").write(nl.join(ls[:fim] + bloco + ls[fim:]) + nl)
+    print("aceito pelo usuário, escrito em Aceitos: " + "; ".join(novos))
+    return Bible(b.path)
+
+
 def cmd_new(a):
     jogo, b = abre(a)
     molde = modelo()
@@ -515,6 +543,11 @@ def curto(v):
     return s if len(s) <= 70 else s[:67] + "..."
 
 
+def conflito(k, x, y):
+    """A linha de um conflito, a mesma no check e em Aceitos."""
+    return f"pixel_estilo.json: {k} é {curto(y)}, e a bible diz {curto(x)} (bible.py apply)"
+
+
 def cmd_apply(a):
     jogo, b = abre(a)
     exige(b)
@@ -535,6 +568,8 @@ def cmd_apply(a):
     dif = compara(e, st)
     grava = {}
     print("estilo:", path or f"{os.path.join(jogo, ES.FILE)} (ainda não existe)")
+    conf = {k: conflito(k, x, y) for k, x, y, s in dif if s == "CONFLITO"}
+    ja = {k for k, t in conf.items() if t in b.aceitos()}
     for k, x, y, sit in dif:
         vai = sit == "novo" or (sit == "CONFLITO" and k in troca)
         if vai:
@@ -542,10 +577,10 @@ def cmd_apply(a):
         print(f"  {k}: " + {"igual": f"{curto(x)} (igual)", "novo": f"{curto(x)} (novo)",
                              "só no arquivo": f"{curto(y)} (só no arquivo; escreva na bible, se for decisão)",
                              "CONFLITO": f"a bible diz {curto(x)}, o arquivo diz {curto(y)}  <- "
-                             + ("troca" if vai else "CONFLITO, fica o do arquivo")}[sit])
-    pend = [k for k, _, _, s in dif if s == "CONFLITO" and k not in troca]
+                             + ("troca" if vai else "já aceito pelo usuário, fica o do arquivo" if k in ja else "CONFLITO, fica o do arquivo")}[sit])
+    pend = [k for k, _, _, s in dif if s == "CONFLITO" and k not in troca and k not in ja]
     if pend:
-        print(f"Pergunte ao usuário qual vale. Para ficar a bible: --replace {','.join(pend)}; para ficar o arquivo, corrija a bible.")
+        print(f"PARE: diga ao usuário o que não bate e pergunte qual vale. Para ficar a bible: --replace {','.join(pend)}; para ficar o arquivo, corrija a bible.")
     if not grava:
         print("APPLY OK: nada a gravar" if not pend else "APPLY: só conflitos, nada gravado")
         return
@@ -893,15 +928,28 @@ def cmd_check(a):
     st = json.load(open(p, encoding="utf-8")) if p else None
     for k, x, y, sit in compara(e, st):
         if sit == "CONFLITO":
-            falta.append(f"pixel_estilo.json: {k} é {curto(y)}, e a bible diz {curto(x)} (bible.py apply)")
+            falta.append(conflito(k, x, y))
         elif sit == "novo":
             falta.append(f"pixel_estilo.json: falta levar {k} (bible.py apply --write)")
         elif sit == "só no arquivo":
             aviso.append(f"pixel_estilo.json tem {k} = {curto(y)}, que a bible não registra")
+    if a.aceitar:
+        quer = [x for t in a.aceitar for x in falta + aviso if t.lower() in x.lower()]
+        if not quer:
+            raise SystemExit(f"nenhuma pendência tem o trecho {', '.join(a.aceitar)}; copie um pedaço da linha FALTA ou AVISO")
+        b = aceita(b, quer)
+    ja = b.aceitos()
+    calado = [x for x in falta + aviso if x in ja]
+    falta, aviso = [x for x in falta if x not in ja], [x for x in aviso if x not in ja]
+    if calado:
+        print(f"já aceito pelo usuário, não pergunte de novo ({len(calado)}): " + "; ".join(calado))
     for x in falta:
         print("FALTA", x)
     for x in aviso:
         print("AVISO", x)
+    if falta or aviso:
+        print("Antes de mudar o que o usuário já escreveu ou já viu, diga o que não bate e pergunte: corrigir ou aceitar como está"
+              " (check --aceitar \"<trecho da linha>\"). Uma decisão que falta não é erro: é pergunta da rodada dela")
     if falta:
         print(f"BIBLE: {len(falta)} pendência(s)")
         sys.exit(1)
@@ -935,7 +983,8 @@ def main():
     p.add_argument("--sheet", help="grava aqui uma imagem com toda a arte lado a lado")
     p.add_argument("--max", type=int, default=80, help="quantas imagens listar (padrão 80)")
     novo("new", cmd_new, "cria a bible, ou acrescenta a parte nb3 numa que já existe")
-    novo("check", cmd_check, "o que falta decidir e o que não bate")
+    p = novo("check", cmd_check, "o que falta decidir e o que não bate")
+    p.add_argument("--aceitar", action="append", metavar="TRECHO", help="o usuário aceitou como está a pendência que tem este trecho; ela vai para Aceitos")
     p = novo("apply", cmd_apply, "leva a tabela Estilo ao pixel_estilo.json")
     p.add_argument("--write", action="store_true", help="grava (sem isto, só mostra)")
     p.add_argument("--replace", help="campos em conflito em que vale a bible: light,outline")

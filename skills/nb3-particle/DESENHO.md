@@ -17,7 +17,7 @@ def quadro(t):
     return voador(tela(), t, c=(93, 48), r=12, cauda=56)
 ```
 
-`quadro(t)` devolve os tons: uma grade de **144x96** em que -1 é vazio, 1 o tom mais escuro e 5 o quase branco. `x` vai para a direita, `y` para baixo, o meio é (72, 48). No que **repete**, `t` vai de 0 a 8 e a hora 8 é igual à 0. No que **toca uma vez**, de 0 a 7; aí diga também `CHEIO` (a hora do maior quadro) e `QUADROS_4` (as quatro horas que contam a história). `BRILHO = {"raio": 0.2, "forca": 1.7}` é a luz em volta (`forca` 0 desliga: poeira, pedra). O que é parado ou escuro **de propósito** se declara, em elipses (centro x, y, meia largura, meia altura): `NUCLEO = (72, 48, 5, 8)`, `PARADO = [(72, 80, 20, 4)]`. `ACEITA = ("PARECIDO",)` cala um aviso, com o motivo num comentário.
+`quadro(t)` devolve os tons: uma grade de **144x96** em que -1 é vazio, 1 o tom mais escuro e 5 o quase branco. `x` vai para a direita, `y` para baixo, o meio é (72, 48). No que **repete**, `t` vai de 0 a 8 e a hora 8 é igual à 0. No que **toca uma vez**, de 0 a 7; aí diga também `CHEIO` (a hora do maior quadro) e `QUADROS_4` (as quatro horas que contam a história). `BRILHO = {"raio": 0.2, "forca": 1.7}` é a luz em volta (`forca` 0 desliga: poeira, pedra). O que é parado ou escuro **de propósito** se declara, em elipses (centro x, y, meia largura, meia altura): `NUCLEO = (72, 48, 5, 8)`, `PARADO = [(72, 80, 20, 4)]`. `ACEITA = ("PARECIDO",)` cala um aviso, com o motivo num comentário: é de propósito, ou o usuário aceitou.
 
 ## As peças
 
@@ -47,7 +47,7 @@ O jeito é sempre este: manchas chapadas de uns 3 pixels de grossura e 3 a 5 vez
 
 ## As regras
 
-Cada uma nasceu de uma correção num efeito que já parecia pronto. O `make` mede as marcadas com o nome que ele mostra em `REFAÇA`; enquanto houver uma, o efeito não está pronto.
+Cada uma nasceu de uma correção num efeito que já parecia pronto. O `make` mede as marcadas com o nome que ele mostra em `REFAÇA`; enquanto houver uma, o efeito não está pronto para mostrar. Num efeito que o usuário já viu, um erro que já estava lá se avisa e se pergunta antes de corrigir.
 
 1. **Tudo anda junto** (`SENTIDO`, `PARADO`). Dentro da bola, em volta dela e na cauda, a luz corre no mesmo rumo e na mesma velocidade, uns 2 pixels por quadro. Diga o rumo em `ANDA` sempre que houver um: sem ele, nada disso é medido.
    **O acompanhamento também** (`GIRO`): a poeira no pé de um tornado, o respingo, o anel no chão são levados pela mesma matéria. Saem da mesma peça, com as mesmas faixas, no mesmo sentido, e ligados ao corpo; bolotas redondas ao lado de faixas parecem de outro efeito. Num efeito que gira em pé, diga `GIRA`.

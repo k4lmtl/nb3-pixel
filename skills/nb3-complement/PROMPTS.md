@@ -37,8 +37,10 @@ O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de aca
 
 ## O que cada parte do prompt da ação faz
 
-- **ONLY frames 1 to 4 of the 8** (ação de 8 em duas imagens): sem isso, o site espreme a ação inteira em 4 quadros. Na versão de 4 a linha é a contrária, **These 4 frames are the WHOLE animation**.
-- **ROLE OF EACH IMAGE:** a Imagem 1 é só aparência (a folha de 4 poses aprovada, inteira; o texto diz qual pose vale, *use POSE 1, the FIRST figure from the left*, e que as outras não se desenham) e a Imagem 2 é só pose. Sem isso, o site desenha o personagem de pé.
+- **ONLY frames 1 to 4 of the 8** (ação de 8 em duas imagens): sem isso, o site espreme a ação inteira em 4 quadros. Com os 8 numa imagem só a linha é a contrária, **These 8 frames are the WHOLE movement**, e entram **TWO ROWS** (as linhas vazias entre as fileiras) e **ORDER** (do quadro 4, em cima, para o 5, embaixo).
+- **ROLE OF EACH IMAGE:** a Imagem 1 é só aparência (o recorte da folha aprovada, com as 4 poses; o texto diz qual pose vale, *use POSE 1, the FIRST figure from the left*, e que as outras não se desenham) e a Imagem 2 é só pose. Sem isso, o site desenha o personagem de pé.
+- **THE MANNEQUINS ALREADY WEAR THIS CHARACTER:** diz que cada área de cor lisa do manequim é o lugar, o contorno e o tamanho de uma parte do personagem, e que a cor de verdade, a luz e a sombra vêm da Imagem 1.
+- **PLACE:** em que linha de blocos começa cada cabeça e termina cada sola, para o site não escorregar as figuras.
 - **THE POSES:** cada quadro em palavras: o `texto` da chave e os fatos lidos das juntas do manequim (postura, inclinação, onde está cada mão, para onde aponta o objeto, qual pé sai do chão). Só pela figura o site erra a pose.
 - **PROPS:** diz o que é a forma quase branca na mão e proíbe cadeira, mesa, cama e porta. Sem objeto na mão, diz que as mãos estão vazias.
 - **Legs** (só no `heroic_128`): em que quadros cada perna está reta. Sem isso, o site agacha o personagem.
@@ -46,13 +48,17 @@ O rosto segue o tom do jogo, dentro do que o tamanho comporta. As imagens de aca
 
 ## Quando der errado
 
-| O que aparece | O que fazer |
+A correção vai no **mesmo chat** do Gemini que fez a imagem, sem anexar nada: `comp.py check ... --corrigir` escreve o pedido (com `--oque`, `--figuras`, `--errado`, `--fazer` e `--modelo` para o que só você viu). Conversa nova, só quando ele devolve a mesma imagem.
+
+Esta tabela diz **como** corrigir. Antes, diga ao usuário o que está errado e pergunte se ele quer corrigir ou aceitar como está ("Achou um erro", no SKILL.md). A correção só começa com o sim dele.
+
+| O que aparece | O que fazer, com o sim do usuário |
 |---|---|
-| O site desenhou uma cadeira ou uma mesa | Gere de novo numa conversa nova; se insistir, ponha `zero_en` na ação (`no chair under the character`) |
+| O site desenhou uma cadeira ou uma mesa | `check --corrigir --oque "the chair" --fazer "remove it, leave pure magenta there"`; se insistir, ponha `zero_en` na ação (`no chair under the character`) |
 | A mão certa, o objeto trocado | Descreva o objeto em `en` com mais detalhe, num objeto próprio (ACOES.md) |
-| A pose de um quadro só saiu errada | `comp.py frame` com um quadro parecido, ou gere a metade de novo |
-| O personagem pisca do quadro 4 para o 5 ou do 8 para o 1 | O `sheet` diz que parte de que quadro destoa e escreve o pedido de correção para a mesma conversa (`prompts.part_fix`, passo 9 do SKILL.md). Para um objeto que muda sempre, descreva-o em `objetos` antes de gerar de novo |
+| A pose de um quadro só saiu errada | `check --corrigir --oque` com `--figuras` nesse quadro; ou `comp.py frame`, que repete um quadro parecido e não gasta geração |
+| O personagem pisca do quadro 4 para o 5 ou do 8 para o 1 | O `sheet` diz que parte de que quadro destoa, e `comp.py emenda --pedido` escreve o pedido de correção para a mesma conversa (passo 10 do SKILL.md). Para um objeto que muda sempre, descreva-o em `objetos` antes de gerar de novo |
 | A segunda metade parece outro personagem | Compare com a folha de poses: a que estiver mais longe dela é a que se refaz; o pedido de correção serve para um detalhe, não para um personagem trocado |
-| O site copia a pose parada (`PARADO`) | Conversa nova; confira se a Imagem 2 foi anexada depois da Imagem 1; se repetir, `prompt --imagem1 recorte` |
+| O site copia a pose parada (`PARADO`) | Confira se a Imagem 2 foi anexada depois da Imagem 1; `check --corrigir` no mesmo chat; se repetir, `prompt --imagem1 recorte` numa conversa nova |
 | Roupa ou objeto com cor trocada depois do extract | A cor não está em `palette_hex`: acrescente o hex e rode `comp.py extract` |
 | Detalhe borrado na tira | O site desenhou com pixel mais fino: use a tira `_fina` |

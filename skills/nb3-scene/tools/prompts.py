@@ -198,7 +198,7 @@ def seam(sheet, style, gen, sup):
     name = surface_name(sup)
     lines = "its vertical center line" if gen["axis"] == "x" else "its vertical and horizontal center lines"
     band = gen["band"]
-    text = f"""Edit Image 1: it shows one {b['w']}x{b['h']}-block pixel-art {name} tile for a game, inside a box on a flat magenta
+    text = f"""Edit the image attached to THIS message, not the earlier images of this conversation: it shows one {b['w']}x{b['h']}-block pixel-art {name} tile for a game, inside a box on a flat magenta
 background. The tile repeats as a tiling texture, but it has a visible seam (a break in the pattern) along {lines}.
 
 - Repaint ONLY a band about {band} blocks wide on each side of {('that line' if gen['axis'] == 'x' else 'those lines')}, so the
@@ -210,3 +210,30 @@ background. The tile repeats as a tiling texture, but it has a visible seam (a b
 
 {_grid_lock(sheet, style, gen, sup, 'box')}"""
     return text
+
+
+# ---------------------------------------------------------------- a correção na mesma conversa (mesmo_chat.py)
+IGUAIS = "Everything else stays as in the first request: same material, same colors, same size, same place."
+FIXO = "The rest of the drawing does not change, block by block."
+_FINO = ("the drawing has pixels smaller than the grid", "redraw everything with whole blocks of the grid: ZERO smaller pixels, ZERO fine lines, simpler shapes")
+REFAZ = {                               # texturas e variações (cena.py)
+    "fundo": ("the drawing goes past the box, or the background is not one flat color",
+              "draw only the texture inside the box, seen flat: ZERO room, ZERO perspective, ZERO scenery; paint everything outside the box with flat pure magenta (#FF00FF)"),
+    "formato errado": ("the image has the wrong aspect ratio", "keep the aspect ratio named above"),
+    "pixel fino": _FINO, "detalhe fino": _FINO,
+    "caixa vazia": ("a box is empty", "fill every box of Image 2, none left out"),
+    "caixa incompleta": ("the texture does not reach the edges of its box", "fill the whole box, edge to edge and corner to corner: ZERO margin, ZERO frame"),
+    "fora da caixa": ("the texture goes past its box", "stop exactly at the edges of the box of Image 2, with pure magenta all around it"),
+    "caixa cinza": ("the grey box or its checker is still in the drawing", "cover the grey box completely with the texture, in its real colors: ZERO grey tones and ZERO checker of Image 2"),
+    "variação igual": ("a variation is the same as the original tile", "draw the change listed for that box, clearly visible in its inside; its outer edge stays as it is"),
+    "emenda igual": ("the seam is still there", "repaint the band around the seam so the pattern runs on across it with no visible break"),
+}
+REFAZ_FUNDO = {                         # fundos de vista lateral (fundo.py)
+    "formato errado": REFAZ["formato errado"], "pixel fino": _FINO, "detalhe fino": _FINO, "emenda igual": REFAZ["emenda igual"],
+    "vulto da carta": ("the grey figure of Image 2 is still in the scene", "remove the grey figure completely and draw the scene behind it: ZERO characters"),
+    "magenta": ("there are magenta areas in a picture that must be full", "fill the whole image edge to edge with the scene: ZERO magenta"),
+    "carta no desenho": ("the grey guide of Image 2 is still in the drawing", "cover the guide completely with the scene: ZERO grey tones and ZERO checker of Image 2"),
+    "vazio": ("the layer is almost empty", "draw the shapes of this layer as the first request describes them, clearly visible"),
+    "não separou": ("the image shows the whole scene and not one separate layer", "draw ONLY the shapes of this layer; every other part of the image is flat pure magenta (#FF00FF)"),
+    "frente cheia": ("the front layer covers too much of the screen", "keep the shapes of this layer near the edges and low; the middle of the image is flat pure magenta (#FF00FF)"),
+}

@@ -7,7 +7,7 @@ Uma ação é um arquivo `acao.json`. Você diz a pose só nos quadros que impor
   "nome": "brindar_cha",
   "titulo": "Brindar com chá, sentado",
   "en": "a seated tea toast: raises the cup in a toast, drinks, lowers it",
-  "quadros": 8, "quadros_4": [1, 3, 6, 7], "ms": 170, "repete": true, "direcoes": ["SE"],
+  "quadros": 8, "ms": 170, "repete": true, "direcoes": ["SE"],
   "base": {"postura": "sentado", "objeto_e": "xicara", "mao_d": "joelho"},
   "chaves": [
     {"quadro": 1, "mao_e": ["barriga", 1, 0.5, 1], "texto": "holds the cup in front of the belly"},
@@ -24,9 +24,7 @@ Uma ação é um arquivo `acao.json`. Você diz a pose só nos quadros que impor
 | `nome` | o nome da pasta |
 | `titulo` | a ação em português, para o usuário |
 | `en` | a ação inteira numa frase em inglês; vai no prompt do site |
-| `quadros` | em quantos quadros a ação está escrita: 8 (o padrão), 4, 12 ou 16. Escreva em 8: quem usa a ação escolhe 4 ou 8 depois, com `--frames` |
-| `quadros_4` | opcional: quais 4 dos quadros contam a ação inteira na versão de 4, a começar pelo 1 (começo, ponto alto, volta). Sem ele, a ferramenta escolhe os mais diferentes entre si, com preferência pelos que têm `texto` |
-| `ms_4` | opcional: milissegundos por quadro na versão de 4. Sem ele, uma vez e meia o `ms` |
+| `quadros` | sempre 8. Uma ação antiga escrita em 4, 12 ou 16 também abre, e a ferramenta a passa para 8 |
 | `ms` | milissegundos por quadro: gesto calmo 150 a 200, golpe 70 a 100, respirar 210 a 260. Use múltiplos de 10: o GIF não guarda menos que isso |
 | `repete` | `true` se o fim emenda no começo (a ferramenta volta da última chave para a primeira); `false` se toca uma vez e para no último quadro |
 | `direcoes` | as que se geram: `S`, `SE`, `E`, `NE`, `N` |
@@ -86,7 +84,7 @@ Outro qualquer, descrito por peças ao longo do eixo dele (distâncias a partir 
 - **Antecipação antes do golpe.** Dois quadros recuando (tronco para trás, `ritmo: "acelera"`), um de golpe, dois segurando o fim, o resto voltando.
 - **O objeto comprido não pode apontar para a câmera.** Se `eixo` o vira para quem olha, ele encurta num quadro e estica no outro, e parece entortar. Olhe a espada em `quadros.png`: o comprimento muda pouco de um quadro para o próximo na direção principal. Quando encurta, mude o segundo número de `eixo`. A reta em si a ferramenta garante.
 - **O corpo acompanha a mão.** Um braço esticado com o tronco parado parece um boneco: some 5 a 15 graus de `tronco` e um pouco de `tronco_gira` e `cabeca`.
-- **A versão de 4 precisa do auge.** Num golpe, os 4 são: guarda, recuo, golpe, volta. Num gesto que repete, o começo, a ida, o auge e a volta. Num gesto que vai e vem (acenar, respirar, dançar), 1, 3, 5 e 7. Se o quadro mais importante não é uma chave com `texto`, ponha uma ali.
+- **O auge precisa de uma chave.** O quadro mais importante (o golpe, o gole, o topo do pulo) é sempre uma chave com `texto`.
 - **Gesto que passa duas vezes pelo mesmo lugar custa metade.** Se os quadros 5 a 8 são iguais aos 1 a 4 (acenar), a segunda imagem não se gera: o `plan` avisa e o `extract` copia.
 - **Deitado.** Vire o rosto para quem olha (`cabeca_gira` de -40 a -55), apoie um braço no chão, ao lado do corpo, e mova só o tronco, com `folego`. Braço que sobe sozinho parece aceno, não respiração.
 - **Repetir é voltar.** Não ponha a chave final igual à primeira: o quadro 8 já é o caminho de volta ao 1.

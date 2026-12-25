@@ -2,49 +2,43 @@
   "name": "bau_exemplo",
   "kind": "objeto",
   "view": "topdown4",
-  "arch": "heroic_128",
-  "palette": "Warm, clean, readable adventure palette: oak brown, iron grey, brass, terracotta, deep teal and a small glowing red, with deep plum-brown shadows. Key light from the TOP-LEFT.",
+  "arch": "studio_64",
+  "palette": "Clean, friendly medieval fantasy palette: warm oak brown, blue-grey iron, polished gold, terracotta, royal blue and a small glowing orange, with deep plum-brown shadows. Key light from the TOP-LEFT.",
   "items": [
     {
       "id": "bau",
-      "what": "an oak treasure chest seen straight from the front, wider than tall: the front face is a flat rectangle of 3 wide horizontal planks with the brass lock in its exact middle, the curved lid shows above it as the top face, two vertical dark iron bands, small brass corners, lid closed",
-      "w": 50,
-      "h": 42,
+      "what": "an oak treasure chest seen straight from the front, wider than tall: the front face is a flat rectangle of 2 wide horizontal planks (#8A5530 family), the curved lid shows above it, four vertical blue-grey iron bands (#6E7B8C family), one at each end and two between, a thin iron rim along the lid, the body and the base, small gold corner pieces, and one square gold lock plate (#E0AE45 family) with a dark keyhole in the exact middle of the front, fixed flat to the body, ZERO hanging padlock, lid closed",
+      "porte": "bau",
       "nome": "chest"
     },
     {
       "id": "barril",
-      "what": "an oak barrel standing upright, made of 6 wide staves, with two dark iron hoops and a flat round wooden top",
-      "w": 38,
-      "h": 48,
+      "what": "an oak barrel standing upright, made of 5 wide staves, with two blue-grey iron hoops and a flat round wooden top",
+      "porte": "barril",
       "nome": "barrel"
     },
     {
       "id": "tocha",
-      "what": "a standing iron torch: a plain iron bowl on one straight iron pole with a small flat three-toed foot, and one compact flame in 3 flat tones (red-orange, orange, yellow), ZERO loose sparks",
-      "w": 18,
-      "h": 54,
+      "what": "a standing iron torch: a plain iron bowl on one straight iron pole with a small flat foot, and one compact flame in 3 flat tones (red-orange, orange, yellow), ZERO loose sparks",
+      "porte": "tocha",
       "nome": "torch"
     },
     {
       "id": "vaso",
-      "what": "a round terracotta vase with a narrow neck and one plain teal band around the middle",
-      "w": 30,
-      "h": 38,
+      "what": "a round terracotta vase with a narrow neck and one plain royal blue band around the middle",
+      "porte": "vaso",
       "nome": "vase"
     },
     {
       "id": "caixote",
       "what": "a wooden crate seen straight from the front: the front face is a flat square of wide planks inside a thick wooden frame, with one diagonal plank across it; above it, only a thin strip of the flat plank top shows",
-      "w": 40,
-      "h": 42,
+      "porte": "caixote",
       "nome": "crate"
     },
     {
       "id": "pocao",
       "what": "a small round potion bottle of pale blue-grey glass with a cork, filled with red liquid, one white highlight block",
-      "w": 18,
-      "h": 24,
+      "porte": "pocao",
       "nome": "potion"
     }
   ],
@@ -54,17 +48,46 @@
       "item": "bau",
       "template": "bau",
       "nome": "treasure chest",
-      "metal": "brass",
+      "metal": "gold",
       "beirada": "iron edge",
-      "materiais": "planks, iron bands, brass, highlights",
-      "pecas": "Brass clasp of the lid 7 wide and up to 7 tall, brass lock plate of the body 7 wide and 6 tall, iron edges 3 wide, outline 1",
-      "como_esta": "the closed wooden chest on the right",
-      "igual": "planks, iron edges, brass",
-      "aparencia": "oak planks in a few flat browns, grey iron edges and corner pieces with 1 light rivet each, brass clasp on the lid, brass lock plate with a dark keyhole on\n  the body, dark plum-brown outline.",
-      "fixo": "same planks, same iron corners, same 2 small brass marks on the iron band, same lock\n  plate",
-      "forro": "the same oak, 2 tones darker, 3 plain wide horizontal planks inside the iron edge. ZERO cloth, ZERO jewels, ZERO pattern",
-      "dentro": "one flat, very dark plum-brown. The chest is EMPTY: ZERO gold, ZERO glow, ZERO light, ZERO sparkles"
+      "fixo": "same planks, same four iron bands, same gold corners",
+      "aparencia": "an oak treasure chest seen straight from the front, wider than tall: warm brown horizontal planks (#8A5530 family), a curved lid, four vertical blue-grey iron bands (#6E7B8C family), one at each end and two between, a thin iron rim along the lid, the body and the base, small gold corner pieces, and one square gold lock plate (#E0AE45 family) with a dark keyhole in the exact middle of the front. ZERO hanging padlock"
     }
   ],
-  "style": "none"
+  "quadro": 64,
+  "style": "none",
+  "palette_hex": [
+    "#392734",
+    "#48282F",
+    "#632633",
+    "#65332D",
+    "#3D4459",
+    "#40429F",
+    "#AE245C",
+    "#804535",
+    "#9D3D3C",
+    "#515F75",
+    "#925037",
+    "#4D64BB",
+    "#636C7E",
+    "#A45F3A",
+    "#EB423D",
+    "#C55846",
+    "#677B91",
+    "#B06A3D",
+    "#FE4D56",
+    "#C07A45",
+    "#DC7355",
+    "#C88149",
+    "#88A2B4",
+    "#FE7E72",
+    "#E39760",
+    "#FA983A",
+    "#EBB743",
+    "#ACC3D1",
+    "#FDD45E",
+    "#C1DDE8",
+    "#FEE68E",
+    "#F9FCFD"
+  ]
 }

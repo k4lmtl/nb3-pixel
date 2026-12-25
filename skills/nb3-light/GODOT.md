@@ -40,6 +40,8 @@ O shader pede Godot 4.4 ou mais novo. Num mais antigo, apague o trecho do `LIGHT
 
 ## Ficou estranho?
 
+Diga ao usuário a causa e pergunte antes de mudar o mapa, a importação ou a cena dele.
+
 | O que se vê | Causa |
 |---|---|
 | a luz de cima acende embaixo | mapa no formato DirectX: `luz.py check` diz; refaça com o `map` |

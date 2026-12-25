@@ -4,9 +4,13 @@ Ficam em inglês, que é como o modelo de imagem responde melhor. Quem muda um p
 e o ACOES.md só explicam a ficha, a ação e por que cada parte existe.
 """
 
+import math
+import re
+
 import acoes as A
 import estilo as ES
 import formats as F
+import mesmo_chat as MC
 
 REQUIRED = ("role", "hair", "outfit", "skin", "face_front", "palette")
 NEEDED_BY = {"side": ("face_side", "outfit_side"), "back": ("outfit_back",), "back3q": ("outfit_back",)}
@@ -26,12 +30,6 @@ def _fine(text, arch):
 
 
 # a folha de poses do heroic_128 pede as pernas retas, com as mesmas linhas da nb3-humanoid
-STAND = {"heroic_128": """- Legs: standing upright on fully STRAIGHT legs in all 4 slots, knees locked, thigh and shin in one vertical line,
-  feet flat on the ground side by side. ZERO bent knees, ZERO crouch, especially in Slots 1 and 4.
-- Arms relaxed at the sides, a neutral standing pose in all 4 slots.
-- Draw ONLY the clothes and items listed here; add nothing else."""}
-
-
 def _frames(ks):
     return f"Frame {ks[0]}" if len(ks) == 1 else "Frames " + ", ".join(map(str, ks[:-1])) + f" and {ks[-1]}"
 
@@ -134,8 +132,9 @@ def poses(sheet, arch, view, start, style=None, style_kind="style"):
                       f"  and its {shading}. Do NOT copy its character, clothes, colors, accessories, hair or face.")
     else:
         style_line = (f"- Image {k_style} is ONLY the reference for pixel craftsmanship: {craft}.\n"
-                      f"  Do NOT copy its character, clothes, colors, accessories or face.")
+                      f"  Do NOT copy its character, clothes, colors, accessories, face, stance or feet.")
     src_line = (f"- Image {k_src} is the character to draw: keep its identity, hair, outfit and palette.\n" if k_src else "")
+    up = lambda d: f"{F.pe_de_tras(arch, d)} virtual pixel{'s' if F.pe_de_tras(arch, d) > 1 else ''}"
     pose_lines = "\n".join(f"- {slots[i]}: {F.POSE_WORD[d]}." for i, d in enumerate(F.POSE_ORDER))
     text = f"""{head} Draw the SAME character 4 times on ONE {aspect} image: {where}, one on each
 greyscale mannequin of Image {k_card}, standing still, copying each mannequin's position, size and facing exactly.
@@ -146,6 +145,8 @@ ROLE OF EACH IMAGE:
 {src_line}{style_line}
 - Image {k_card} gives the ONLY layout, size and facing: 4 standing mannequins on a {gw}x{gh} virtual pixel grid.
   Draw over each mannequin, in its place; do NOT draw its grey colors.
+- The checkerboard on the mannequins is a RULER: each little square of it is ONE virtual pixel. Draw with squares of that size.
+  Do NOT draw the checkerboard itself. The flat dark end of each leg is the shoe.
 
 THE 4 POSES:
 {pose_lines}
@@ -156,7 +157,11 @@ CHARACTER:
 - Diagonal (Slot 1) face: seen in 3/4, both eyes visible, shifted toward the right side of the face.
 - Side (Slot 4): profile facing RIGHT, ONE eye; {sheet['face_side'].strip().rstrip('.')}. Outfit from the side: {sheet['outfit_side']}.
 - Back (Slot 3): ZERO eyes, ZERO face, ZERO nose; back of the hair and back of the outfit: {sheet['outfit_back'].strip().rstrip('.')}.
-{STAND.get(arch, "- Arms relaxed at the sides, feet planted, a neutral standing pose in all 4 slots.")}
+- Legs: standing upright on fully STRAIGHT legs in all 4 slots, knees locked, thigh and shin in one vertical line.
+  BOTH feet flat on the SAME ground, side by side. In Slots 2 and 3 the two soles end on the same row. The far foot
+  is only {up("SE")} higher in Slot 1 and {up("E")} higher in Slot 4, half hidden behind the near one. ZERO lifted foot, ZERO step, ZERO bent knees, ZERO crouch.
+- Arms relaxed at the sides, a neutral standing pose in all 4 slots.
+- Draw ONLY the clothes and items listed here; add nothing else.
 
 SIZE & GRID LOCK:
 - The whole image is ONE {gw}x{gh} virtual pixel grid, the same grid as Image {k_card}. Each character is exactly
@@ -228,7 +233,7 @@ def _limbs(d):
 
 def _props(action, sheet):
     # ficha["objetos"]: como o site desenhou o objeto na primeira imagem, para as outras saírem com o mesmo
-    looks = {(A.M.PROPS[k]["en"] if k in A.M.PROPS else k): v.strip().rstrip(".") for k, v in (sheet.get("objetos") or {}).items()}
+    looks = {(A.M.PROPS[k]["en"] if k in A.M.PROPS else k): objeto(sheet, k)[0] for k in (sheet.get("objetos") or {})}
     used = A.props_used(action)
     zero = action.get("zero_en", "")
     if not used:
@@ -330,6 +335,196 @@ STRICT GRID & STYLE LOCK:
     return _fine(text, arch)
 
 
+# ---------------------------------------------------------------- a ação com o manequim já vestido
+def _plain(text):
+    """Um texto da ficha sem os hexes entre parênteses e sem o ponto final."""
+    return re.sub(r"\s*\([^()]*#[0-9A-Fa-f]{6}[^()]*\)", "", text or "").strip().rstrip(".")
+
+
+def _who(sheet):
+    """Como chamar o personagem: "quem" da ficha, ou o começo de role."""
+    if sheet.get("quem"):
+        return sheet["quem"]
+    text = re.split(r"[,.;:(]|\b(?:in|from|with|who|of|on|at|for)\b", sheet.get("role") or "")[0].strip()
+    text = re.sub(r"^(?:(?:an?|the|original|brand-new)\s+)+", "", text, flags=re.I)
+    return " ".join(text.split()[-3:]) if 1 <= len(text.split()) <= 6 else "character"
+
+
+def cor_dos_olhos(tons):
+    """O nome em inglês e os códigos da cor da íris: tons = (escuro, claro)."""
+    r, g, b = (sum(float(t[i]) for t in tons) / len(tons) for i in range(3))
+    hue = math.degrees(math.atan2(1.732 * (g - b), 2 * r - g - b)) % 360
+    name = next(n for top, n in ((8, "red"), (40, "brown"), (65, "golden"), (165, "green"), (195, "teal"), (228, "blue"), (300, "purple"),
+                                 (345, "wine red"), (361, "red")) if hue < top)
+    code = ["#" + "".join(f"{int(round(float(v))):02X}" for v in t) for t in tons]
+    return f"{name} ({code[0]}" + (f" in the dark blocks, {code[1]} in the light blocks)" if len(code) > 1 else ")")
+
+
+def _eyes_line(facts, shut):
+    """O tamanho, a distância e a cor dos olhos, medidos na folha. shut: os quadros em que a ação fecha os olhos."""
+    eyes = facts["olhos"]
+    if not eyes:
+        return ""
+    a, b, c, e = eyes[0]
+    same = "Same eyes, same distance, same place on the face in EVERY frame." if len(eyes) > 1 else "Same eye, same place on the face in EVERY frame."
+    size = f"{e - c} block{'s' if e - c > 1 else ''} wide and {b - a} tall"
+    if len(eyes) == 1:
+        line = f"- EYE: ONE eye, {size}, as in Image 1. {same}"
+    else:
+        g, up = eyes[1][2] - e, a - eyes[1][0]
+        row = "on the same row" if not up else f"the one on the right {abs(up)} block{'s' if abs(up) > 1 else ''} {'higher' if up > 0 else 'lower'}"
+        line = f"- EYES: two eyes, each {size}, with EXACTLY {g} block{'s' if g > 1 else ''} between them, {row}, as in Image 1. {same}"
+    line += f" Closed ONLY in frame{'s' if len(shut) > 1 else ''} {MC.junta(map(str, shut))}." if shut else " ZERO blinking."
+    if facts.get("iris"):
+        line += f"\n  The iris is {facts['iris']} in EVERY frame. ZERO other hue."
+    return line + "\n"
+
+
+def objeto(sheet, name):
+    """O que a ficha diz de um objeto da mão: (como ele é, {tom: cor}). O campo aceita o texto de antes ou {"en", "cores"}."""
+    v = (sheet.get("objetos") or {}).get(name)
+    if isinstance(v, dict):
+        return (v.get("en") or "").strip().rstrip("."), v.get("cores") or {}
+    return (v or "").strip().rstrip("."), {}
+
+
+def _hold(act, sheet, who):
+    """O objeto da mão, que a folha aprovada não mostra: o que ele é, com as cores, e que é o mesmo em todos os quadros."""
+    used, zero = A.props_used(act), act.get("zero_en", "")
+    names = {A.M.PROPS[k]["en"]: k for k in A.M.PROPS}
+    if not used:
+        return ("- HANDS: both hands are EMPTY. STRICTLY ZERO chairs, benches, tables, beds, doors, walls, tools or any other object, even when the pose\n"
+                "  suggests one" + (f" ({zero})" if zero else "") + ". The game adds them.\n")
+    out = []
+    for en, hand in used:
+        look, cores = objeto(sheet, names.get(en, en))
+        short = re.sub(r"\s*\(.*?\)", "", en)
+        noun = re.sub(r"^an? ", "", short)
+        out.append(f"- THE {noun.upper()} IS NEW: Image 1 does not show it. It is " + (look or short)
+                   + f", held in the {hand} hand.\n  On each mannequin it is the {'colored' if cores else 'near-white'} shape in that hand: draw it right there, with the same length, "
+                     "width and angle, and with the same\n  1-block dark outline as the character. It is the SAME object in every frame: same shape, same size, same colors.")
+    return "\n".join(out) + ("\n  STRICTLY ZERO other objects: no chairs, tables, beds, doors or scenery" + (f" ({zero})" if zero else "")
+                             + ". ZERO motion lines, ZERO slash trails, ZERO glow.\n")
+
+
+def vestida(sheet, arch, view, act, gen, body, poses, facts, style=None):
+    """O pedido de uma geração em que a Imagem 1 é o recorte da folha aprovada e a Imagem 2 são os manequins já vestidos (roupa.py), as duas
+    na mesma grade. facts: o que roupa.Acao.fatos mediu, mais "veste", "lugar", "alturas" e "iris"."""
+    d = gen["dir"]
+    check_sheet(sheet, d, style)
+    fam = F.FAMILY[d]
+    ks = [b["frame"] for b in gen["boxes"]]
+    n, total = len(ks), act["quadros"]
+    gw, gh = gen["grid"]
+    asp = gen["aspect"]
+    W, H = F.SITE[asp]
+    px = f"{W / gw:.2f}".rstrip("0").rstrip(".")
+    who = _who(sheet)
+    what = act["en"].strip().rstrip(".")
+    shoe = next((w for w in ("boots", "sandals", "sneakers", "slippers") if w in sheet.get("outfit", "").lower()), "shoes")
+    one = shoe[:-1]
+    rows = sorted({b["row"] for b in gen["boxes"]})
+    per = [sum(b["row"] == r for b in gen["boxes"]) for r in rows]
+    span = f"frame {ks[0] + 1}" if n == 1 else f"frames {ks[0] + 1} to {ks[-1] + 1}"
+    lay = (f"a horizontal strip of {n} frames" if len(rows) == 1 else f"a grid of {n} frames in {len(rows)} rows ({' + '.join(map(str, per))})")
+    lay += f" ({span} of {total} in one animation), read left to right" + ("" if len(rows) == 1 else ", top row first")
+    part = (f"These are ONLY {span} of the {total}; the others go in another image. Draw exactly these {n} poses: do NOT squeeze the whole action into them."
+            if n < total and not gen.get("repete") else f"These {n} frames are the WHOLE movement. Draw exactly these {n} poses, with nothing added between them.")
+    count = "; ".join(f"{('each ' + one) if k == 'each shoe' else k} {v}" for k, v in facts["conta"].items() if k != "gap between the eyes")
+    worn = "\n".join(f"  * {a}: {b}." for a, b in facts["veste"])
+    pose = F.POSE_FOR[d]
+    at = {"SE": "the FIRST figure on the left (3/4 front view, facing down-right)", "S": "the SECOND figure from the left (front view)",
+          "N": "the THIRD figure from the left (back view)", "E": "the LAST figure, on the right (side view, facing right)"}[pose]
+    turn = " Turn it a little to a 3/4 back view facing up-right." if d == "NE" else ""
+    side = {"side": "the near side, closest to the viewer"}.get(fam, "viewer's right side" if fam.startswith("back") else "viewer's left side")
+    facing = {"S": "facing the camera, front view", "SE": "facing down-right, 3/4 front view", "E": "facing RIGHT, side profile",
+              "NE": "facing up-right, 3/4 back view", "N": "seen from behind, facing away from the camera"}[d]
+    small = lambda t: t.replace("(Bright Silver arm)", "(lighter arm)").replace("(Deep Slate arm)", "(darker arm)")
+    lines = small("\n".join(A.describe(act, body, poses[k], i) for i, k in enumerate(ks, 1)))
+    if fam in ("front", "front3q"):
+        look, face = f"{_plain(sheet['hair'])}. {MC.alta(_plain(sheet.get('outfit_ref') or sheet['outfit']))}", f"- Face: {_plain(sheet['face_front'])}.\n"
+    elif fam == "side":
+        look, face = f"{_plain(sheet['hair'])}. {MC.alta(_plain(sheet['outfit_side']))}", f"- Face: profile facing RIGHT, ONE eye. {MC.alta(_plain(sheet['face_side']))}.\n"
+    else:
+        look, face = MC.alta(_plain(sheet["outfit_back"])), "- BACK VIEW ONLY: ZERO eyes, ZERO face, ZERO nose in every frame.\n"
+        if "hair" not in look.lower():
+            look = f"{_plain(sheet['hair'])}. {look}"
+    shut = [i for i, k in enumerate(ks, 1) if poses[k].p.get("olhos") == "fechados"]
+    eyes = "" if fam.startswith("back") else _eyes_line(facts, shut)
+    cloth = re.search(r"\b(skirt|dress|gown|robe|kilt|tunic|coat|cloak|cape)\b", sheet.get("outfit", "").lower())
+    skirt = (f"- The {cloth[1]} has the same length as in Image 1 in every frame and covers the top of the legs: only what shows below it in Image 1 shows here."
+             + (" It is ONE\n  closed piece of cloth with ONE hem in front of both legs: ZERO gap or arch between the legs, never like shorts."
+                if cloth[1] not in ("coat", "cloak", "cape") else "") + "\n" if cloth else "")
+    hair = ("- The long hair hangs down behind the shoulder in every frame. Where a raised arm covers it, it shows again below the arm, as on the mannequins.\n"
+            if any("falling to" in b for _, b in facts["veste"]) else "")
+    hands = ""
+    if arch == "heroic_128" and act.get("maos_en"):
+        hands = "- Hand shape: the mannequin's round hand only marks the PLACE of the hand. " + act["maos_en"].strip().rstrip(".") + ".\n"
+    nums = lambda j, part_: (", ".join(str(r[j]) for r in part_[:-1]) + f" and {part_[-1][j]}") if len(part_) > 1 else str(part_[0][j])
+    places, i = [], 0
+    for r, m in enumerate(per):
+        q = facts["lugar"][i:i + m]
+        i += m
+        name = "" if len(per) == 1 else ("top row: " if r == 0 else "bottom row: ")
+        places.append(f"{name}heads start on row{'s' if m > 1 else ''} {nums(0, q)}, lowest soles on row{'s' if m > 1 else ''} {nums(1, q)}")
+    fila = ""
+    if len(per) > 1:
+        meio = facts["vazio"]
+        fila = (f"\n- TWO ROWS: frames {1} to {per[0]} are on top and {per[0] + 1} to {n} below, each {who} in the middle of its own part of the width. Rows {meio[0]} to {meio[1]} are pure magenta"
+                " from side to side.\n  The bottom row is as big as the top row: do NOT enlarge any figure to fill the space, do NOT let two figures touch."
+                f"\n- ORDER: the movement goes on from frame {per[0]} (top right) to frame {per[0] + 1} (bottom left). The bottom row is NOT a copy of the top row"
+                + (f"; after frame {n} comes frame 1 again." if act["repete"] and n == total else "."))
+    outline = ES.outline_text(style, "1px closed dark colored outline").replace("1px", "1-block")
+    if style and style.get("light"):
+        light = ES.LIGHTS[style["light"]]
+    else:
+        hit = re.search(r"[^.]*\b(?:key )?light (?:is )?from\b[^.]*|[^.]*-(?:left|right) (?:key )?light\b[^.]*", sheet.get("palette") or "", re.I)
+        light = hit.group(0).strip() + "." if hit else ""
+    dressed = f"""Create a NEW {asp} pixel-art image: {lay}.
+The {who} from Image 1 performs this action: {what}.
+Draw the same {who} {n} times, once on each dressed mannequin of Image 2.
+{part}
+
+PIXEL SIZE, THE MOST IMPORTANT RULE:
+- The whole image is ONE grid of {gw}x{gh} square blocks. In a {W}x{H} image each block is {px} x {px} image pixels.
+- One block is the SMALLEST thing you can draw. Everything is made of whole blocks of this one size: hair, headwear, face, folds of the clothes, hands, {shoe}, object and outline.
+  ZERO smaller pixels anywhere, ZERO half blocks, ZERO fine detail.
+- Image 1 is already drawn with these exact blocks. Match them.
+- The checkerboard on the mannequins of Image 2 is a RULER: each little square of it is ONE block. Draw with squares of that size.
+  Do NOT draw the checkerboard itself.
+- Low resolution on purpose: standing, the {who} is only {facts['altura']} blocks tall. Count the blocks: {count}; outline 1.
+  Do NOT enlarge the figures to fill the empty space and do NOT shrink them.
+- THE MANNEQUINS ALREADY WEAR THIS CHARACTER, as flat colored areas. Each area is the exact place, outline and size of one part:
+{worn}
+  Fill every area with that same part of Image 1, block by block, and keep its outline. The parts have the SAME size and shape in all
+  the frames of the animation: ZERO bigger or smaller headwear, hair, clothes or {shoe}.
+- The head, the clothes and the legs use blocks of the same size. Do NOT mix two pixel sizes.
+
+ROLE OF EACH IMAGE:
+- Image 1 is the approved character sheet, ONE {who} in 4 standing poses. Copy the look from {at}.{turn} The other 3 figures
+  only show the same {who} from other sides: do NOT draw them, and do NOT copy the standing pose. The result is
+  NOT a character sheet.
+- Image 2 gives the ONLY poses, places and sizes. Replace each mannequin completely with the {who}: same head height, arms, hands, legs and feet, in
+  the same place. No grey may be left. Lighter limbs are the RIGHT arm and leg ({side}); darker limbs are the LEFT arm and leg.
+  The flat colors only show WHERE each part is: every real color, light, shadow and detail comes from Image 1. The grey face gets the face of Image 1.
+- TRACE Image 2: put every head, arm, hand, leg and {one} on top of the same part of its mannequin. Do NOT invent other poses.
+- PLACE, in block rows counted from the top of the image (the same as the mannequins): {'; '.join(places)}.{fila}
+
+THE {n} FRAMES (all {facing}, seen from slightly above; keep this facing in every frame):
+{lines}
+- Height of the head: {facts['alturas']}.
+- {shoe.upper()}: every leg you can see ends in a {one}. ZERO legs ending without a {one}.
+{_legs(arch, poses, ks)}{hands}{_hold(act, sheet, who)}
+SAME {who.upper()} IN ALL {total} FRAMES OF THE ANIMATION:
+- {MC.alta(look)}.
+{face}{eyes}- The {'hair, anything worn on the head and the back of the clothes' if fam.startswith('back') else 'hair, anything worn on the head, face, eyes and the top of the clothes'} are IDENTICAL in every frame, block by block, only moved or tilted with the mannequin.
+{skirt}{hair}- Use only the flat colors of Image 1{' and the colors of the object given above' if A.props_used(act) else ''}. {MC.alta(outline)} all the way around, {shoe} included. {light}
+
+BACKGROUND:
+- 100% flat solid pure magenta (#FF00FF), clean magenta between the {n} figures. ZERO floor, ZERO shadow, ZERO blur, ZERO anti-aliasing, ZERO text."""
+    return dressed
+
+
 ORDINAL = ("FIRST", "SECOND", "THIRD", "FOURTH", "FIFTH", "SIXTH", "SEVENTH", "EIGHTH")
 PART_EN = {1: "head", 2: "torso", 3: "waist and the clothes around it", 4: "RIGHT arm", 5: "LEFT arm", 6: "RIGHT leg",
            7: "LEFT leg", 20: "object in the RIGHT hand", 21: "object in the LEFT hand"}
@@ -378,3 +573,95 @@ What to do:
 - Each corrected part stays where it is now, at the angle it has now, with the hand and the clothes that belong to it.
 - Everything not listed stays exactly as it is now, the pose and the expression included.
 {rest}- Background stays 100% flat pure magenta (#FF00FF)."""
+
+
+# ---------------------------------------------------------------- a correção na mesma conversa (mesmo_chat.py)
+IGUAIS = "Everything else stays as in the first request: same character, same colors, same poses, same places."
+FIXO = "Head, face, body, arms, hands, legs, feet and poses do not change."
+REFAZ = {
+    "fundo": ("the background is not one flat color", "paint the whole background with flat pure magenta (#FF00FF): ZERO floor, ZERO shadow, ZERO gradient, ZERO scenery"),
+    "formato errado": ("the image has the wrong aspect ratio", "keep the aspect ratio named above"),
+    "quadro vazio": ("a figure is missing", "draw one character on EVERY mannequin of Image 2, none left out"),
+    "manequim no desenho": ("the grey mannequin is still visible", "cover every mannequin completely with the character, in its real colors: no grey and no checkerboard left"),
+    "xadrez": ("the checkerboard of the mannequins is still in the drawing", "draw flat clean color areas with the shading of Image 1: the checkerboard is only a ruler, ZERO checkered squares on the character"),
+    "cortado": ("a figure touches the edge of the image", "keep every character inside the image, in the place and size of its mannequin, with magenta all around it"),
+    "juntos": ("two figures touch each other", "keep clean magenta between the characters, each one in the place and size of its mannequin"),
+    "quadros iguais": ("the frames show the same pose", "each frame copies the pose of its OWN mannequin in Image 2: the poses are different"),
+    "espelhado": ("the character looks to the wrong side", "every character faces the same way as its mannequin in Image 2"),
+    "parado, sem a ação": ("the character is standing still, as in Image 1", "draw the action: trace the pose of each mannequin of Image 2, arms and legs included"),
+    "ordem": ("the poses are in another order", "follow the order of the mannequins of Image 2"),
+    "poses": ("the poses do not follow the mannequins closely", "trace the pose of each mannequin of Image 2, in the same order"),
+    "pixel fino": ("the drawing has pixels smaller than the grid", "redraw everything with whole blocks of the grid: ZERO smaller pixels, ZERO fine lines, simpler shapes"),
+    "maior": ("the character is bigger than its mannequins", "draw it at the exact size of its mannequins in Image 2, with more magenta around it"),
+    "menor": ("the character is smaller than its mannequins", "draw it at the exact size of its mannequins in Image 2"),
+    "passa do quadro": ("a part of the character goes past its mannequin", "keep every part inside the outline of its mannequin in Image 2"),
+}
+
+SHEET_SLOT = {"SE": "the FIRST figure on the left (3/4 view)", "S": "the SECOND figure from the left (front view)",
+              "N": "the THIRD figure from the left (back view)", "E": "the LAST figure, on the right (side view)"}
+
+
+def sheet_fix(sheet, arch, wrong):
+    """O pedido de correção da folha de 4 poses, para a mesma conversa que a desenhou. wrong: [(defeito, pose ou None, número)].
+    Diz só o que mudar; o personagem que saiu fica como está."""
+    f = F.fmt(arch)
+    gw, gh = F.folha_grid(arch)
+    aspect = F.poses_layout(arch)[0]
+    px = f"{F.SITE_WIDTH[aspect] / gw:.2f}".rstrip("0").rstrip(".")
+    shoes = next((w for w in ("boots", "sandals", "sneakers", "slippers") if w in sheet.get("outfit", "").lower()), "shoes")
+    shoe = shoes[:-1]
+    blocks = lambda n: f"{n} block{'s' if n != 1 else ''}"
+    tall = (f["height"][0] + f["height"][1]) // 2
+    only, bad, do = [], [], []
+    for kind, d, n in wrong:
+        who = SHEET_SLOT.get(d, "")
+        if kind == "pé":
+            up = F.pe_de_tras(arch, d)
+            if d in ("S", "N"):
+                only.append(f"the higher {shoe} of {who}")
+                bad.append(f"{MC.alta(who)}: one {shoe} is {blocks(n)} higher than the other, so that foot looks lifted.")
+                do.append(f"{MC.alta(who)}: bring the higher {shoe} and its lower leg {blocks(n)} DOWN, until both soles end on the SAME row.")
+            else:
+                only.append(f"the far {shoe} of {who}")
+                bad.append(f"{MC.alta(who)}: the far {shoe}, half hidden behind the near one, is {blocks(n)} higher than the near {shoe}, "
+                           "so that foot looks lifted off the floor.")
+                do.append(f"{MC.alta(who)}: move ONLY the far {shoe} and its lower leg {blocks(n - up)} DOWN, so its sole ends just {blocks(up)} above\n"
+                          f"  the sole of the near {shoe}. Both feet stand flat on the same floor. The near {shoe} does not move.")
+        elif kind == "altura":
+            only.append(f"the size of {who}")
+            bad.append(f"{MC.alta(who)}: it is {n} blocks tall, too {'big' if n > tall else 'small'}.")
+            do.append(f"{MC.alta(who)}: redraw the same character {tall} blocks tall, from the top of the head to the soles, standing where its mannequin of\n"
+                      "  Image 2 stands.")
+        elif kind == "boneco":
+            only.append(f"the grey left on {who}")
+            bad.append(f"{MC.alta(who)}: part of the grey mannequin is still visible.")
+            do.append(f"{MC.alta(who)}: cover every grey part of the mannequin with the character: skin, hair, clothes and {shoes}. No checkerboard.")
+        elif kind in ("junto", "cortado"):
+            only.append(f"the place of {who}")
+            bad.append(f"{MC.alta(who)}: " + ("it touches the space of the next figure." if kind == "junto" else "it is cut by the edge of the image."))
+            do.append(f"{MC.alta(who)}: move the whole figure back onto its mannequin of Image 2, with clean magenta all around it.")
+        elif kind == "vazio":
+            only.append(f"the empty place of {who}")
+            bad.append(f"{MC.alta(who)} is missing.")
+            do.append(f"Draw the same character there, on its mannequin of Image 2: {F.POSE_WORD[d]}.")
+        elif kind == "fundo":
+            only.append("the background")
+            bad.append("The background is not one flat color.")
+            do.append("Paint the whole background with flat solid pure magenta (#FF00FF).")
+        elif kind == "rosa":
+            only.append("the pink and magenta tones on the character")
+            bad.append("Some colors of the character are too close to the magenta of the background.")
+            do.append("Change only those tones to a color far from pink and magenta that fits the outfit.")
+        elif kind == "formato":
+            only.append("the format of the image")
+            bad.append(f"The image is not {aspect}.")
+            do.append(f"Make the same sheet again as ONE {aspect} image, with the 4 figures on the mannequins of Image 2.")
+    return (f"""(Same conversation where you generated this character sheet.)
+
+Edit your last image. Change ONLY {MC.junta(only)}.
+Everything else stays identical, block by block: same character, same face, same colors, same 4 poses. Same grid of {gw}x{gh} square blocks,
+each block {px} x {px} image pixels. ZERO smaller pixels.
+
+What is wrong now:
+""" + "\n".join("- " + x for x in bad) + "\n\nWhat to do:\n" + "\n".join("- " + x for x in do)
+            + "\n- Nothing else in the image changes.\n- Background stays 100% flat pure magenta (#FF00FF).")

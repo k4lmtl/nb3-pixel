@@ -51,7 +51,7 @@ Quantas variações: 3 ou 4 por superfície quebram a repetição sem custar mui
 
 ## O que cada parte do prompt faz
 
-- **Conversa nova:** na mesma conversa, o site devolve a imagem anterior.
+- **Conversa:** cada geração nova abre uma conversa, porque na mesma o site tende a repetir a imagem anterior; a correção de uma imagem vai no mesmo chat em que ela saiu.
 - **ROLE OF EACH IMAGE:** na amostra, a Imagem 1 dá só o visual e a Imagem 2 é a caixa; nas variações, a Imagem 1 é o tile aprovado repetido 2x2 (para o site ver que ele repete) e a Imagem 2 traz uma cópia do tile em cada caixa; a emenda tem só a imagem do tile deslocado.
 - **A caixa com tons alternados:** cada tom é uma cópia do tile, para o site ver o tamanho do tile e onde cada cópia começa; o xadrez marca um pixel do desenho. O prompt manda não desenhar caixa, tons nem xadrez.
 - **ONE tile repeated, IDENTICAL:** pede cópias iguais e a textura correndo pelas juntas; mesmo quando o site não obedece, as várias cópias dão à ferramenta onde procurar um recorte que repete.
@@ -64,18 +64,20 @@ Quantas variações: 3 ou 4 por superfície quebram a repetição sem custar mui
 
 ## Quando der errado
 
-| O que aparece | Como o `check` mostra | Por quê | O que fazer |
+Esta tabela diz **como** corrigir. Antes, diga ao usuário o que está errado e pergunte se ele quer corrigir ou aceitar como está ("Achou um erro", no SKILL.md). A correção só começa com o sim dele. "Corrija" quer dizer `check --gen <geração> --corrigir`, que dá o pedido para o mesmo chat; "gere de novo" fica para quando a ficha muda (`plan --redo` e uma conversa nova).
+
+| O que aparece | Como o `check` mostra | Por quê | O que fazer, com o sim do usuário |
 |---|---|---|---|
-| Um cômodo inteiro, com perspectiva, em vez da textura | `FUNDO` | O site leu "chão" ou "parede" como cena | Gere de novo numa conversa nova; se repetir, tire do `what` palavras de cena (room, corridor) e deixe só o material |
+| Um cômodo inteiro, com perspectiva, em vez da textura | `FUNDO` | O site leu "chão" ou "parede" como cena | Corrija; se repetir, tire do `what` palavras de cena (room, corridor), deixe só o material e gere de novo |
 | A junta do tile aparece na prévia repetida | `EMENDA` no extract | O site não desenhou cópias iguais | `cena.py emenda --sup <superfície>`; ou `pick` de outra tentativa com junta melhor |
-| Moldura ou margem dentro da caixa | `INCOMPLETO`, ou uma linha a cada tile na prévia | O site tratou a caixa como um quadro | Gere de novo; o prompt já pede a textura passando da borda |
-| Detalhe mais fino que o pixel pedido | `GRADE (pixel fino)` com as duas medidas, e nada é gravado | O site prefere detalhe a pixel grosso | Gere de novo (`plan --redo`). Numa amostra, `extract --escala desenho` guarda o detalhe num tile 2x maior, se o jogo aceitar a densidade maior (em 3D, ele cobre o mesmo metro com o dobro de pixels); `--escala 1` força o tamanho da ficha, com borrão |
+| Moldura ou margem dentro da caixa | `INCOMPLETO`, ou uma linha a cada tile na prévia | O site tratou a caixa como um quadro | Corrija; o pedido manda a textura encher a caixa |
+| Detalhe mais fino que o pixel pedido | `GRADE (pixel fino)` com as duas medidas, e nada é gravado | O site prefere detalhe a pixel grosso | Corrija. Numa amostra, `extract --escala desenho` guarda o detalhe num tile 2x maior, se o jogo aceitar a densidade maior (em 3D, ele cobre o mesmo metro com o dobro de pixels); `--escala 1` força o tamanho da ficha, com borrão |
 | Um motivo (losango, flor) torto ou diferente de cópia para cópia no tile, mas certo na imagem do site | (aparece na prévia) | O site desenhou o motivo com pixel maior que o da grade, uns 1,5 bloco, e a leitura na grade da carta quebra o desenho | Gere de novo com o tamanho do motivo em blocos no `what` (veja "Motivos em blocos"); se só alguns saíram tortos, `cena.py carimbo` copia um limpo por cima deles |
-| Faixa da parede com altura diferente da pedida | `FAIXAS` no extract (mais de 3 px de diferença) | O site mediu no olho | Diferença de 1 ou 2 px não aparece no jogo; mais que isso, gere de novo |
-| A caixa ou o xadrez no desenho | `CAIXA CINZA` | O site copiou a carta | `plan --plain` e gere de novo |
-| A variação igual ao tile | `IGUAL` | O site não mexeu na caixa | Gere de novo; descreva no `what` algo maior e mais visível |
+| Faixa da parede com altura diferente da pedida | `FAIXAS` no extract (mais de 3 px de diferença) | O site mediu no olho | Diferença de 1 ou 2 px não aparece no jogo; mais que isso, corrija |
+| A caixa ou o xadrez no desenho | `CAIXA CINZA` | O site copiou a carta | Corrija; se repetir, `plan --plain` e gere de novo |
+| A variação igual ao tile | `IGUAL` | O site não mexeu na caixa | Corrija; se repetir, descreva no `what` algo maior e mais visível e gere de novo |
 | A borda da variação mudou | o check diz quanto a borda guardou | O site redesenhou tudo | O extract devolve a borda do tile; olhe se a emenda entre a borda e o miolo ficou boa na prévia |
-| A mesma imagem de antes | `CÓPIA` | Mesma conversa | Conversa nova |
+| A mesma imagem de antes | `CÓPIA` | O Gemini repetiu a imagem | É o único caso de conversa nova: `plan --redo` e o `prompt` inteiro |
 | Cores escuras demais num jogo com luz | (aparece no `montar` e no jogo) | O site seguiu o clima noturno da paleta | Confira `luz: motor` na ficha; acrescente em `palette` "mid-value albedo" e gere de novo |
 
 ## Ficha do fundo
@@ -112,18 +114,18 @@ A camada de fator menor é a mais longe: ela enche a tela, sem transparência. E
 - **Image 2 (a carta da cena):** a tela inteira é a cena, sem margem magenta; o xadrez marca um pixel do jogo, a faixa mais escura é o chão e o vulto dá o tamanho do personagem. O prompt manda pintar por cima de tudo.
 - **DEPTH:** os planos da cena, do mais longe para o mais perto, com o que vai em cada camada. Pede menos contraste nos planos de longe e um salto de valor entre eles, para cada camada ser legível sozinha depois.
 - **THE GROUND:** o meio do chão fica limpo, porque é onde o jogo acontece.
-- **loops from left to right, quiet edges, NO vignette:** o que cruza a borda fica na mesma altura e na mesma cor dos dois lados, as formas grandes ficam longe das bordas e as bordas não escurecem. Isso deixa as pontas parecidas, que é o que a costura automática precisa para achar um corte bom; o site raramente acerta a repetição sozinho.
+- **loops from left to right, quiet edges, NO vignette:** o que cruza a borda fica na mesma altura e na mesma cor dos dois lados, as formas grandes ficam longe das bordas e as bordas não escurecem. Isso deixa as pontas parecidas, que é o que a costura precisa para achar um corte bom; o site raramente acerta a repetição sozinho.
 - **Split out ONE depth layer** (camadas): a cena aprovada entra como Imagem 1, e o site devolve só um plano, no mesmo lugar e na mesma grade; o que sai vira magenta, e o que estava escondido atrás das coisas da frente é completado. A camada mais longe vem inteira, sem magenta.
 - **STRICT GRID & STYLE LOCK:** a grade da tela, sem detalhe mais fino que um pixel do jogo, sem degradê fino, sem magenta na arte e sem personagens, texto ou interface.
 
 ### Quando der errado no fundo
 
-| O que aparece | Como o `check` mostra | O que fazer |
+| O que aparece | Como o `check` mostra | O que fazer, com o sim do usuário |
 |---|---|---|
-| A cena vista de cima, em perspectiva ou com o horizonte torto | (aparece na prévia) | Gere de novo numa conversa nova; ponha "side view" na `cena` se o lugar puxar para outra vista |
-| Um personagem, uma placa ou texto na cena | (aparece na prévia) | Gere de novo; tire da `cena` palavras que chamam gente (village, market) ou troque por "empty" |
-| O vulto cinza da carta ficou na cena | `CAIXA CINZA` | Gere de novo; se repetir, ponha `escala_boneco` 0 |
-| A camada veio com a cena inteira | `CENA INTEIRA` | Gere de novo; deixe o `what` da camada mais concreto (as colunas de pedra, não "o meio") |
-| A camada mais longe veio com buraco magenta | `FUNDO` | Gere de novo |
-| A junta aparece quando a camada repete | a costura automática no extract; `EMENDA` se ela não achar um corte bom | Olhe `out/<camada>_repete.png`; se a costura não resolveu, `fundo.py emenda --camada <camada>` |
+| A cena vista de cima, em perspectiva ou com o horizonte torto | (aparece na prévia) | Corrija; se repetir, ponha "side view" na `cena` e gere de novo |
+| Um personagem, uma placa ou texto na cena | (aparece na prévia) | Corrija, com `--oque` dizendo o que tirar; se repetir, tire da `cena` palavras que chamam gente (village, market) e gere de novo |
+| O vulto cinza da carta ficou na cena | `CAIXA CINZA` | Corrija; se repetir, ponha `escala_boneco` 0 e gere de novo |
+| A camada veio com a cena inteira | `CENA INTEIRA` | Corrija; se repetir, deixe o `what` da camada mais concreto (as colunas de pedra, não "o meio") |
+| A camada mais longe veio com buraco magenta | `FUNDO` | Corrija |
+| A junta aparece quando a camada repete | `JUNTA` no extract | Olhe `out/<camada>_repete.png`; `fundo.py costura --camada <camada>`, sem gerar, ou `fundo.py emenda --camada <camada>`, com 1 geração |
 | A camada não bate com a cena (outro lugar, outro tamanho) | (aparece no `parallax_parado.png`) | Gere de novo; no parallax as camadas andam separadas, então diferença pequena de posição não aparece |

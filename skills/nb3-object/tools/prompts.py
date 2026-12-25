@@ -26,60 +26,109 @@ ICON_CAMERA = ("inventory icons: each item seen from the front (a slight 3/4 tur
 
 # animações sem manequim (com "frames" próprios, ou numa vista ou tamanho sem manequim): uma caixa cinza por quadro.
 # As com manequim, de 8 quadros, estão no fim deste arquivo (MODELOS).
-# animações prontas: quadros em palavras, o que se mexe, tempo por quadro, se repete e onde o objeto se apoia
+# animações prontas: 8 quadros em palavras, o que se mexe, tempo por quadro, se repete e onde o objeto se apoia; antes: os quadros de
+# antes de toda animação ter 8, só para um grupo que já tem a imagem deles
 ANIMS = {
     "bau": {
         "what_moves": "only the lid moves; the body of the chest stays exactly the same in every frame",
         "frames": ["the chest closed, lid shut",
                    "the lid lifted just a crack at the front: a thin dark gap between the lid and the body",
+                   "the lid open a quarter of the way, tilted back; a strip of the dark inside shows",
                    "the lid half open, tilted back; the dark inside of the chest shows",
-                   "the lid fully open, tilted back above the body; the inside shows, with a soft glow from what is in it"],
-        "ms": 120, "loop": False, "anchor": "chao",
+                   "the lid open three quarters of the way; more of the inside shows",
+                   "the lid almost fully open, tilted back above the body",
+                   "the lid fully open, tilted back above the body; the whole inside shows",
+                   "the chest standing fully open, the same as Frame 7 with the lid 1 block lower, at rest"],
+        "ms": 70, "loop": False, "anchor": "chao",
         "hint": "a caixa precisa de ~1,5x a altura do baú fechado, para a tampa aberta caber",
+        "antes": {"ms": 120, "frames": ["the chest closed, lid shut",
+                                         "the lid lifted just a crack at the front: a thin dark gap between the lid and the body",
+                                         "the lid half open, tilted back; the dark inside of the chest shows",
+                                         "the lid fully open, tilted back above the body; the inside shows, with a soft glow from what is in it"]},
     },
     "fogo": {
         "what_moves": "only the flame moves; the holder (torch handle, brazier or logs) stays exactly the same, and the flame's base stays on it",
         "frames": ["the flame tall and narrow, leaning slightly to the left",
+                   "the flame a little shorter, its tip bending back to the middle",
                    "the flame shorter and wider, round at the top",
+                   "the flame of medium height, straight up, its tip starting to lean to the right",
                    "the flame tall and narrow, leaning slightly to the right",
-                   "the flame of medium height, with a single 1-pixel spark just above its tip"],
-        "ms": 120, "loop": True, "anchor": "chao",
+                   "the flame a little shorter, its tip bending back to the middle, with a single 1-pixel spark just above it",
+                   "the flame of medium height, wide at the base, the spark gone",
+                   "the flame rising again, its tip starting to lean to the left"],
+        "ms": 90, "loop": True, "anchor": "chao",
         "hint": "tocha, fogueira, vela ou braseiro; a caixa precisa de espaço acima da chama mais alta",
+        "antes": {"ms": 120, "frames": ["the flame tall and narrow, leaning slightly to the left",
+                                         "the flame shorter and wider, round at the top",
+                                         "the flame tall and narrow, leaning slightly to the right",
+                                         "the flame of medium height, with a single 1-pixel spark just above its tip"]},
     },
     "porta": {
         "what_moves": "the door frame stays exactly the same; only the door panel turns on its left hinges",
         "frames": ["the door closed",
+                   "the door opened just a crack: a thin dark line shows on its right",
                    "the door opened a little: the panel is a bit narrower and a narrow dark gap shows on its right",
+                   "the door open a third of the way: the panel narrower, the dark gap wider",
                    "the door half open: the panel is half as wide and the dark doorway shows beside it",
+                   "the door open three quarters of the way: the panel is a quarter as wide",
+                   "the door almost fully open: a thin slice of the panel shows at the left side of the frame",
                    "the door fully open: only the edge of the panel shows at the left side of the frame; the doorway is dark"],
-        "ms": 110, "loop": False, "anchor": "chao",
+        "ms": 70, "loop": False, "anchor": "chao",
         "hint": "porta vista de frente (top-down ou de lado)",
+        "antes": {"ms": 110, "frames": ["the door closed",
+                                         "the door opened a little: the panel is a bit narrower and a narrow dark gap shows on its right",
+                                         "the door half open: the panel is half as wide and the dark doorway shows beside it",
+                                         "the door fully open: only the edge of the panel shows at the left side of the frame; the doorway is dark"]},
     },
     "moeda": {
         "what_moves": "the coin spins in place around its vertical axis; its center stays at the same spot in every frame",
         "frames": ["the coin seen face-on: a full round coin",
-                   "the coin turned about 60 degrees: a narrower oval",
+                   "the coin turned a little: an oval three quarters as wide",
+                   "the coin turned more: an oval half as wide",
+                   "the coin almost edge-on: an oval a quarter as wide",
                    "the coin edge-on: a thin vertical bar",
-                   "the coin turned about 60 degrees the other way: the same narrow oval as Frame 2"],
-        "ms": 100, "loop": True, "anchor": "centro",
+                   "the coin turning on, past the edge: an oval a quarter as wide, as in Frame 4",
+                   "an oval half as wide, as in Frame 3",
+                   "an oval three quarters as wide, as in Frame 2, almost face-on again"],
+        "ms": 70, "loop": True, "anchor": "centro",
         "hint": "moeda, gema ou qualquer coisa que gira",
+        "antes": {"ms": 100, "frames": ["the coin seen face-on: a full round coin",
+                                         "the coin turned about 60 degrees: a narrower oval",
+                                         "the coin edge-on: a thin vertical bar",
+                                         "the coin turned about 60 degrees the other way: the same narrow oval as Frame 2"]},
     },
     "brilho": {
         "what_moves": "the object itself stays exactly the same in every frame; only the sparkle changes",
         "frames": ["the object as it is, with no sparkle",
                    "a small 1-pixel glint appears on its top-left edge",
-                   "the glint grows into a small 4-point star sparkle, its brightest pixels near white",
-                   "the sparkle fades back to a single dim pixel"],
-        "ms": 140, "loop": True, "anchor": "centro",
+                   "the glint grows to 3 pixels in a small cross",
+                   "the glint is a small 4-point star sparkle, its brightest pixels near white",
+                   "the star at its largest, its 4 points 1 pixel longer",
+                   "the star shrinks back to a small cross",
+                   "the sparkle fades to a single dim pixel",
+                   "the object as it is, the sparkle gone"],
+        "ms": 100, "loop": True, "anchor": "centro",
         "hint": "item raro, cristal, pickup; a caixa precisa de 2-3 pixels de folga para a estrela",
+        "antes": {"ms": 140, "frames": ["the object as it is, with no sparkle",
+                                         "a small 1-pixel glint appears on its top-left edge",
+                                         "the glint grows into a small 4-point star sparkle, its brightest pixels near white",
+                                         "the sparkle fades back to a single dim pixel"]},
     },
     "alavanca": {
         "what_moves": "the base stays exactly the same; only the handle turns around its pivot",
         "frames": ["the lever pushed all the way to the left",
+                   "the lever just leaving the left side",
+                   "the lever halfway between the left side and the middle",
                    "the lever straight up, in the middle",
+                   "the lever just past the middle, leaning to the right",
+                   "the lever halfway between the middle and the right side",
+                   "the lever almost at the right side",
                    "the lever pushed all the way to the right"],
-        "ms": 150, "loop": False, "anchor": "chao",
+        "ms": 70, "loop": False, "anchor": "chao",
         "hint": "alavanca, interruptor",
+        "antes": {"ms": 150, "frames": ["the lever pushed all the way to the left",
+                                         "the lever straight up, in the middle",
+                                         "the lever pushed all the way to the right"]},
     },
 }
 
@@ -197,9 +246,10 @@ THE {n} {things.upper()}:
     return text
 
 
-def anim_frames(anim):
+def anim_frames(anim, n=8):
+    """Os quadros em palavras de uma animação sem manequim, e o que se mexe. n: quantos a imagem dela tem (menos de 8 só num grupo começado antes)."""
     t = ANIMS.get(anim.get("template") or "")
-    frames = anim.get("frames") or (t["frames"] if t else None)
+    frames = anim.get("frames") or ((t["antes"]["frames"] if n == len(t["antes"]["frames"]) else t["frames"]) if t else None)
     if not frames:
         raise SystemExit(f"a animação {anim['id']} não tem quadros: dê 'template' ({', '.join(ANIMS)}) ou 'frames'")
     moves = anim.get("what_moves") or (t["what_moves"] if t else "only what the frames describe changes")
@@ -231,8 +281,10 @@ def sheet_role(src, iid, n):
 def anim_sheet(sheet, style, gen, anim, what, has_item_image, native=False, role=None):
     """Prompt de uma animação curta: os quadros do mesmo objeto, um em cada caixa. role: o texto da Imagem 1 quando ela é
     a folha aprovada, inteira (sheet_role)."""
-    frames, moves = anim_frames(anim)
-    n = len(frames)
+    n, ini = len(gen["boxes"]), gen.get("inicio", 0)
+    N = n * gen.get("partes", 1)
+    frames, moves = anim_frames(anim, N)
+    frames = frames[ini:ini + n]
     b = gen["boxes"][0]
     rows = len({x["row"] for x in gen["boxes"]})
     order = "read left to right" + (", top row first" if rows > 1 else "")
@@ -240,7 +292,8 @@ def anim_sheet(sheet, style, gen, anim, what, has_item_image, native=False, role
              else "centered in the box")
     rule = _boxes_rule(gen.get("plain"), anim=True).format(thing="frame", things="frames")
     text = f"""Create a NEW {gen['aspect']} image: {n} frames of a short pixel-art game animation, the same object drawn once
-inside each grey box of Image 2, {order}.
+inside each grey box of Image 2, {order}.{f"""
+These are ONLY frames {ini + 1} to {ini + n} of the {N}; the others go in another image. Draw exactly these {n} poses.""" if n < N else ""}
 
 ROLE OF EACH IMAGE:
 {role or _image1('item' if has_item_image else native if native == 'other' else ('native' if native else 'look'), gen)}
@@ -254,7 +307,7 @@ CAMERA: {camera(sheet, has_item_image or native is True)}
 THE OBJECT: {what.strip().rstrip('.')}.
 
 THE {n} FRAMES ({moves}):
-{chr(10).join(f'- Frame {k}: {f.strip().rstrip(".")}.' for k, f in enumerate(frames, 1))}
+{chr(10).join(f'- Frame {k}: {f.strip().rstrip(".")}.' for k, f in enumerate(frames, ini + 1))}
 
 {_grid_lock(sheet, style, gen, n, "frames")}"""
     return text
@@ -288,6 +341,28 @@ def _m_bau(d, fr):
     pecas = d.get("pecas") or ((f"{m}clasp of the lid {lf} wide and up to {max(3, round(7 * z))} tall, {m}lock plate of the body "
                                 f"{lf} wide and {max(3, round(6 * z))} tall, ").capitalize() if fecho else "") + "outline 1"
     corta = (lambda t: t if fecho else "")
+    chapa = ""
+    f7, f8 = d.get("friso") or (1, 1 + int(mv(7) > mv(6)))              # a beirada da tampa nos quadros 7 e 8, como está nos manequins
+    beirada = d.get("beirada", "edge")
+    fim = ("" if f8 == f7 else f", but now the {beirada} of the lid shows as a thin line {f8} block{'s' if f8 > 1 else ''} tall at the top" if not f7 else
+           f", but the {beirada} no longer shows at the top" if not f8 else f", with the {beirada} at the top {abs(f8 - f7)} block{'s' if abs(f8 - f7) > 1 else ''} {'thicker' if f8 > f7 else 'thinner'}")
+    if d.get("placa"):                  # a chapa da folha passa por cima da junta: uma peça só, presa no corpo
+        y0, y1, x0, x1 = d["placa"]
+        ph, pw = y1 - y0, x1 - x0
+        if d.get("sobe"):               # o fecho gira com a tampa e deixa um encaixe no corpo, como o baú que o site desenhou em 25/12/2026
+            v, (eh, ew) = d["sobe"]
+            frente = max(i for i in range(8) if v[i] == ph) + 1
+            livre = 3
+            pecas = f"{m}lock plate {pw} wide and {ph} tall, {m}catch on the body {ew} wide and {eh} tall, both with their outline, ".capitalize() + pecas
+            vira = [f"{v[i]} block{'s' if v[i] > 1 else ''} tall in frame {i + 1}" for i in range(frente, 8) if v[i]]
+            chapa = (f"\n- The {m}LOCK PLATE is ONE whole piece fixed to the front edge of the LID, hanging over the body when the {c} is closed. It turns WITH the lid: the same shape and size in frames 1 to {frente},"
+                     + (f"\n  then it tilts away and looks flatter: {', '.join(vira)}. It NEVER gets bigger and NEVER stands up on top of the lid." if vira else "")
+                     + f"\n- The {m}CATCH is a small plate on the top edge of the BODY, right under the lock plate. Closed, the lock plate covers it. From frame {livre} to frame 8 it shows whole, IDENTICAL and in the same place.")
+        else:
+            acima = h - corpo - y0
+            pecas = f"{m}lock plate {pw} wide and {ph} tall, outline included, ".capitalize() + pecas
+            chapa = (f" The {m}LOCK PLATE is ONE whole piece fixed to the BODY: it is there complete in all 8 frames, in the same place, and its top\n  {acima} blocks stand up in front of"
+                     f" the lid and of the dark opening. It NEVER splits, NEVER moves with the lid, and the lid has no piece of it.")
     return {
         "acao": "is opening",
         "conta": [f"the {c} is {w} wide in every frame. Front of the body {w} wide and {corpo} tall. Closed, the whole {c} is {h} tall.", pecas + "."],
@@ -303,14 +378,14 @@ def _m_bau(d, fr):
             f"the lid is up almost halfway: the full dark opening shows, {x(3) + 1} blocks tall, and above it a thin strip of the inside of the lid, {dn(3)} blocks tall. Most of the lid\n  still shows its outside. {A[3]} blocks tall.",
             f"the lid is past halfway. From top to bottom: the outside of the lid, {mv(4)} blocks tall; the inside of the lid, {dn(4)} blocks tall; the dark opening, {x(4) + 1} blocks tall; the body. {A[4]} blocks tall.",
             f"the lid is almost upright: only {mv(5) + 1} blocks of its outside show at the top, and {dn(5) + 1} blocks of its inside." + corta(" The clasp is at the top edge.") + f" {A[5]} blocks tall.",
-            f"the lid is FULLY open and leans back a little: only its {d.get('beirada', 'edge')} and its inside show, {dn(6)} or {dn(6) + 1} blocks tall." + corta(f" The clasp is a small {m}tab on the top edge.") + f" {A[6]} blocks tall.",
-            "the lid comes to rest: the same as frame 7" + (", with the edge at the top 1 block thicker" if mv(7) > mv(6) else "") + ". The final open pose."],
-        "fixo": f"The FRONT OF THE BODY is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.",
+            f"the lid is FULLY open and leans back a little: only {f'its {beirada}' if f7 else 'a dark outline at the top'} and its inside show, {dn(6)} or {dn(6) + 1} blocks tall." + corta(f" The clasp is a small {m}tab on the top edge.") + f" {A[6]} blocks tall.",
+            "the lid comes to rest: the same as frame 7" + fim + ". The final open pose."],
+        "fixo": f"The FRONT OF THE BODY is IDENTICAL in every frame, block by block: {d.get('fixo', 'same shapes, same colors, same details')}, in the same place. ZERO changes.{chapa}",
         "extra": [f"HEIGHT LIMIT: ZERO frame taller than {max(A)} blocks" + (f", clasp included. The clasp turns WITH the lid and never gets bigger: in frame 5 it still hangs in front of the lid,\n  in frame 6 it lies flat at the top edge of the lid, and in frames 7 and 8 only 1 or 2 blocks of it show above that edge. It NEVER stands up on top of the lid." if fecho else ".")
                   + f"\n  The dark opening of the body is never more than {max(x(i) for i in range(8)) + 1} blocks tall.",
                   f"INSIDE OF THE LID, whenever it shows: {d.get('forro', 'the same material as the lid, 2 tones darker, plain and flat. ZERO cloth, ZERO jewels, ZERO pattern')}.",
                   f"INSIDE OF THE BODY, whenever it shows: {d.get('dentro', f'one flat, very dark tone. The {c} is EMPTY: ZERO gold, ZERO glow, ZERO light, ZERO sparkles')}."],
-        "so_mexe": f"Only the lid{f' and its {m}clasp' if fecho else ''} move{'' if fecho else 's'}.",
+        "so_mexe": f"Only the lid{f' and its {m}clasp' if fecho else f' and its {m}lock plate' if d.get('sobe') else ''} move{'' if fecho or d.get('sobe') else 's'}.",
         "avanca": "opens", "avanco": f"The {c} opens little by little",
         "metades": "the top row goes from closed to almost halfway, the bottom row goes from past halfway to fully open. ZERO closed {c} in the bottom row.".format(c=c),
         "meio": ("frame 4 is NOT fully open yet", f"ZERO closed {c} in this image"),
@@ -478,9 +553,9 @@ def _papel_folha(d, src, nomes, n):
             "  " + fica]
 
 
-def anim_manequim(sheet, style, gen, an, frames, medidas, papel, nomes=None, src=None):
+def anim_manequim(sheet, style, gen, an, frames, medidas, papel, nomes=None, src=None, pele=None):
     """Prompt de uma imagem da animação com manequim. frames: os 8 manequins; medidas: (largura, altura) do objeto parado na
-    folha; papel: 'folha', 'item' ou 'look', o que é a Imagem 1. O do baú é o que o site seguiu em 23/12/2026, mais a linha HEIGHT LIMIT."""
+    folha; papel: 'folha', 'item' ou 'look', o que é a Imagem 1; pele: o objeto aprovado que os manequins vestem (pele.Pele), ou None nos cinza. O do baú é o que o site seguiu em 23/12/2026, mais a linha HEIGHT LIMIT."""
     d = dict(an, w=medidas[0], h=medidas[1])
     d.setdefault("nome", "object")
     d.setdefault("curto", d["nome"].split()[-1])
@@ -555,6 +630,15 @@ def anim_manequim(sheet, style, gen, an, frames, medidas, papel, nomes=None, src
     luz = {"top-left": "Light from the top-left.", "top-right": "Light from the top-right.", "top": "Light from straight above.", "front": "Soft front light."}[luz]
     contorno = "1-block PURE BLACK outline" if (style or {}).get("outline") == "black" or sheet.get("view") == "side2" else "1-block closed dark outline"
     corpo = "\n".join
+    veste, regua, sobra = "", ("The pale checkerboard on the mannequins of Image 2 is ONLY a ruler",), f"No grey mannequin may be left. What each tone means:"
+    if pele:
+        t["tons"] = pele.tons(c)
+        veste = (f"\n- THE MANNEQUINS ALREADY WEAR THIS {c.upper()}, as flat colored areas. Each area is the exact place, outline and size of one part of it:\n"
+                 + "\n".join(f"  * {nome} ({hexa} in Image 1): {onde}." for nome, hexa, onde, _ in pele.fatos())
+                 + "\n  Fill every area with that same part of Image 1, block by block, and keep its outline. The colors only show WHERE each part is: every real color,\n"
+                 "  light, shadow and detail comes from Image 1. ZERO new, missing, bigger or smaller parts.")
+        regua = ("The checkerboard on the mannequins of Image 2 is ONLY a ruler",)
+        sobra = "No checkerboard may be left. What each part is:"
     cores, tinta = "Use only the flat colors of Image 1.", d.get("contorno")
     if tinta and not t.get("contorno"):       # contorno claro no item: o site misturou as duas cores entre os quadros da moeda (24/12/2026)
         nome = "dark brown" if tinta[0] > tinta[1] >= tinta[2] else "dark"
@@ -565,7 +649,7 @@ def anim_manequim(sheet, style, gen, an, frames, medidas, papel, nomes=None, src
         img1[-1] += f" Do NOT copy its outline color."
         t["contorno"] = contorno + "."
     return f"""Create a NEW {gen['aspect']} pixel-art image: {forma}
-The {d['nome']}{'' if papel == 'look' else ' from Image 1'} {t['acao']}. Draw the same {c} {n} times, once on each grey mannequin of Image 2.
+The {d['nome']}{'' if papel == 'look' else ' from Image 1'} {t['acao']}. Draw the same {c} {n} times, once on each {'dressed' if pele else 'grey'} mannequin of Image 2.
 
 PIXEL SIZE, THE MOST IMPORTANT RULE:
 - The whole image is ONE grid of {gw}x{gh} square blocks. In a {pw}x{ph} image each block is {px:g} x {px:g} image pixels.
@@ -573,15 +657,15 @@ PIXEL SIZE, THE MOST IMPORTANT RULE:
   ZERO smaller pixels anywhere, ZERO half blocks, ZERO fine detail.
 - Image 1 is drawn on this same {gw}x{gh} grid{'' if papel == 'look' else f': its {c} already has the right blocks and the right size'}. Match them.
 - The {c} is small on purpose. Do NOT make it bigger and do NOT add detail.
-- The pale checkerboard on the mannequins of Image 2 is ONLY a ruler: each little square of it is ONE block. The finished {c} has ZERO checkerboard
+- {regua[0]}: each little square of it is ONE block. The finished {c} has ZERO checkerboard
   and ZERO dithering: every surface is made of flat colors.
 - Count the blocks: {(chr(10) + '  ').join(t['conta'])}
-- {t['junto']} Do NOT mix two pixel sizes.
+- {t['junto']} Do NOT mix two pixel sizes.{veste}
 
 ROLE OF EACH IMAGE:
 {corpo(img1)}
 - Image 2 gives the ONLY {t['lugares']}: {man}. Replace each mannequin completely with the {c}, in the same place and with the same size.
-  No grey mannequin may be left. What each tone means:
+  {sobra}
   {(chr(10) + '  ').join(t['tons'])}
 
 CAMERA: {cam}
@@ -602,3 +686,30 @@ ORDER:
 BACKGROUND:
 - 100% flat solid pure magenta (#FF00FF), with a wide clean magenta gap between the {n} {varios}: {folga}.
   The {varios} NEVER touch each other or the edge of the image. ZERO floor, ZERO shadow, ZERO blur, ZERO anti-aliasing, ZERO text, ZERO numbers."""
+
+
+# ---------------------------------------------------------------- a correção na mesma conversa (mesmo_chat.py)
+IGUAIS_FOLHA = "Everything else stays as in the first request: same objects, same order, same colors, same places."
+FIXO_FOLHA = "The rest of the object does not change."
+REFAZ_FOLHA = {
+    "fundo": ("the background is not one flat color", "paint the whole background with flat pure magenta (#FF00FF): ZERO floor, ZERO shadow, ZERO gradient, ZERO scenery"),
+    "formato errado": ("the image has the wrong aspect ratio", "keep the aspect ratio named above"),
+    "caixa vazia": ("an object is missing", "draw one object inside EVERY grey box of Image 2, none left out"),
+    "caixa cinza": ("the grey boxes or the checkerboard of Image 2 are still in the drawing", "draw only the objects on pure magenta: ZERO grey boxes, ZERO lines, ZERO checkerboard"),
+    "fora da caixa": ("an object goes outside its box", "every object fits inside its own grey box of Image 2, complete, with magenta all around it"),
+    "grade": ("the objects have detail finer than one block", "draw every object with whole blocks of the size given below, in big simple shapes"),
+    "pixel fino": ("the objects are drawn with pixels much smaller than the blocks of Image 2", "draw every object with whole blocks of the size given below, in big simple shapes: ZERO finer pixels"),
+    "pequeno": ("an object is much smaller than its box", "each object is as big as its grey box of Image 2"),
+    "pixel grosso": ("the pixels are bigger than the blocks of Image 2", "draw with blocks of exactly the size given below"),
+}
+IGUAIS = "Everything else stays as in the first request: same object, same colors, same poses, same places."
+FIXO = "The rest of the object and its pose do not change."
+REFAZ = dict(REFAZ_FOLHA, **{
+    "caixa vazia": ("a frame is missing", "draw the object on EVERY mannequin of Image 2, none left out"),
+    "caixa cinza": ("the mannequin or its checkerboard is still visible", "cover every mannequin completely with the real colors of the object, in flat clean areas: ZERO checkerboard, ZERO grey mannequin"),
+    "fora da caixa": ("a frame goes outside its place", "every frame has the place and the size of its own mannequin in Image 2, with magenta all around it"),
+    "quadros iguais": ("the frames show the same pose", "each frame copies the pose of its OWN mannequin in Image 2: the poses are different"),
+    "ordem": ("the poses are in another order", "follow the order of the mannequins of Image 2, left to right, top row first"),
+    "parte parada muda": ("the part that does not move changes from frame to frame", "draw the still part exactly the same in every frame, block by block, as in the first frame"),
+    "pequeno": ("a frame is much smaller than its mannequin", "each frame is as big as its mannequin"),
+})

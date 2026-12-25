@@ -6,7 +6,7 @@
 
 `nb3-particle`
 
-Draws, colors and animates effects with code, without going through Gemini. It is the best skill to start with, because the answer is already the finished effect.
+Draws, colors and animates effects with code, without going through Gemini. It is the best skill to start with, because the answer is already the finished effect. Once you have seen an effect, Claude tells you about a problem and asks before changing it.
 
 The 15 in the image above come in any color and size. If none of them fits, describe another, and Claude creates one with the same building blocks.
 

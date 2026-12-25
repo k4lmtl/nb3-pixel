@@ -397,6 +397,45 @@ def keep_edge(out, rgba, idx, cents, cols, rows, outline=None, dark_lum=80):
     return out, total
 
 
+BORRADO = 0.6               # até quanto do tom das vizinhas cabe num bloco de 5 px
+CUSTO = 25.0                # quanto custa explicar o tom pela mistura, em distância de cor, para uma mistura inteira
+LUZ = 0.6                   # o peso da diferença de luz: a imagem do site guarda a luz de cada bloco, e borra o tom
+LUZ_E_TOM = np.array([[0.299, 0.587, 0.114], [-0.169, -0.331, 0.5], [0.5, -0.419, -0.081]])
+
+
+def sem_borrado(out, rgba, cents, cols, rows):
+    """Num bloco de 5 px, a imagem do site guarda a luz de cada um e borra o tom com o dos vizinhos, e a cor mais próxima da paleta sai trocada:
+    o friso dourado ao lado do aço virava tom de pele, e a linha escura, marrom. Aqui cada bloco de dentro do desenho fica com a cor da paleta que,
+    com um pouco do tom em volta, melhor explica o que o site desenhou. A borda, que mistura com o magenta, fica como estava. Devolve (imagem,
+    quantos blocos mudaram)."""
+    op = out[..., 3] > 0
+    dentro = op.copy()
+    dentro[[0, -1]] = dentro[:, [0, -1]] = False
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        dentro &= np.roll(op, (dy, dx), (0, 1))
+    cells = np.argwhere(dentro)
+    if not len(cells):
+        return out, 0
+    raw = np.zeros(out.shape[:2] + (3,))
+    todas = np.argwhere(op)
+    raw[tuple(todas.T)] = core_colors(rgba, cols, rows, todas)
+    raw = raw @ LUZ_E_TOM.T
+    y, x = cells.T
+    s, c = raw[y, x], np.asarray(cents, float)[:, :3] @ LUZ_E_TOM.T
+    lados = [raw[y + dy, x + dx] for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0))]
+    ts, peso = np.linspace(0, BORRADO, 9), np.array([LUZ, 1.0, 1.0])
+    erro = np.full((len(s), len(c)), np.inf)
+    for m in lados + [sum(lados) / 4]:                    # a mistura vem de um lado só ou de todos
+        feito = (1 - ts)[:, None, None, None] * c[None, None] + ts[:, None, None, None] * m[None, :, None]
+        feito[..., 0] = c[None, None, :, 0]
+        erro = np.minimum(erro, (np.sqrt((((feito - s[None, :, None]) * peso) ** 2).sum(-1)) + CUSTO * ts[:, None, None]).min(0))
+    novo = np.asarray(cents)[:, :3][erro.argmin(1)].round().astype(np.uint8)
+    out = out.copy()
+    mudou = int((out[y, x, :3] != novo).any(1).sum())
+    out[y, x, :3] = novo
+    return out, mudou
+
+
 def lost_edge(raw, clean, gw, gh, limit=0.30, cuts=None):
     """Conferência: os pixels do desenho que estão na imagem crua e faltam na limpa, encostados na figura, lidos no meio de
     cada bloco da grade gw x gh, ou das células do snapper em cuts (cols, rows). clean: a imagem limpa, do mesmo tamanho,
@@ -415,7 +454,7 @@ def lost_edge(raw, clean, gw, gh, limit=0.30, cuts=None):
 
 
 # ---------------------------------------------------------------- tudo junto
-def snap(rgba, k=K_COLORS, pixel=None, palette=None, dark=0.0, background=True, steps=None, outline=None, max_pixel=None):
+def snap(rgba, k=K_COLORS, pixel=None, palette=None, dark=0.0, background=True, steps=None, outline=None, max_pixel=None, borrado=False):
     """rgba: HxWx4 uint8. Devolve (imagem limpa, info). steps: dict onde guardar as imagens de cada passo."""
     img = remove_background(rgba, outline) if background else rgba.copy()
     if palette is not None and len(palette):
@@ -435,9 +474,12 @@ def snap(rgba, k=K_COLORS, pixel=None, palette=None, dark=0.0, background=True, 
     back = 0
     if background:
         out, back = keep_edge(out, rgba, idx, cents, cols, rows, outline)
+    limpos = 0
+    if borrado and len(cents):
+        out, limpos = sem_borrado(out, rgba, cents, cols, rows)
     if steps is not None:
         steps.update(sem_fundo=img, cores=q, perfil_x=px, perfil_y=py, cortes=(cols, rows))
-    info = {"pixel": sx, "cols": cols, "rows": rows, "colors": len(cents), "size": (out.shape[1], out.shape[0]), "edge_back": back}
+    info = {"pixel": sx, "cols": cols, "rows": rows, "colors": len(cents), "size": (out.shape[1], out.shape[0]), "edge_back": back, "borrado": limpos}
     return out, info
 
 
@@ -449,11 +491,11 @@ def cell_of(cuts, v):
 MAGENTA = np.array([255, 0, 255, 255], np.uint8)
 
 
-def clean_image(rgba, k=K_COLORS, palette=None, dark=DARK["media"], outline=None, max_pixel=None, pixel=None):
+def clean_image(rgba, k=K_COLORS, palette=None, dark=DARK["media"], outline=None, max_pixel=None, pixel=None, borrado=False):
     """A imagem limpa pelo snapper no mesmo tamanho e no mesmo lugar: cada célula pintada com a cor que ganhou nela,
     e o fundo de volta a magenta puro. Assim a extração de sempre (a grade da ficha, os quadros, as metades) lê
     cores limpas sem mudar o tamanho de nada. Devolve (imagem, info)."""
-    out, info = snap(rgba, k=k, palette=palette, dark=dark, outline=outline, max_pixel=max_pixel, pixel=pixel)
+    out, info = snap(rgba, k=k, palette=palette, dark=dark, outline=outline, max_pixel=max_pixel, pixel=pixel, borrado=borrado)
     H, W = rgba.shape[:2]
     xi = np.clip(np.searchsorted(info["cols"], np.arange(W), side="right") - 1, 0, out.shape[1] - 1)
     yi = np.clip(np.searchsorted(info["rows"], np.arange(H), side="right") - 1, 0, out.shape[0] - 1)

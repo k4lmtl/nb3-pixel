@@ -19,7 +19,7 @@ Quatro efeitos simples, descritos em camadas (`buraco_negro`, `portal`, `corte`,
 | `brilho` | `raio` (fração de R) e `forca` (0 desliga) |
 | `contorno` | `true` põe 1 px escuro por fora, para um efeito que some num chão claro (poeira, por exemplo) |
 | `regras` | o que a referência ensinou, em frases que se conferem num quadro |
-| `aceita` | avisos do `draw` que são de propósito: `["UMA COR SÓ"]` |
+| `aceita` | avisos do `draw` que são de propósito, ou que o usuário aceitou: `["UMA COR SÓ"]` |
 
 ## Toda camada
 
@@ -56,6 +56,8 @@ Quatro efeitos simples, descritos em camadas (`buraco_negro`, `portal`, `corte`,
 brasa, ouro, sangue, rosa, violeta, azul, gelo, aqua, veneno, fumaca, poeira, sombra.
 
 ## Quando der errado
+
+Antes de mostrar, mexa à vontade. Depois que o usuário viu, avise o que está errado e pergunte antes de mexer ("Achou um erro", no SKILL.md).
 
 | O que se vê | O que mexer |
 |---|---|

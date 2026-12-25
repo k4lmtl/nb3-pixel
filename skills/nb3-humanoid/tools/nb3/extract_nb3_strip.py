@@ -36,6 +36,7 @@ ARCH_GRID = {
     "cozy_48":       {"cell": 48,  "foot_y": 40,  "grid": (128, 72),  "centers": [17, 48, 79, 110],   "base_y": 58},
     "cozy_48_140":   {"cell": 48,  "foot_y": 40,  "grid": (128, 72),  "centers": [17, 48, 79, 110],   "base_y": 58},
     "studio_64":     {"cell": 64,  "foot_y": 58,  "grid": (160, 90),  "centers": [20, 60, 100, 140],  "base_y": 75},
+    "studio_64_8":   {"cell": 64,  "foot_y": 58,  "grid": (160, 90),  "centers": [20, 60, 100, 140],  "base_y": 75},
     "heroic_128":    {"cell": 128, "foot_y": 110, "grid": (256, 144), "centers": [33, 96, 160, 223],  "base_y": 127},
     "side_chibi_64": {"cell": 64,  "foot_y": 59,  "grid": (192, 108), "centers": [24, 72, 120, 168],  "base_y": 92},
 }
@@ -48,6 +49,8 @@ ARCH_GRID_2X4 = {
     # nb3-humanoid: o cozy_48 na grade em que o site o desenha; cozy_48_140 é a de antes, dos personagens já começados
     "cozy_48":   {"cell": 48, "foot_y": 40, "grid": (128, 96),  "centers": [15, 47, 79, 111],  "row_base_y": [42, 90],  "x_bounds": [0, 32, 64, 96, 128], "y_bounds": [0, 48, 96]},
     "cozy_48_140": {"cell": 48, "foot_y": 40, "grid": (140, 105), "centers": [18, 53, 88, 123],  "row_base_y": [48, 100], "x_bounds": [0, 35, 70, 105, 140], "y_bounds": [0, 52, 105]},
+    # nb3-humanoid: os 8 quadros de 64 px em 16:9, 2 fileiras de 4, na grade de 256x144
+    "studio_64_8": {"cell": 64, "foot_y": 58, "grid": (256, 144), "centers": [32, 96, 160, 224], "row_base_y": [64, 136], "x_bounds": [0, 64, 128, 192, 256], "y_bounds": [0, 72, 144]},
     "studio_64": {"cell": 64, "foot_y": 58, "grid": (180, 135), "centers": [23, 68, 113, 158], "row_base_y": [60, 127], "x_bounds": [0, 45, 90, 135, 180], "y_bounds": [0, 67, 135]},
 }
 

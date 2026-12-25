@@ -50,12 +50,14 @@ def _doctor():
         return True, f"{len(want)} em cards/style", ""
 
     def tools():
+        import aceite  # noqa: F401
         import grade  # noqa: F401
         import layout  # noqa: F401
+        import mesmo_chat  # noqa: F401
         import palette  # noqa: F401
         import prompts  # noqa: F401
         import snap  # noqa: F401
-        return True, "grade, layout, palette, prompts, snap", ""
+        return True, "aceite, grade, layout, palette, prompts, snap", ""
 
     doctor.run("nb3-scene", [("imagens de acabamento", style_images), ("ferramentas", tools),
                               ("estilo do projeto", doctor.style_check)])
@@ -70,9 +72,11 @@ from PIL import Image  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import aceite as AC  # noqa: E402
 import estilo as ES  # noqa: E402
 import grade as G  # noqa: E402
 import layout as L  # noqa: E402
+import mesmo_chat as MC  # noqa: E402
 import palette as PAL  # noqa: E402
 import prompts as P  # noqa: E402
 
@@ -300,11 +304,6 @@ def attempts(c, gid):
     return out
 
 
-def next_attempt(c, gid):
-    nums = [n for n, _ in attempts(c, gid) if n]
-    return c.p("raw", f"{gid}_tentativa{(max(nums) if nums else 0) + 1}.png")
-
-
 def sample_gen(sup, plain):
     rx, ry, aspect, grid, (x, y) = L.sample_size(sup["tipo"], sup["w"], sup["h"])
     box = {"id": sup["id"], "x": x, "y": y, "w": sup["w"] * rx, "h": sup["h"] * ry, "rx": rx, "ry": ry}
@@ -374,6 +373,23 @@ def draw_gen_card(c, gen, sups):
     return os.path.exists(c.card(gen["id"]))    # emenda: a carta é feita pelo comando emenda
 
 
+def undo_seam(gen, gens, key, dest, out):
+    """Uma emenda que vai ser refeita: o tile (ou a camada) volta ao que era antes dela, e o de agora fica em out/. Só a última
+    emenda se desfaz, porque as de depois partiram dela."""
+    if not gen.get("feita"):
+        return None
+    sid, e = gen[key], gen["id"].split("_")[-1]
+    later = [g["id"] for g in gens if g["type"] == "emenda" and g[key] == sid and g.get("feita") and int(g["id"].split("_e")[-1]) > int(e[1:])]
+    before = os.path.join(out, f"{sid}_antes_{e}.png")
+    if later or not os.path.exists(before):
+        return f"{gen['id']}: a emenda será refeita por cima do que há hoje" + (f", porque {', '.join(later)} veio depois" if later else "")
+    now = os.path.join(out, f"{sid}_com_{e}.png")
+    shutil.copyfile(dest, now)
+    shutil.copyfile(before, dest)
+    gen.pop("feita")
+    return f"{gen['id']}: {sid} voltou ao que era antes da emenda; com ela, ficou guardado em {now}"
+
+
 def update_plan(c, redo=(), plain=None, quiet=False):
     sups = c.surfaces()
     old = c.load_plan()
@@ -382,11 +398,13 @@ def update_plan(c, redo=(), plain=None, quiet=False):
         generated = os.path.exists(c.raw(gen["id"]))
         if gen["id"] in redo:
             if generated:
-                kept = next_attempt(c, gen["id"])
-                shutil.move(c.raw(gen["id"]), kept)
-                msgs.append(f"{gen['id']}: a imagem gerada foi guardada como {os.path.basename(kept)}; a geração será refeita"
-                            f" (para voltar a ela: pick --gen {gen['id']} --from {attempt_number(kept)})")
+                n = AC.guarda(c.p("raw"), gen["id"], gen)
+                msgs.append(f"{gen['id']}: a imagem gerada foi guardada como {gen['id']}_tentativa{n}.png; a geração será refeita"
+                            f" (para voltar a ela: volta --gen {gen['id']} --to {n})")
             if gen["type"] == "emenda":
+                msg = undo_seam(gen, old["gens"], "sup", c.tile_path(gen["sup"]), c.p("out"))
+                msgs += [msg] if msg else []
+                keep.append(gen)
                 continue
         if gen["type"] == "emenda":
             keep.append(gen)
@@ -398,7 +416,7 @@ def update_plan(c, redo=(), plain=None, quiet=False):
             msgs.append(f"{gen['id']}: a superfície {gen['sup']} saiu da ficha, mas a geração já foi feita")
         elif gen["type"] == "amostra" and (sup["w"], sup["h"]) != (gen["boxes"][0]["w"] // gen["boxes"][0]["rx"],
                                                                      gen["boxes"][0]["h"] // gen["boxes"][0]["ry"]):
-            msgs.append(f"{gen['id']}: {sup['id']} mudou de tamanho depois da imagem; para refazer: plan --redo {gen['id']}")
+            msgs.append(f"{gen['id']}: {sup['id']} mudou de tamanho depois da imagem; para refazer, com o sim do usuário: plan --redo {gen['id']}")
         keep.append(gen)
     use_plain = plain if plain is not None else old.get("plain", False)
     have = {gen["id"] for gen in keep}
@@ -493,6 +511,7 @@ def cmd_prompt(a):
     for i, (path, what) in enumerate(imgs, 1):
         flag = "" if os.path.exists(path) else "   <- NÃO EXISTE AINDA"
         print(f"IMAGEM {i}: {path}{flag}\n  legenda: Imagem {i}: {what}")
+    print("CONVERSA: " + (f"a MESMA em que {gen['sup']} saiu; anexe só esta imagem" if gen["type"] == "emenda" else "uma nova"))
     print(f"FORMATO: {gen['aspect']}")
     print(f"SALVAR COMO: {c.raw(gen['id'])}")
     print("PROMPT:")
@@ -590,9 +609,11 @@ def fine_ways(gen, f):
     """O que fazer com uma imagem de pixel fino."""
     gid = gen["id"]
     if gen["type"] == "emenda":
-        return (f"  1. gerar de novo a mesma emenda, numa conversa nova: cena.py prompt --gen {gid}\n"
+        return ("Os jeitos de seguir, para o usuário escolher:\n"
+                f"  1. pedir a correção no mesmo chat: cena.py check --gen {gid} --corrigir\n"
                 f"  2. extract --gen {gid} --escala 1: no pixel do tile, com a faixa da junta borrada")
-    out = [f"  1. gerar de novo numa conversa nova: cena.py plan --redo {gid}. É o que deixa o tile nítido e no tamanho da ficha"]
+    out = ["Os jeitos de seguir, para o usuário escolher:",
+           f"  1. pedir a correção no mesmo chat: cena.py check --gen {gid} --corrigir. É o que deixa o tile nítido e no tamanho da ficha"]
     if gen["type"] == "amostra":
         k = fine_scale(f)
         out.append(f"  2. extract --gen {gid} --escala desenho: todo o detalhe, mas o tile sai {k}x maior que a ficha e com pixel mais fino que o resto do jogo")
@@ -690,10 +711,9 @@ def cmd_check(a):
     print(f"tamanho {W}x{H} (o site grátis dá {want[0]}x{want[1]} em {asp})")
     if abs(W / H - want[0] / want[1]) > 0.03:
         print(f"TAMANHO: a proporção não é {asp}   <- o formato escolhido no site não foi o {asp}")
-        print("CHECK: GERAR DE NOVO (formato errado)")
-        return False
+        return fecha(c, gen, image, ["formato errado"], [], a)
     if abs(W - want[0]) / want[0] > 0.05:
-        print("TAMANHO: largura diferente da do site   <- se for print de tela ou imagem reduzida, peça a imagem baixada")
+        print("TAMANHO: largura diferente da do site   <- se for print de tela ou imagem reduzida, o usuário tem a imagem baixada?")
         notes.append("tamanho")
     arr = np.asarray(im).astype(int)
     border = np.concatenate([arr[:4].reshape(-1, 3), arr[-4:].reshape(-1, 3), arr[:, :4].reshape(-1, 3), arr[:, -4:].reshape(-1, 3)])
@@ -711,11 +731,11 @@ def cmd_check(a):
     if fino:
         print(say_fine(fino))
         if stop or a.escala == "1":
-            print(fine_ways(gen, fino))
-            problems.append("pixel fino")
+            if not AC.decidido(c.p("ficha.json"), gen["id"], image, AC.FINO, a):
+                print(fine_ways(gen, fino))
+            problems.append(AC.FINO)
         elif k == 1:
             print("  esta imagem já foi aceita com --escala 1: segue no tamanho da ficha, com o detalhe borrado")
-            notes.append("pixel fino aceito")
     elif pct > FINE_MAX:
         print("GRADE: parte do detalhe não bate com o pixel da carta   <- o extract leva tudo ao pixel do tile; olhe a prévia")
         notes.append("detalhe fino")
@@ -781,21 +801,54 @@ def cmd_check(a):
         if o.size == im.size and (np.abs(np.asarray(o).astype(int) - arr).sum(-1) > 60).mean() < 0.005:
             print(f"CÓPIA: a imagem repete {other}; o site devolveu a anterior (use uma conversa nova)")
             problems.append("cópia")
-    if problems:
-        print("CHECK: GERAR DE NOVO (" + ", ".join(dict.fromkeys(problems)) + ")")
-        return False
-    print("CHECK OK" + (f", mas olhe a imagem ({', '.join(dict.fromkeys(notes))})" if notes else ""))
-    return True
+    return fecha(c, gen, image, problems, notes, a)
+
+
+def folha_mc(gen):
+    """A imagem como mesmo_chat.py fala dela."""
+    ys = sorted({b["y"] for b in gen["boxes"]})
+    return MC.Folha(gen["grid"], gen["aspect"], [sum(b["y"] == y for b in gen["boxes"]) for y in ys], "variation" if gen["type"] == "variacoes" else "texture",
+                    igual="exactly as in Image 1" if gen["type"] == "variacoes" else "as the first request describes it")
+
+
+def tira(c, gen):
+    """Guarda a imagem de agora para a corrigida entrar no lugar dela."""
+    gid, plan = gen["id"], c.load_plan()
+    n = AC.guarda(c.p("raw"), gid, gen)
+    msg = f"a imagem de agora ficou guardada como {gid}_tentativa{n}.png; volta com: cena.py volta --gen {gid} --to {n}"
+    for g in plan["gens"]:
+        if g["id"] == gid and g["type"] == "emenda":
+            msg += "\n" + m if (m := undo_seam(g, plan["gens"], "sup", c.tile_path(g["sup"]), c.p("out"))) else ""
+        elif g["id"] == gid:
+            for k in ("extract", "picked", "pixel_fino"):
+                g.pop(k, None)
+    c.save_plan(plan)
+    return msg
+
+
+def fecha(c, gen, image, problems, notes, a):
+    """O fim do check: um erro que o usuário ainda não aceitou para tudo e vira pergunta para ele."""
+    gid, var = gen["id"], gen["type"] == "variacoes"
+    if a.corrigir:
+        abertos = [e for e in dict.fromkeys(problems + notes) if not AC.aceito(c.p("ficha.json"), gid, image, e)]
+        return MC.corrige(a, folha_mc(gen), abertos, P.REFAZ, P.IGUAIS, lambda: tira(c, gen), c.raw(gid), f"cena.py check --gen {gid} --extract",
+                          f"cena.py plan --redo {gid}, e cena.py prompt --gen {gid} numa conversa nova", P.FIXO)
+    return AC.fecha(c.p("ficha.json"), gid, image, problems, notes, a,
+                    f"cena.py check --gen {gid} --corrigir dá o pedido para a mesma conversa (o que só se vê no olho vai em --oque, --errado e --fazer)",
+                    f"cena.py check --gen {gid} --extract" + (f" --escala {a.escala}" if a.escala != "auto" else ""), c.sheet,
+                    impede=("formato errado", "cópia") + (() if var else ("caixa vazia",)),
+                    explica={"caixa vazia": "o conjunto segue sem essa variação", "variação igual": "essa variação fica igual ao tile",
+                             "emenda igual": "a junta fica como está"})
 
 
 def cmd_check_cmd(a):
     ok = cmd_check(a)
-    if a.extract:
+    if a.extract and not a.corrigir:
         if ok:
             print("---- extract")
             cmd_extract(a)
         else:
-            print("EXTRACT: não rodou, porque a conferência pediu para gerar de novo")
+            print(AC.NAO_MONTOU)
 
 
 # ---------------------------------------------------------------- recorte que repete
@@ -1012,12 +1065,20 @@ def do_sample(c, gen, sup, image, a, k=1):
         want = [round(fx["h"] * t.shape[0] / sup["h"]) for fx in sup["faixas"]]
         print(f"faixas medidas no tile: {'/'.join(map(str, bands))} px (pedidas {'/'.join(map(str, want))})")
         if any(abs(x - y) > 3 * max(1, t.shape[0] / sup["h"]) for x, y in zip(bands, want)):
-            print("FAIXAS: uma faixa saiu com mais de 3 px de diferença   <- olhe a prévia; se importar no jogo, gere de novo")
+            print("faixas: a diferença já foi aceita pelo usuário" if AC.aceito(c.p("ficha.json"), gen["id"], image, "faixas") else
+                  "FAIXAS: uma faixa saiu com mais de 3 px de diferença   <- olhe a prévia; se aparece no jogo, avise o usuário e pergunte:"
+                  f" gerar de novo (1 geração), ou aceitar (cena.py check --gen {gen['id']} --aceitar faixas)")
     if holes > 0.02:
         print(f"AVISO: {holes * 100:.0f}% do tile veio vazio e foi preenchido com a cor média")
     if err > SEAM_WARN:
-        print(f"EMENDA: {err * 100:.0f}% da junta não segue o padrão; a junta deve aparecer no jogo."
-              f"   <- olhe {os.path.basename(prev)}; para tirar: cena.py emenda --sup {sup['id']}")
+        if AC.aceito(c.p("ficha.json"), gen["id"], image, "junta"):
+            print("junta: já aceita pelo usuário nesta imagem, não pergunte de novo")
+        else:
+            print(f"EMENDA: {err * 100:.0f}% da junta não segue o padrão; a junta deve aparecer no jogo   <- olhe {os.path.basename(prev)};"
+                  " se aparece, avise o usuário e pergunte. Os jeitos, para ele escolher:")
+            print(f"  1. emenda, 1 geração: só a faixa da junta é redesenhada: cena.py emenda --sup {sup['id']}")
+            print(f"  2. a amostra inteira de novo, 1 geração: cena.py plan --redo {gen['id']}")
+            print(f"  3. aceitar como está: cena.py check --gen {gen['id']} --aceitar junta")
     print(f"tile: {c.tile_path(sup['id'])}")
     print(f"prévia (o tile repetido): {prev}")
     gen["extract"] = {"k": k, "crop": [ox, oy], "erro_junta": round(err, 3)}
@@ -1043,6 +1104,9 @@ def do_variants(c, gen, sup, image, a, only=None):
         b = r["box"]
         v = sup["variantes"][b["id"]]
         if only and b["id"] not in only:
+            continue
+        if r["cover"] < 0.05:
+            print(f"{b['id']}: VAZIO, pulado")
             continue
         ref = tiled(base, b["w"] // base.shape[1], 1)
         t = r["px"].copy()
@@ -1125,7 +1189,7 @@ def cmd_extract(a, only=None):
         print(say_fine(fino))
         if stop:
             print(fine_ways(gen, fino))
-            raise SystemExit("EXTRACT: NADA GRAVADO (pixel fino)")
+            raise SystemExit("EXTRACT: NADA GRAVADO (pixel fino). Avise o usuário e pergunte qual dos jeitos ele quer")
         print("  no tamanho da ficha, com o detalhe borrado" if k == 1 else f"  no pixel do desenho: o tile sai {k}x maior que a ficha")
     elif a.escala == "desenho":
         print("--escala desenho: esta imagem não veio com pixel fino; sai como sempre")
@@ -1134,10 +1198,14 @@ def cmd_extract(a, only=None):
     sup = sups[gen["sup"]]
     if gen["type"] == "amostra":
         do_sample(c, gen, sup, image, a, k)
+        for g in plan["gens"]:          # o tile é novo: as emendas de antes não estão nele
+            if g["type"] == "emenda" and g["sup"] == gen["sup"] and g.pop("feita", None):
+                print(f"AVISO: a emenda {g['id']} saiu do tile; para pôr de volta: cena.py extract --gen {g['id']}")
     elif gen["type"] == "variacoes":
         do_variants(c, gen, sup, image, a, only)
     else:
         do_seam(c, gen, sup, image, a)
+        gen["feita"] = True
     if fino and k == 1:
         gen["pixel_fino"] = sorted({*gen.get("pixel_fino", ()), G.image_key(image)})
     if image != c.raw(gen["id"]):
@@ -1193,6 +1261,20 @@ def resolve_attempt(c, gid, src):
         return c.p("raw", f"{gid}_tentativa{src}.png")
     p = src if os.path.isabs(src) else c.p("raw", src)
     return p if os.path.exists(p) else src
+
+
+def cmd_volta(a):
+    """A imagem de antes de uma correção volta a ser a atual; a de agora fica guardada no lugar dela."""
+    c = Conjunto(a.set)
+    gen = get_gen(c, a.gen)
+    r = AC.troca(c.p("raw"), gen["id"], a.to, gen)
+    if not r:
+        return
+    if r[1]:
+        plan = c.load_plan()
+        plan["gens"] = [r[1] if x["id"] == gen["id"] else x for x in plan["gens"]]
+        c.save_plan(plan)
+    print(f"VOLTA OK: agora cena.py check --gen {gen['id']} --extract monta tudo com ela")
 
 
 def cmd_pick(a):
@@ -1253,8 +1335,10 @@ def cmd_carimbo(a):
             m = a.margem
             t[max(0, py - m):py + h + m, max(0, px - m):px + w + m, :3] = fill
         t[py:py + h, px:px + w] = stamp
-    hist = c.p("out", f"{os.path.basename(c.tile_path(a.sup, a.variacao))[:-4]}_antes_carimbo.png")
     os.makedirs(c.p("out"), exist_ok=True)
+    k = 1
+    while os.path.exists(hist := c.p("out", f"{os.path.basename(c.tile_path(a.sup, a.variacao))[:-4]}_antes_carimbo{'' if k == 1 else k}.png")):
+        k += 1
     Image.fromarray(before).save(hist)
     Image.fromarray(t).save(c.tile_path(a.sup, a.variacao))
     prev = preview_tiling(t, c.p("out", f"{a.sup}_preview.png"), *((3,) if sup["tipo"] != "parede" else (4, 1)))
@@ -1554,6 +1638,7 @@ def cmd_status(a):
     for gen in plan["gens"]:
         raw = "imagem ok" if os.path.exists(c.raw(gen["id"])) else "imagem falta"
         print(f"  {gen['id']}: {raw} ({describe(gen)})")
+    AC.mostra(c.p("ficha.json"))
 
 
 # ---------------------------------------------------------------- main
@@ -1597,8 +1682,12 @@ def main():
         snap_args(p)
         if name == "check":
             p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai")
+            AC.opcao(p)
+            MC.opcoes(p)
     p = add("emenda", cmd_emenda)
     p.add_argument("--sup", required=True, help="a superfície cuja junta aparece")
+    p = add("volta", cmd_volta, gen=True)
+    p.add_argument("--to", type=int, help="o número da imagem guardada; sem --to, lista")
     p = add("pick", cmd_pick, gen=True)
     p.add_argument("--item", action="append", help="a variação a trocar (repita para mais de uma)")
     p.add_argument("--from", dest="from_", help="a tentativa: número (2), atual, arquivo em raw/ ou caminho; sem --from, lista")

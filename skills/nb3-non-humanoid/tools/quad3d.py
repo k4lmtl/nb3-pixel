@@ -592,6 +592,10 @@ def build_hind_leg(side_sign, sp, top_y, fwd, lift, is_idle=False):
     return top, joint, paw, toe
 
 
+PATAS_LONGE = 4.4       # de lado e em movimento, o mínimo entre a pata de cá e a de lá, para as quatro se lerem em todo quadro
+PERNA_DE_LA = 3.6       # de lado e parado, quanto as pernas do lado de lá ficam à frente das de perto
+
+
 def build_quad_frame(sp, kind, f_idx, dir_code_num, yaw_deg):
     yaw_rad = math.radians(yaw_deg)
     ang = 2.0 * math.pi * (f_idx / 8.0)
@@ -649,9 +653,9 @@ def build_quad_frame(sp, kind, f_idx, dir_code_num, yaw_deg):
         lift_r = sp.get("run_lift", sp["lift_r"] * 1.6) * fl
 
         p_rf = f_idx % 8
-        p_lf = (f_idx + 1) % 8
+        p_lf = (f_idx + 2) % 8          # nb3: era 1; com 2 o par não corre colado e as quatro patas aparecem
         p_rr = f_idx % 8
-        p_lr = (f_idx + 1) % 8
+        p_lr = (f_idx + 2) % 8
 
         rf_fwd, rf_lift, rf_fold = stride_f * QUAD_RUN_F_FWD[p_rf], lift_f * QUAD_RUN_F_LIFT[p_rf], QUAD_RUN_F_FOLD[p_rf]
         lf_fwd, lf_lift, lf_fold = stride_f * QUAD_RUN_F_FWD[p_lf], lift_f * QUAD_RUN_F_LIFT[p_lf], QUAD_RUN_F_FOLD[p_lf]
@@ -708,6 +712,22 @@ def draw_quad(sp, ang, kind, dir_code_num, yaw_rad, bob_front, bob_rear, head_bo
     lf_top, lf_j, lf_paw, lf_toe = build_front_leg(+1.0, sp, sp["sh_y"] + bob_front, lf_fwd, lf_lift, lf_fold, is_idle)
     rr_top, rr_j, rr_paw, rr_toe = build_hind_leg (-1.0, sp, sp["hip_y"] + bob_rear, rr_fwd, rr_lift, is_idle)
     lr_top, lr_j, lr_paw, lr_toe = build_hind_leg (+1.0, sp, sp["hip_y"] + bob_rear, lr_fwd, lr_lift, is_idle)
+    if dir_code_num == 2:
+        # nb3: de lado, as pernas de lá aparecem inteiras, com a pata só 2 blocos acima. Escondida atrás da de cá, a perna some e o site
+        # desenha um bicho de duas patas; um pedaço solto, ou alto demais, volta desenhado como pata no ar
+        curta = sp["L1_f"] < 4.5                      # perna curta (o porco): a barriga quase encosta no chão, então a de lá fica 1 bloco acima
+        vao = PATAS_LONGE + (1.2 if curta else 0.0)
+
+        def afasta(perto, longe):
+            d = longe - perto
+            return perto + (d if abs(d) >= vao else math.copysign(vao, d if abs(d) > 0.2 else 1.0))
+        anda = PERNA_DE_LA if is_idle else 0.0
+        fl, hl = (rf_fwd, rr_fwd) if is_idle else (afasta(rf_fwd, lf_fwd), afasta(rr_fwd, lr_fwd))
+        qf, qh = (PERNA_DE_LA,) * 2 if is_idle else (math.copysign(1.4, fl - rf_fwd), math.copysign(1.4, hl - rr_fwd))
+        lx = -2.6 if curta else -0.5
+        la = dict(sp, sh_x=lx, hip_x=lx, sh_z=sp["sh_z"] + qf, hip_z=sp["hip_z"] + qh)
+        lf_top, lf_j, lf_paw, lf_toe = build_front_leg(+1.0, la, sp["sh_y"] + bob_front, fl - (qf - anda), lf_lift, lf_fold, is_idle)
+        lr_top, lr_j, lr_paw, lr_toe = build_hind_leg(+1.0, la, sp["hip_y"] + bob_rear, hl - (qh - anda), lr_lift, is_idle)
 
     cv = QuadPixelZCanvas(CELL, sp["foot_y"], PITCH_SIN)
     cv.draw_ellipsoid(chest_c, *sp["chest_r"], yaw_rad, PID_CHEST, COL_RIGHT)

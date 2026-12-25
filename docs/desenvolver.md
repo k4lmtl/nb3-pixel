@@ -29,7 +29,7 @@ nb3-pixel/
 
 ## Repeated files
 
-Each skill carries its own copy of `tools/estilo.py`, `tools/palette.py`, `tools/doctor.py` and, in the ones that clean images, `tools/snap.py`. If you change one copy, change the others. `build_zips.py` stops if they differ.
+Each skill carries its own copy of `tools/estilo.py`, `tools/palette.py`, `tools/doctor.py` and, in the ones that clean images, `tools/snap.py`. The five that check Gemini images also share `tools/aceite.py`, which records what the user accepted. If you change one copy, change the others. `build_zips.py` stops if they differ.
 
 ## Creating a new skill
 

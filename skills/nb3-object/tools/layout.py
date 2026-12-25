@@ -31,7 +31,7 @@ MAIOR = 128       # o maior lado de um item, em pixels do jogo
 MARGIN = 3        # pixels do desenho entre as caixas e a borda da imagem
 GAP = 4           # entre caixas
 MAX_ITEMS = 12    # mais que isso numa imagem, o site erra a ordem e o tamanho
-MAX_FRAMES = 6    # nas animações sem manequim, com uma caixa cinza por quadro
+QUADROS = 8       # toda animação tem 8 quadros
 
 ANIM_GRIDS = ((160, 90), (256, 144))    # 8,4 e 5,25 px por pixel do desenho, os dois já usados pelo site
 ANIM_GRID = ANIM_GRIDS[-1]
@@ -68,14 +68,14 @@ def px_per_block(aspect, grid):
     return SITE[aspect][0] / grid[0]
 
 
-def pack(sizes, grid, one_row=False):
+def pack(sizes, grid, one_row=False, por=None):
     """Fileiras da esquerda para a direita, de cima para baixo, cada uma centrada; caixas apoiadas na base da fileira.
     sizes: [(w, h)] na ordem desejada. Devolve [(x, y)] ou None se não couber."""
     gw, gh = grid
     rows, cur, cur_w = [], [], 0
     for i, (w, h) in enumerate(sizes):
         need = w if not cur else cur_w + GAP + w
-        if cur and (need > gw - 2 * MARGIN):
+        if cur and (need > gw - 2 * MARGIN or len(cur) == por):
             if one_row:
                 return None
             rows.append(cur)
@@ -104,11 +104,13 @@ def pack(sizes, grid, one_row=False):
     return pos
 
 
-def best_grid(sizes, one_row=False):
+def best_grid(sizes, one_row=False, por=None):
     """A grade de pixel maior em que tudo cabe: (formato, grade, posições) ou None."""
     enorme = any(all(not pack([s], grid) for _, grid in GRIDS) for s in sizes)
-    for aspect, grid in GRIDS + ([GRANDE] if enorme else []):
-        pos = pack(sizes, grid, one_row)
+    for aspect, grid in GRIDS + ([GRANDE] if enorme or por else []):
+        pos = pack(sizes, grid, one_row, por)
+        if pos and por and max(p[2] for p in pos) > -(-len(sizes) // por):      # os quadros de uma animação vão em fileiras iguais
+            continue
         if pos:
             return aspect, grid, pos
     return None
@@ -160,8 +162,8 @@ def slot(box, grid):
     return (max(0, box["x"] - m), max(0, box["y"] - m), min(gw, box["x"] + box["w"] + m), min(gh, box["y"] + box["h"] + m))
 
 
-def draw_frames(gen, frames, path):
-    """A carta de manequins: os quadros desta imagem sobre magenta, 10 px por bloco."""
+def draw_frames(gen, frames, path, pinta=None):
+    """A carta de manequins: os quadros desta imagem sobre magenta, 10 px por bloco. pinta: a função que dá as cores do objeto aprovado."""
     import manequins as M
     gw, gh = gen["grid"]
     a = np.zeros((gh, gw, 3), np.uint8)
@@ -169,7 +171,7 @@ def draw_frames(gen, frames, path):
     for b, f in zip(gen["boxes"], frames):
         X, Y = np.arange(f.shape[1])[None] + b["x"], np.arange(f.shape[0])[:, None] + b["y"]
         y, x = np.nonzero(f)
-        a[y + b["y"], x + b["x"]] = M.cor(f, X, Y)[y, x]
+        a[y + b["y"], x + b["x"]] = (pinta or M.cor)(f, *np.broadcast_arrays(X, Y))[y, x]
     Image.fromarray(a).resize((gw * 10, gh * 10), Image.NEAREST).save(path)
     return path
 
@@ -201,3 +203,14 @@ def box_grey(rgb):
     for c in (BOX_A, BOX_B):
         hit |= np.abs(rgb - np.array(c)).max(-1) <= 10
     return hit
+
+
+def xadrez_deixado(rgb, m):
+    """A parte da figura que ficou com o xadrez do manequim: blocos vizinhos que clareiam e escurecem alternados, do mesmo tanto."""
+    c = rgb[..., :3].astype(int)
+    d = c[:, 1:] - c[:, :-1]
+    Y, X = np.mgrid[:d.shape[0], :d.shape[1]]
+    d = d * np.where((X + Y) % 2 == 0, 1, -1)[..., None]
+    par = m[:, 1:] & m[:, :-1]
+    n = max(1, int(par.sum()))
+    return max(float(((s * d > 5) & (s * d < 40)).all(2)[par].sum()) / n for s in (1, -1))

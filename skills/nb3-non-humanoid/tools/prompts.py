@@ -4,6 +4,8 @@ Ficam em inglês, que é como o modelo de imagem responde melhor. Quem muda um p
 o SKILL.md e o PROMPTS.md só explicam a ficha e por que cada parte existe.
 """
 
+import re
+
 import estilo as ES
 import layout as L
 import rig
@@ -32,7 +34,7 @@ CYCLE_TEXT = {
 }
 
 TAIL = ("- 100% flat solid #FF00FF magenta background, crisp square pixel blocks, ZERO blur, ZERO anti-aliasing,\n"
-        "  ZERO text, ZERO numbers, ZERO labels, clean magenta gap between all {n} {things}.")
+        "  ZERO text, ZERO numbers, ZERO labels, clean magenta {gap}.")
 
 
 def body_plan(sheet):
@@ -44,11 +46,13 @@ def body_plan(sheet):
 
 def _mannequin_rule(things, recorte=False):
     if recorte:
-        return ("In each place a simple flat-grey mannequin (light grey near side, dark slate far side, medium grey head,\n"
+        return ("In each place a simple grey mannequin (light grey near side, dark slate far side, medium grey head,\n"
                 "  near-black outline) shows the creature's body plan, pose, facing, place and size. Draw the creature over\n"
                 "  each mannequin in the same pose, at the same size and in the same place, so the creature replaces it\n"
-                "  completely; the mannequin's own pixel blocks show the block size to use. Do NOT draw the grey mannequin\n"
-                f"  or any frame line: around and between the {things} the background stays pure magenta.")
+                f"  completely. Do NOT draw the grey mannequin or any frame line: around {'the figure' if things == 'box' else 'and between the ' + things} the\n"
+                "  background stays pure magenta.\n"
+                "- The checkerboard on the mannequins is a RULER: each little square of it is ONE pixel block. Draw with squares\n"
+                "  of that size. Do NOT draw the checkerboard itself.")
     return ("Inside each box a simple grey mannequin made of flat grey shapes shows the creature's body plan, pose,\n"
             "  facing, place and size in that box. Draw the creature over the mannequin in the same pose, at the same size\n"
             "  and in the same place, so the creature replaces it completely. The faint checker inside each box marks the\n"
@@ -65,10 +69,10 @@ def _grid_lock(sheet, style, gen, n, things):
     lines = ["STRICT GRID & STYLE LOCK:",
              f"- The whole image is a {gw}x{gh} grid of coarse virtual pixel blocks, and every "
              + ("mannequin" if gen.get("recorte") else "box") + " sits on it. Draw every",
-             f"  {things[:-1]} on that same grid: no detail smaller than one block, no thin lines finer than a block.",
+             f"  {things.removesuffix('s')} on that same grid: no detail smaller than one block, no thin lines finer than a block.",
              "- Coarse chunky virtual pixel blocks: each block is one "
-             + ("pixel block of the mannequins" if gen.get("recorte") else "checker square")
-             + f" of Image 2, about {px:.0f}x{px:.0f} image",
+             + ("checker square of the mannequins" if gen.get("recorte") else "checker square")
+             + f" of Image 2, about {px:.4g}x{px:.4g} image",
              "  pixels. ZERO sub-pixel fine lines, ZERO texture or dithering finer than one block.",
              f"- {outline}; {shading}."]
     if look:
@@ -76,7 +80,7 @@ def _grid_lock(sheet, style, gen, n, things):
     lines.append("- Every pixel of the creature is fully opaque, even for a ghost or a slime: no see-through parts, no glow or\n"
                  "  haze fading into the background.")
     lines.append("- No ground, no floor, no cast shadow, no background scenery, no motion lines, no impact effects.")
-    lines.append(TAIL.format(n=n, things=things))
+    lines.append(TAIL.format(gap=f"gap between all {n} {things}" if n > 1 else "all around it"))
     return "\n".join(lines)
 
 
@@ -124,12 +128,15 @@ def ref1(sheet, style, gen, man_sizes, img1_kind="look"):
     one = n == 1
     if rc:
         head = (f"Create a NEW {gen['aspect']} image: a turnaround of one pixel-art game creature at rest, drawn {n} times,\n"
-                f"once over each grey mannequin of Image 2 and seen from a different side in each, side by side in one row,\n"
-                "left to right.")
-        layout = (f"- Image 2 gives the ONLY layout: {n} grey mannequins on magenta, each centered in its own quarter of the\n"
-                  "  image width, on the same floor line.")
+                f"once over each grey mannequin of Image 2 and seen from a different side in each, "
+                + ("2 on top and 2 below, left\nto right, top row first." if rows > 1 else "side by side in one row,\nleft to right."))
+        layout = (f"- Image 2 gives the ONLY layout: {n} grey mannequins on magenta, each centered in its own "
+                  + ("quarter of the\n  image, 2 on top and 2 below." if rows > 1 else "quarter of the\n  image width, on the same floor line."))
     else:
         layout = f"- Image 2 gives the ONLY layout: {n} grey box{'es' if n > 1 else ''} of {b['w']}x{b['h']} pixel blocks on magenta."
+    if rc and one:
+        head = (f"Create a NEW {gen['aspect']} image: one pixel-art game creature at rest, drawn ONE time, over the grey mannequin of Image 2.")
+        layout = "- Image 2 gives the ONLY layout: 1 grey mannequin on magenta, in the middle of the image."
     head = head if rc else (f"Create a NEW {gen['aspect']} image: one pixel-art game creature at rest, drawn inside the grey box of Image 2."
             if one else
             f"Create a NEW {gen['aspect']} image: a turnaround of one pixel-art game creature at rest, drawn {n} times,\n"
@@ -149,9 +156,17 @@ ROLE OF EACH IMAGE:
 CAMERA: {CAMERA[sheet['view']]}
 
 THE CREATURE: {_creature(sheet)}
-{boxes}{same}
+{boxes}{same}{_de_pe(sheet, word.lower())}
 
 {_grid_lock(sheet, style, gen, n, 'creatures' if n > 1 else 'creature')}"""
+
+
+def _de_pe(sheet, word):
+    """Parada: as patas no chão. Sem isto o site desenha a pata de trás no ar, como fez com o pé da cavaleira."""
+    if sheet["body"] != "quadrupede" or sheet.get("apoio") != "chao":
+        return ""
+    return (f"\nLegs: it stands still on four straight legs, every paw flat on the floor in every {word}. The far legs are only a few blocks\n"
+            "higher than the near ones, because of the camera, as on the mannequins. ZERO lifted paw, ZERO step.")
 
 
 def _img1_line(kind, gen):
@@ -169,6 +184,9 @@ SIDE_WORD = {"SE": "diagonal", "S": "front", "N": "back", "E": "right side"}
 PLACE = {4: ("the FIRST figure from the left", "the SECOND figure from the left", "the THIRD figure from the left",
              "the LAST figure, on the right"),
          3: ("the FIRST figure from the left", "the MIDDLE figure", "the LAST figure, on the right")}
+
+
+EM_DUAS = ("the TOP LEFT figure", "the TOP RIGHT figure", "the BOTTOM LEFT figure", "the BOTTOM RIGHT figure")
 
 
 def sheet_role(sides, dirs, n):
@@ -245,6 +263,229 @@ THE CREATURE: {_creature(sheet)}{facing}
 {frame_lines}
 
 {_grid_lock(sheet, style, gen, n, 'frames')}"""
+
+
+MOVE = {"idle": "standing still and breathing", "move": "moving in place", "run": "running in place", "attack": "attacking once", "hurt": "reacting to a hit",
+        "death": "dying, and the last frame is held"}
+MOVE_BODY = {"quadrupede": {"move": "walking in place", "run": "running in place, a gallop"}, "voador": {"idle": "hovering in place, wings beating slowly",
+             "move": "flying in place", "run": "flying fast in place"}, "patas": {"move": "crawling in place", "run": "scurrying in place"},
+             "flutuante": {"idle": "floating in place", "move": "drifting in place", "run": "rushing in place"}}
+
+
+def _linhas(rows):
+    """"rows 23, 24, 23 and 22"."""
+    rows = [str(r) for r in rows]
+    return ", ".join(rows[:-1]) + " and " + rows[-1]
+
+
+TIPO_EN = {"cao": "dog", "gato": "cat", "rato": "rat", "cavalo": "horse", "urso": "bear", "aranha": "spider", "morcego": "bat"}
+SEM_BONECO = {"quadrupede": "ears, tail, muzzle, mane or horns", "voador": "beak, ears, feathers or tail", "patas": "head, jaws, shell or tail",
+              "flutuante": "hem, arms, hood or horns"}
+
+
+def limb_word(corpo):
+    return {"quadrupede": "of the 4 legs", "voador": "wing", "patas": "leg", "flutuante": "arm"}.get(corpo, "limb")
+
+
+def _aparencia(sheet, d, corpo):
+    """O que a Imagem 1 decide, um item por linha: as partes que a ficha descreve deste lado, e a luz e a sombra."""
+    campo = {"S": "front", "SE": "front", "E": "side", "R": "side", "NE": "back", "N": "back"}.get(d, "side")
+    texto = str(sheet.get(campo, "")).strip().rstrip(".")
+    partes = [x.strip() for x in re.split(r",\s*(?:and\s+)?|;\s*|:\s+", texto) if len(x.strip()) > 3]
+    linhas = [f"  * {x}." for x in partes[:8]]
+    linhas.append(f"  * {SEM_BONECO.get(corpo, 'ears, tail or horns')}, where the creature has them: the shape and the size of Image 1 in ALL the frames.\n"
+                  "    They may swing a little with the movement, but they never turn into those of the mannequin.")
+    linhas.append("  * colors and shading: every light and shadow of Image 1, with 3-4 tones of each color, lighter on top, darker in the folds, under the body and on the far side.\n"
+                  "    ZERO flat one-color body.")
+    return "\n".join(linhas)
+
+
+def cycle_vestido(c, gen, sides, em_duas=False):
+    """Uma metade da animação sobre os manequins. c: a criatura (cria.Creature); sides: as direções da folha, em ordem (em_duas: 2 em cima e 2 embaixo). O boneco padrão, cinza e em
+    xadrez, dá só a pose, o lugar e o tamanho, e a aparência inteira vem da folha; numa geração pedida antes com o manequim vestido (sem "boneco"), as
+    áreas de cor dele dizem onde fica cada parte."""
+    sheet, style, pele = c.sheet, c.style, c.pele()
+    padrao = c.padrao(gen)
+    cyc, d = gen["cycle"], gen["dirs"][0]
+    allf = rig.frames(c.body, cyc)
+    ks = [b["frame"] for b in gen["boxes"]]
+    n, N = len(ks), len(allf)
+    gw, gh = gen["grid"]
+    W, H = L.SITE[gen["aspect"]]
+    px = f"{W / gw:.2f}".rstrip("0").rstrip(".")
+    first, last = ks[0] + 1, ks[-1] + 1
+    move = MOVE_BODY.get(c.body, {}).get(cyc, MOVE[cyc])
+    if c.body == "flutuante" and c.apoio == "chao":
+        move = {"idle": "resting and wobbling", "move": "hopping in place", "run": "hopping fast in place"}.get(cyc, MOVE[cyc])
+    cods = [c.man(gen, b, allf[b["frame"]][0]) for b in gen["boxes"]]
+    tops = [b["y"] + int((m > 0).any(1).argmax()) for b, m in zip(gen["boxes"], cods)]
+    ends = [b["y"] + m.shape[0] - 1 - int((m > 0).any(1)[::-1].argmax()) for b, m in zip(gen["boxes"], cods)]
+    high = max(int((m > 0).any(1).sum()) for m in cods)
+    wide = max(int((m > 0).any(0).sum()) for m in cods)
+    zonas, cabeca = pele.fatos(d) if pele else ([], None)
+    partes = "\n".join(f"  * {nome} ({hexa} in Image 1): on the {' and the '.join(onde)}." for nome, hexa, onde in zonas)
+    limbs = {"voador": "wing", "flutuante": "arm"}.get(c.body, "leg")
+    olhos = d not in ("N",)
+    outline = ES.outline_text(style, "1px closed dark colored outline")
+    shading = ES.shading_text(style)
+    look = ES.look_lines(style, sheet.get("colors", ""))
+    k = sides.index(d) if d in sides else 0
+    outras = len(sides) - 1
+    lugar = ("the ONLY figure" if not outras else EM_DUAS[k] if em_duas else PLACE.get(len(sides), PLACE[4])[k])
+    what = sheet["what"].strip().rstrip(".")
+    metade = N > n
+    filas = sorted({b["row"] for b in gen["boxes"]})
+    duas, por = len(filas) > 1, sum(b["row"] == filas[0] for b in gen["boxes"])
+    ORD = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth")
+    linhas = []
+    chaos = [max(e for e, b in zip(ends, gen["boxes"]) if b["row"] == f) for f in filas]
+    for i, (b, f) in enumerate(zip(gen["boxes"], ks), 1):
+        fila = filas.index(b["row"])
+        chao = chaos[fila]
+        lugar_ = f" ({'top' if fila == 0 else 'bottom'} row, {ORD[(i - 1) % por]} from the left)" if duas else ""
+        linhas.append(f"- Frame {i}{lugar_}: {allf[f][1].strip().rstrip('.')}.")
+        if c.body == "quadrupede" and cyc != "death" and pele:
+            onde = []
+            for nome, x, y in pele.patas(d, allf[f][0]):
+                alto = chao - (b["y"] + y)
+                folga = 3 if "far" in nome or ("back" in nome and d == "S") or ("front" in nome and d == "N") else 1
+                onde.append(f"{nome} at column {b['x'] + x}, " + ("at the floor line" if alto <= folga else f"{alto} up"))
+            linhas.append(f"  The 4 paws, from left to right (N up = N blocks above the floor line): {'; '.join(onde)}.")
+    frames = "\n".join(linhas)
+    pernas = ""
+    if c.body == "quadrupede":
+        pernas = ("\n- FOUR LEGS IN EVERY FRAME: 2 front and 2 back." + (f" The 2 far legs are the {'dark grey' if padrao else 'darker'} shapes behind the {'light grey' if padrao else 'lighter'} near legs: draw each one where it shows,\n"
+                  f"  complete down to its paw, with its own outline and a slightly darker shade of the same {'color' if padrao else 'fur'}. ZERO frame with only two legs." if d in ("E", "R") else
+                  " The back legs show between or beside the front ones only where the mannequin shows them."))
+    elif c.body == "patas":
+        pernas = "\n- EIGHT LEGS: draw every leg that the mannequin shows, each one with its own outline."
+    sola = "lowest paws or feet" if c.apoio == "chao" else "lowest points"
+    if duas:
+        fim = [f"{'top' if k == 0 else 'bottom'} row: they start on rows {_linhas([y for y, b in zip(tops, gen['boxes']) if b['row'] == f])}, {sola} on rows "
+               f"{_linhas([y for y, b in zip(ends, gen['boxes']) if b['row'] == f])}" for k, f in enumerate(filas)]
+        meio = [max(ends[:por]) + 1, min(tops[por:]) - 1]
+        forma = (f"{n} frames, 2 rows of {por}, read left to right, top row first (frames 1 to {por} on top, {por + 1} to {n} below), all of one "
+                 f"{'looping ' if rig.CYCLES[cyc]['loop'] else ''}animation.")
+        lugares = "- PLACE, in block rows counted from the top of the image (the same as the mannequins):\n  " + ";\n  ".join(fim) + f""".
+- TWO ROWS: rows {meio[0]} to {meio[1]} are pure magenta from side to side. The {por} creatures of each row stand on the same floor line, each one in the middle of
+  its own {'quarter' if por == 4 else 'half' if por == 2 else 'part'} of the width. The bottom row is as big as the top row: do NOT enlarge any creature to fill the space, do NOT let two creatures touch.
+- ORDER: the movement goes on from frame {por} (top right) to frame {por + 1} (bottom left). The bottom row is NOT a copy of the top row{'; after frame ' + str(n) + ' comes frame 1 again' if rig.CYCLES[cyc]['loop'] else ''}."""
+    else:
+        forma = (f"a horizontal strip of {n} frames ({f'frames {first} to {last} of {N} in one looping animation' if rig.CYCLES[cyc]['loop'] else f'frames {first} to {last} of {N} in one animation'}),"
+                 " read left to right.")
+        lugares = (f"- PLACE, in block rows counted from the top of the image (the same as the mannequins): the creatures start on rows {_linhas(tops)}, {sola} on"
+                   f" rows {_linhas(ends)}.")
+    if padrao:
+        bicho = TIPO_EN.get(str(sheet.get("tipo") or ""), "creature")
+        sem = SEM_BONECO.get(c.body, "ears, tail or horns")
+        lados = (f"Lighter {limbs}s are the near ones, darker {limbs}s are the far ones." if d in ("E", "R") else
+                 f"Lighter {limbs}s are on its RIGHT side, darker {limbs}s on its LEFT side: the two greys only tell them apart.")
+        lugares = lugares.replace("(the same as the mannequins):", "(the creature itself, which can be shorter or taller than the grey mannequin where their heads or tails differ):")
+        return f"""Create a NEW {gen['aspect']} pixel-art image: {forma}
+The creature from Image 1 is {move}. Draw the same creature {n} times, once in the pose of each grey mannequin of Image 2.
+The LOOK comes only from Image 1. The POSE, the place and the size come only from Image 2.
+""" + (f"""These are ONLY frames {first} to {last} of the {N}; the others go in another image. Draw exactly these {n} poses: do NOT squeeze the whole movement into them.
+""" if metade else "") + f"""
+PIXEL SIZE, THE MOST IMPORTANT RULE:
+- The whole image is ONE grid of {gw}x{gh} square blocks. In a {W}x{H} image each block is {px} x {px} image pixels.
+- One block is the SMALLEST thing you can draw. Everything is made of whole blocks of this one size: head, eyes, body, {limbs}s, tail and outline.
+  ZERO smaller pixels anywhere, ZERO half blocks, ZERO fine detail.
+- Image 1 is already drawn with these exact blocks. Match them, with the same amount of shading.
+- The checkerboard on the mannequins of Image 2 is a RULER: each little square of it is ONE block. Draw with squares of that size.
+  The result has ZERO checkerboard and ZERO grey from the mannequins.
+- The creature is SMALL on purpose: at most {high} blocks tall and {wide} blocks wide in these frames; its head is as big as in Image 1.
+  Do NOT enlarge it to fill the empty space and do NOT shrink it.
+- THE MANNEQUINS ARE A PLAIN GREY {bicho.upper()}, NOT THIS CREATURE. They have none of its colors, markings or accessories, and the wrong {sem}. Do NOT copy
+  their shape or their outline: draw the creature of Image 1 from scratch, in the same pose.
+
+ROLE OF EACH IMAGE:
+- Image 1 is the approved creature sheet, ONE creature at rest""" + (f""" in {len(sides)} poses. Copy the look from {lugar}: {rig.FACING[d]}. The other {outras} figures only show
+  the same creature from other sides: do NOT draw them, and do NOT copy the resting pose.""" if outras else ". Copy the look from it; do NOT copy the resting pose.") + f""" The result is NOT a creature sheet.
+- Image 2 gives ONLY the poses, the places and the size: where the body, the head and each {limb_word(c.body)} are in each frame. {lados}
+  Do NOT invent other poses.
+- The LOOK is that figure of Image 1, redrawn in each pose:
+{_aparencia(sheet, d, c.body)}
+- Every part and accessory has the SAME shape, size and colors in all {N} frames of the animation. They only move with the body.
+{lugares}
+
+CAMERA: {CAMERA[sheet['view']]}
+
+THE {n} FRAMES (all {rig.FACING[d]}; keep this facing in every frame):
+{frames}{pernas}
+
+SAME CREATURE IN ALL {N} FRAMES OF THE ANIMATION:
+- {what}. Body plan: {body_plan(sheet)}.
+- The head""" + (", the eyes, the nose" if olhos else "") + f""" and every marking and accessory are IDENTICAL in every frame, block by block, only moved with the pose.""" + (""" ZERO blinking.""" if olhos else " No face visible.") + f"""
+- {outline}, all the way around; {shading}. Use only the flat colors of Image 1.""" + (f"\n- {look}." if look else "") + """
+- Every pixel of the creature is fully opaque, even for a ghost or a slime: no see-through parts, no glow.
+
+BACKGROUND:
+- 100% flat solid pure magenta (#FF00FF), clean magenta between the """ + f"""{n} figures. ZERO floor, ZERO shadow, ZERO motion lines, ZERO effects, ZERO blur, ZERO anti-aliasing, ZERO text."""
+    return f"""Create a NEW {gen['aspect']} pixel-art image: {forma}
+The creature from Image 1 is {move}. Draw the same creature {n} times, once on each dressed mannequin of Image 2.
+""" + (f"""These are ONLY frames {first} to {last} of the {N}; the others go in another image. Draw exactly these {n} poses: do NOT squeeze the whole movement into them.
+""" if metade else "") + f"""
+PIXEL SIZE, THE MOST IMPORTANT RULE:
+- The whole image is ONE grid of {gw}x{gh} square blocks. In a {W}x{H} image each block is {px} x {px} image pixels.
+- One block is the SMALLEST thing you can draw. Everything is made of whole blocks of this one size: head, eyes, body, {limbs}s, tail and outline.
+  ZERO smaller pixels anywhere, ZERO half blocks, ZERO fine detail.
+- Image 1 is already drawn with these exact blocks. Match them.
+- The checkerboard on the mannequins of Image 2 is a RULER: each little square of it is ONE block. Draw with squares of that size.
+  Do NOT draw the checkerboard itself.
+- The creature is SMALL on purpose: at most {high} blocks tall and {wide} blocks wide in these frames""" + (f"; its head is {cabeca[0]} blocks wide and {cabeca[1]} tall" if cabeca else "") + f""".
+  Do NOT enlarge it to fill the empty space and do NOT shrink it.
+- THE MANNEQUINS ALREADY WEAR THIS CREATURE, as flat colored areas. Each area is the exact place, outline and size of one part of it:
+{partes}
+  Fill every area with that same part of Image 1, block by block, and keep its outline. The parts have the SAME size and shape in all the frames of the
+  animation: ZERO bigger or smaller head, ears, muzzle, tail or body, ZERO new or missing parts.
+
+ROLE OF EACH IMAGE:
+- Image 1 is the approved creature sheet, ONE creature at rest""" + (f""" in {len(sides)} poses. Copy the look from {lugar}: {rig.FACING[d]}. The other {outras} figures only show
+  the same creature from other sides: do NOT draw them, and do NOT copy the resting pose.""" if outras else ". Copy the look from it; do NOT copy the resting pose.") + f""" The result is NOT a creature sheet.
+- Image 2 gives the ONLY poses, places and sizes. Replace each mannequin completely with the creature: same head, body, {limbs}s and tail, in the same place.
+  Lighter {limbs}s are on its RIGHT side; darker {limbs}s are on its LEFT side: the darker tone only tells them apart, the real colors are those of Image 1.
+  The flat colors only show WHERE each part is: every real color, light, shadow and detail comes from Image 1.
+- TRACE Image 2: put every part on top of the same part of its mannequin. Do NOT invent other poses.
+{lugares}
+
+CAMERA: {CAMERA[sheet['view']]}
+
+THE {n} FRAMES (all {rig.FACING[d]}; keep this facing in every frame):
+{frames}{pernas}
+
+SAME CREATURE IN ALL {N} FRAMES OF THE ANIMATION:
+- {what}. Body plan: {body_plan(sheet)}.{_detail(sheet, d)}
+- The head""" + (", the eyes, the nose" if olhos else "") + f""" and every marking and accessory are IDENTICAL in every frame, block by block, only moved with the mannequin.""" + (""" ZERO blinking.""" if olhos else " No face visible.") + f"""
+- {outline}, all the way around; {shading}. Use only the flat colors of Image 1.""" + (f"\n- {look}." if look else "") + """
+- Every pixel of the creature is fully opaque, even for a ghost or a slime: no see-through parts, no glow.
+
+BACKGROUND:
+- 100% flat solid pure magenta (#FF00FF), clean magenta between the """ + f"""{n} figures. ZERO floor, ZERO shadow, ZERO motion lines, ZERO effects, ZERO blur, ZERO anti-aliasing, ZERO text."""
+
+
+# ---------------------------------------------------------------- a correção na mesma conversa (mesmo_chat.py)
+IGUAIS = "Everything else stays as in the first request: same creature, same colors, same poses, same places."
+FIXO = "The rest of the creature and its pose do not change."
+REFAZ = {
+    "fundo": ("the background is not one flat color", "paint the whole background with flat pure magenta (#FF00FF): ZERO floor, ZERO shadow, ZERO gradient, ZERO scenery"),
+    "formato errado": ("the image has the wrong aspect ratio", "keep the aspect ratio named above"),
+    "caixa vazia": ("a figure is missing", "draw one creature on EVERY mannequin of Image 2, none left out"),
+    "caixa cinza": ("the grey boxes of Image 2 are still in the drawing", "draw only the creatures on pure magenta, without the grey boxes and lines"),
+    "boneco cinza": ("the grey mannequin is still visible", "cover every mannequin completely with the creature, in its real colors: no grey mannequin left"),
+    "xadrez": ("the checkerboard of the mannequins is still in the drawing", "draw flat clean color areas: the checkerboard is only a ruler, ZERO checkered squares on the creature"),
+    "cortada": ("a figure touches the edge of the image", "keep every creature inside the image, in the place and size of its mannequin, with magenta all around it"),
+    "juntas": ("two figures touch each other", "keep clean magenta between the creatures, each one in the place and size of its mannequin"),
+    "quadros iguais": ("the frames show the same pose", "each frame copies the pose of its OWN mannequin in Image 2: the poses are different"),
+    "espelhado": ("the creature looks to the wrong side", "every creature faces the same way as its mannequin in Image 2"),
+    "errado": ("the poses are not the poses of the mannequins", "trace the pose of each mannequin of Image 2, in the same order, left to right"),
+    "ordem": ("the poses are in another order", "follow the order of the mannequins of Image 2, left to right"),
+    "poses": ("the poses do not follow the mannequins closely", "trace the pose of each mannequin of Image 2"),
+    "fraco": ("the creature does not match its mannequins", "trace each mannequin of Image 2: same pose, same place, same size"),
+    "pixel fino": ("the drawing has pixels smaller than the grid", "redraw everything with whole blocks of the grid: ZERO smaller pixels, ZERO fine lines, simpler shapes"),
+    "maior": ("the creature is bigger than its mannequins", "draw it at the exact size of its mannequins in Image 2, with more magenta around it"),
+    "menor": ("the creature is smaller than its mannequins", "draw it at the exact size of its mannequins in Image 2"),
+    "passa do quadro": ("a part of the creature goes past its mannequin", "keep every part inside the outline of its mannequin in Image 2"),
+}
 
 
 def prev_half_note(k):

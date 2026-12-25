@@ -7,7 +7,7 @@ um pedido ao Gemini, com o quadro e o que mudar (prompts.head_fix), nunca uma c�
 
 import numpy as np
 
-NECK = {"chibi_32": 14, "chibi_32_25": 14, "cozy_48": 17, "cozy_48_140": 17, "studio_64": 22, "heroic_128": 23}   # linhas de cabeça, do topo do cabelo
+NECK = {"chibi_32": 14, "chibi_32_25": 14, "cozy_48": 17, "cozy_48_140": 17, "studio_64": 22, "studio_64_8": 22, "heroic_128": 23}   # linhas de cabeça, do topo do cabelo
 DIFF = 60           # soma das diferenças de cor (0 a 765) a partir da qual um pixel mudou
 HAIR = {32: 1, 48: 1, 64: 2, 128: 2}    # de quantos pixels para cima o topo do cabelo fora do lugar aparece
 CHANGED = 18.0      # % da cabeça com outra cor ou outro contorno, a partir da qual o quadro destoa

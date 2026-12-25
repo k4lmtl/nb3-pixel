@@ -8,7 +8,7 @@
 
 A sprite is flat, so the game's light brightens the whole drawing evenly. This skill makes the volume map (normal map), a second image that says which way each pixel is facing. With it, the torch on the left lights only the left side.
 
-Everything is made with code, and your sheet doesn't change.
+Everything is made with code, and your sheet doesn't change. If Claude finds a problem in your sheet or in a map you already saw, it tells you and asks before changing anything.
 
 ## What to ask for
 

@@ -11,6 +11,8 @@ Makes two kinds of scenery:
 - **textures that tile with no seams**, to build the map: floor, wall in bands (wallpaper, wainscoting, baseboard), ceiling, door, window, and variations with stains and wear. They work for a tilemap seen from above and for the walls of a 3D game;
 - **the whole background of a side-view level**, split into layers that move at different speeds (parallax).
 
+If something is wrong with an image, Claude says what it is and what fixing it costs, and asks if you want to fix it or keep it. A correction goes in the same Gemini conversation, and the earlier image is kept.
+
 ## What to ask for
 
 ```text
@@ -29,7 +31,7 @@ Create a background of a city at night, with 4 parallax layers, for a platformer
 
 ## How many Gemini images
 
-1 per surface, plus 1 for its variations. If the seam shows, 1 more for the repair. A background with 4 layers takes 5.
+1 per surface, plus 1 for its variations. If the seam shows and you want it repaired, 1 more. A background with 4 layers takes 5.
 
 ## What has been tested
 

@@ -36,7 +36,7 @@ A made-up test game, with and without it. It has not yet been tested with Gemini
 
 ## Limits
 
-- It doesn't delete or replace a decision already written unless you choose to.
+- It doesn't delete or replace a decision already written unless you choose to. When something in the game goes against one, it asks if you want to fix it or keep it.
 
 ## Details
 

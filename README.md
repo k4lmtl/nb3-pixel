@@ -87,7 +87,7 @@ You don't need to memorize the names: describe what you want, and Claude picks t
 | :- | :- | :- |
 | a character that walks | `nb3-humanoid` | 1 pose sheet, plus 3 to 6 to walk in 4 directions |
 | that character fighting, fishing, sitting | `nb3-complement` | 1 or 2 per direction; up to 4 at 128 px with a long weapon |
-| an animal, a monster or a ghost | `nb3-non-humanoid` | 1 pose sheet, plus 6 per animation, or 2 in a side-view game |
+| an animal, a monster or a ghost | `nb3-non-humanoid` | 1 pose sheet, plus 3 per animation, or 1 in a side-view game |
 | a chest, a potion, inventory icons | `nb3-object` | 1 for up to 12 items, plus 1 per animation |
 | a floor, a wall or a level background | `nb3-scene` | 1 per surface, plus 1 for its variations; 5 for a 4-layer background |
 | fire, magic, an explosion, a portal | `nb3-particle` | none |
@@ -101,7 +101,7 @@ The skills that draw all read the same style file from your game, `pixel_estilo.
 <table>
   <tr>
     <td width="50%"><img src="docs/img/passo-1.png" width="100%" alt="Four grey mannequins in walking poses on a magenta background"></td>
-    <td width="50%"><strong>1. Claude prepares</strong><br>It gives you the finished prompt and the images that go with it, such as the mannequins that show each pose.</td>
+    <td width="50%"><strong>1. Claude prepares</strong><br>It makes the mannequins that show each pose and lets you approve the movement in a GIF. Then it gives you the finished prompt and the images that go with it.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/img/passo-2.png" width="100%" alt="The character drawn by Gemini in the same four poses, on a magenta background"></td>
@@ -109,7 +109,7 @@ The skills that draw all read the same style file from your game, `pixel_estilo.
   </tr>
   <tr>
     <td width="50%"><img src="docs/img/passo-3.gif" width="100%" alt="The character walking, already cut out from the background"></td>
-    <td width="50%"><strong>3. Claude assembles</strong><br>It checks the image, removes the background, fixes the pixels and colors, and hands you the sheet and the GIF. If something came out wrong, it tells you what.</td>
+    <td width="50%"><strong>3. Claude assembles</strong><br>It checks the image, removes the background, fixes the pixels and colors, and hands you the sheet and the GIF. If something came out wrong, it tells you what and asks if you want to fix it or keep it.</td>
   </tr>
 </table>
 
@@ -191,7 +191,7 @@ layers, for a platformer.
 ```
 
 > [!TIP]
-> Generate each image in a **new Gemini conversation**. In the same conversation, it tends to return the previous image.
+> Generate each new image in a **new Gemini conversation**. In the same conversation, it tends to return the previous image. Only a correction goes back to the conversation that made the image, and Claude tells you when.
 
 ## What has been tested
 
@@ -199,9 +199,9 @@ The set is new. This table shows what has actually been through the Gemini websi
 
 | Skill | Tested | Not yet |
 | :- | :- | :- |
-| `nb3-humanoid` | 4-pose sheet and diagonal walk, at 32, 48, 64 and 128 px | the other directions, running and standing idle |
-| `nb3-complement` | toasting at 64 px; waving on the diagonal at 128 px | the other actions on a character (all 31 mannequins are ready) |
-| `nb3-non-humanoid` | 4-pose sheets of the 11 example creatures; side-view movement of the fox, hawk, spider and slime, with the whole sheet | the other animations and directions with the whole sheet |
+| `nb3-humanoid` | 4-pose sheet, diagonal walk and diagonal run, at 32, 48, 64 and 128 px | the other directions and standing idle; the walk with the dressed mannequins |
+| `nb3-complement` | a sword swing and a toast at 64 px, and waving at 128 px, all on the diagonal | the other actions and directions, and 32 and 48 px (all 31 mannequins are ready) |
+| `nb3-non-humanoid` | 4-pose sheets of the 11 example creatures; a 64 px dog running sideways; with an earlier version, the fox, hawk, spider and slime moving sideways | the other animations and directions, and frames bigger than 64 px |
 | `nb3-object` | object and icon sheets, and the chest opening in 8 frames, at 32, 48, 64 and 128; the lit torch at 128; the spinning coin | the other three animation models: door, sparkle and lever |
 | `nb3-scene` | floor and wall with variations; a cave with 4 parallax layers | screens of other sizes |
 | `nb3-particle` | the 15 effects, which come out identical to the examples | new effects vary: look at the frames before using them |
@@ -240,7 +240,7 @@ Yes. `nb3-humanoid` starts from a sprite in your game, a drawing or photo, or ju
 <summary><strong>Gemini returned the same image, or drew it wrong. Now what?</strong></summary>
 <br>
 
-Send the image to Claude anyway. It checks the image, tells you what failed and gives you the same generation again, so you can try in a new conversation. Redoing a few is normal.
+Send the image to Claude anyway. It checks the image, tells you what is wrong and what fixing it costs, and asks if you want to fix it or keep it as it is. If you want it fixed, you get a short request to paste in the same conversation. If Gemini returned the same image, you try again in a new one. Redoing a few is normal.
 
 </details>
 

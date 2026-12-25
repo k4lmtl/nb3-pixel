@@ -12,6 +12,8 @@ tools/pincel.py (DESENHO.md). Na pasta ficam também efeito.json, analise/ (o qu
     python fx.py gray      --effect pixel_efeitos/x                      (o manequim: a prévia cinza do desenho.py, para julgar o movimento)
     python fx.py effects                                                 (as rampas de cor, e os efeitos em camadas)
     python fx.py analyze   --effect pixel_efeitos/x --ref ref.gif [--cols 8 --rows 1] [--crop x,y,w,h]
+    python fx.py guarda    --effect pixel_efeitos/x                      (depois de mostrar: guarda a versão que o usuário viu)
+    python fx.py volta     --effect pixel_efeitos/x --to 1               (volta a uma versão guardada)
     python fx.py status    --effect pixel_efeitos/x
     python fx.py style     --from pixel_efeitos/x                        (o estilo do projeto; --new cria)
 
@@ -326,6 +328,8 @@ def cmd_draw(a):
     print(f"folha: {os.path.join(pasta, e['nome'] + '.png')} ({n} quadros de {w}x{h}, {meta['ms']} ms)"
           + (f"; brilho em separado: {e['nome']}_brilho.png" if meta["brilho"] else ""))
     print(f"GIF: {os.path.join(pasta, e['nome'] + '.gif')}; quadros numerados: {os.path.join(pasta, 'quadros.png')}")
+    if ruim and versoes(d):
+        print(ja_visto(d, 'aceita, no efeito.json: ["NOME"]'))
     print("EFEITO OK" + (f", mas olhe ({', '.join(k for k, _ in ruim)})" if ruim else "") + "; abra quadros.png e olhe um a um antes de mostrar")
 
 
@@ -365,6 +369,73 @@ def cmd_particles(a):
     bg.convert("RGB").resize((bg.width * z, bg.height * z), Image.NEAREST).save(base + "_previa.png")
     print(f"{base}.png: {len(linhas)} partículas, {vida} quadros de vida, {lado}x{lado}; prévia: {base}_previa.png")
     print("PARTICULAS OK")
+
+
+# ---------------------------------------------------------------- as versões que o usuário viu
+FORA_DA_VERSAO = ("versoes", "analise", "__pycache__")
+
+
+def versoes(d):
+    p = os.path.join(d, "versoes")
+    return sorted(int(x) for x in os.listdir(p) if x.isdigit()) if os.path.isdir(p) else []
+
+
+def _arquivos(d):
+    """{caminho relativo: conteúdo} do que faz parte de uma versão."""
+    out = {}
+    for raiz, pastas, nomes in os.walk(d):
+        pastas[:] = [x for x in pastas if x not in FORA_DA_VERSAO]
+        for n in nomes:
+            p = os.path.join(raiz, n)
+            out[os.path.relpath(p, d)] = open(p, "rb").read()
+    return out
+
+
+def guarda_versao(d):
+    """Copia o efeito de agora para versoes/<N>/, se ele ainda não está lá. Devolve (número, se é novo)."""
+    agora = _arquivos(d)
+    if not agora:
+        raise SystemExit(f"não há efeito em {d}")
+    for n in reversed(versoes(d)):
+        if _arquivos(os.path.join(d, "versoes", str(n))) == agora:
+            return n, False
+    n = max(versoes(d), default=0) + 1
+    for rel, dados in agora.items():
+        p = os.path.join(d, "versoes", str(n), rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "wb").write(dados)
+    return n, True
+
+
+def cmd_guarda(a):
+    d = pasta_de(a.effect)
+    n, novo = guarda_versao(d)
+    print(f"GUARDADA: versão {n}" + ("" if novo else " (já estava)") + ". Daqui em diante, um erro que já estava nela se avisa e se pergunta antes de corrigir")
+
+
+def cmd_volta(a):
+    d = pasta_de(a.effect)
+    tem = versoes(d)
+    if a.to not in tem:
+        print("versões guardadas: " + (", ".join(map(str, tem)) or "nenhuma"))
+        if a.to is None:
+            return
+        raise SystemExit(f"não há versão {a.to}")
+    ficou, _ = guarda_versao(d)
+    for rel in _arquivos(d):
+        os.remove(os.path.join(d, rel))
+    for rel, dados in _arquivos(os.path.join(d, "versoes", str(a.to))).items():
+        p = os.path.join(d, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "wb").write(dados)
+    print(f"VOLTA OK: a versão {a.to} está no lugar" + (f"; a de antes ficou guardada como {ficou}" if ficou != a.to else ""))
+
+
+def ja_visto(d, onde):
+    """O que dizer de um erro num efeito que o usuário já viu. onde: em que arquivo o aceite fica."""
+    v = versoes(d)
+    return "" if not v else (f"O usuário já viu este efeito (versões guardadas: {', '.join(map(str, v))}). Um erro do que você acabou de mudar a pedido dele, acerte; um erro que já estava"
+                             f" na versão que ele viu, avise e pergunte antes de mexer (não custa geração). Se ele aceitar, o nome do erro vai em {onde}")
 
 
 # ---------------------------------------------------------------- receitas para uma imagem
@@ -575,20 +646,20 @@ def cmd_check(a):
         k, puro = Z.fundo_de(img)
         print(f"imagem {W}x{H}; fundo {'#%02X%02X%02X' % tuple(int(v) for v in k)} em {puro:.0f}% da borda")
         if puro < 90:
-            print("FUNDO: não é uma cor lisa, ou o desenho sai da imagem. Peça uma versão com fundo transparente ou de uma cor só")
-            print("CHECK: NÃO SERVE (FUNDO)")
+            print("FUNDO: não é uma cor lisa, ou o desenho sai da imagem")
+            print("CHECK: ERRO ACHADO na imagem do usuário (FUNDO). Avise e pergunte: sem outra versão, com fundo transparente ou de uma cor só, não dá para animar")
             return
         if np.ptp(k) < 110:
-            nota.append("fundo sem cor viva: veja se ele não ficou preso nos vãos nem comeu o desenho")
+            nota.append("FUNDO FRACO: sem cor viva, veja se ele não ficou preso nos vãos nem comeu o desenho")
         per, claro = (a.pixel, True) if a.pixel else Z.pixel_de(img, max(1.0, W / 160)) if min(H, W) >= 380 else (1.0, True)
         print(f"pixel do desenho: ~{per:.1f} px" if claro else f"não achei uma grade regular; li em blocos de {per:.1f} px (--pixel <px> diz o certo)")
         q = Z.tira_fundo(Z._amostra(img, per) if per > 1.2 else img, k)
     if (q[..., 3] > 0).sum() < 60:
-        print("CHECK: NÃO SERVE (quase não há desenho)")
+        print("CHECK: ERRO ACHADO na imagem do usuário (quase não há desenho). Avise e pergunte se é essa mesma a imagem: assim não dá para animar")
         return
     op = q[..., 3] > 0
     if max(op[0].sum(), op[-1].sum(), op[:, 0].sum(), op[:, -1].sum()) >= 4:
-        nota.append("o desenho encosta na beira da imagem e pode estar cortado")
+        nota.append("IMAGEM CORTADA: o desenho encosta na beira da imagem e pode estar cortado")
     q = Z.recorta(q, 1)
     if a.size:
         q = Z.reduz_para(q, a.size)
@@ -608,9 +679,11 @@ def cmd_check(a):
             q = V.fecha(q, fr, nuc[:2])
             print(f"vãos vazios em volta do núcleo: {px} px fechados com fios nas cores da imagem")
         elif fr:
-            nota.append(f"{px} px de vão vazio em volta do núcleo; --fill fecha com fios nas cores da imagem")
+            nota.append(f"VÃOS: {px} px vazios em volta do núcleo; com o sim do usuário, --fill fecha com fios nas cores da imagem")
     Image.fromarray(q).save(os.path.join(p, "limpa.png"))
-    print("CHECK OK" + (f", mas olhe ({'; '.join(nota)})" if nota else ""))
+    nota = [x for x in nota if x.split(":")[0] not in (e.get("aceita") or ())]
+    print("CHECK OK" + (f", mas olhe ({'; '.join(nota)}). A imagem é do usuário: se for erro de verdade, avise e pergunte antes de mexer; se ele"
+                        ' aceitar, o nome vai em aceita, no efeito.json: ["VÃOS"]' if nota else ""))
     if a.keep and all(x.get("onde") for x in e["partes"]):
         print("fiquei com o 'onde' que já estava em efeito.json (--keep)")
     else:
@@ -718,8 +791,11 @@ def termina(a, e, d, qs, centro, cl, n, man, meio=None, refaz=()):
         print(f"OLHE {k}: {v}")
     print(f"folha: {os.path.join(pasta, e['nome'] + '.png')} ({n} quadros de {w}x{h}, {meta['ms']} ms); GIF e quadros.png na mesma pasta")
     if refaz:
-        print("AINDA NÃO ESTÁ PRONTO: mude o desenho.py e rode make de novo (" + ", ".join(k for k, _ in refaz) + ")")
+        print("AINDA NÃO ESTÁ PRONTO: mude o desenho.py e rode make de novo (" + ", ".join(k for k, _ in refaz) + ")" if not versoes(d) else
+              f"ERRO ACHADO ({', '.join(k for k, _ in refaz)}). " + ja_visto(d, "ACEITA, no desenho.py"))
         return
+    if ruim and versoes(d):
+        print(ja_visto(d, 'aceita, no efeito.json: ["NOME"]'))
     print("ANIMACAO OK" + (f", mas olhe ({', '.join(k for k, _ in ruim)})" if ruim else "") + "; abra quadros.png" + ("" if neon else " e compare com partes/limpa.png") + " antes de mostrar")
 
 
@@ -890,8 +966,11 @@ def cmd_status(a):
     print("análise:", ", ".join(r["nome"] for r in refs) or "nenhuma referência ainda (fx.py analyze)")
     tem = lambda *p: os.path.exists(os.path.join(d, *p))
     e = le_efeito(d)
+    print("versões guardadas:", ", ".join(map(str, versoes(d))) or "nenhuma ainda (fx.py guarda, depois de mostrar ao usuário)")
+    if e.get("aceita"):
+        print("aceito pelo usuário:", ", ".join(e["aceita"]))
     if tipo in ("codigo", "manequim"):
-        print(f"{e['nome']}: {e['titulo']}, {e['quadros']} quadros, cores {nomes_de(e['cores'])}")
+        print(f"{e['nome']}: {e['titulo']}, {e['quadros']} quadros" + (f", cores {nomes_de(e['cores'])}" if e.get("cores") else ""))
         print("animação:", "pronta em out/" if tem("out", e["nome"] + ".png") else "a fazer (fx.py make)")
     elif tipo == "imagem":
         print(f"{e['nome']}: imagem do usuário, {'repete' if e['repete'] else 'toca uma vez'}, {e['quadros']} quadros, {len(e['partes'])} partes")
@@ -964,6 +1043,8 @@ def main():
     p = novo("animate", cmd_animate, "anima as partes e monta a folha")
     p.add_argument("--frames", type=int, choices=E.QUADROS)
     p.add_argument("--lock", action="store_true", help="leva as cores à paleta do projeto")
+    novo("guarda", cmd_guarda, "depois de mostrar: guarda a versão que o usuário viu")
+    novo("volta", cmd_volta, "volta a uma versão guardada").add_argument("--to", type=int, help="o número da versão; sem --to, lista")
     novo("status", cmd_status, "o que falta")
     a = ap.parse_args()
     a.fn(a)

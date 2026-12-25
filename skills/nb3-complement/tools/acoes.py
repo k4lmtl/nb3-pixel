@@ -330,7 +330,8 @@ def _hand_words(body, pose, side):
     if len(tg) == 1 and "ang" in tg[0][1] and tg[0][1]["ang"] is None:
         return "hanging relaxed at the side"
     if len(tg) == 1 and isinstance(tg[0][1].get("em"), str) and tg[0][1]["em"] in NAMED \
-            and max(abs(float(x)) for x in tg[0][1].get("mais", (0,))) <= 3.2:
+            and max(abs(float(x)) for x in tg[0][1].get("mais", (0,))) <= 3.2 \
+            and (tg[0][1]["em"] != "cabeca" or sum(abs(float(x)) for x in tg[0][1].get("mais", (0,))) <= 4):   # ao lado da cabeça não é em cima dela
         return NAMED[tg[0][1]["em"]]
     s = -1.0 if side == "d" else 1.0
     kc = M.scales(body)[1] if body.get("reta") else body["cell"] / 64.0     # no heroic_128 o braço é curto para o quadro

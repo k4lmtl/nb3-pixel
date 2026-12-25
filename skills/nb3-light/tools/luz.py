@@ -4,6 +4,7 @@
     python luz.py map     --sheet heroi_walk.png [--out pixel_luz/heroi] [--strength 1.0] [--faces faces.json] [--frame 64x64]
     python luz.py check   --sheet heroi_walk.png --map pixel_luz/heroi/heroi_walk_normal.png
     python luz.py preview --sheet heroi_walk.png --map ... [--light fogo|luar|lampada|magia|#RRGGBB]
+    python luz.py volta   --sheet heroi_walk.png --to 1         (volta a um mapa de antes; cada mapa trocado fica guardado em antes/)
     python luz.py grid    --sheet geladeira.png                 (o desenho ampliado com régua, para marcar as faces retas)
     python luz.py godot   --sheet ... --map ... --out <pasta do projeto>/luz   (shaders e cenas prontas, já com a folha)
 
@@ -11,8 +12,11 @@ A folha nunca é alterada. A grade vem do .meta.json ao lado dela.
 """
 
 import argparse
+import hashlib
 import json
 import os
+import re
+import shutil
 import sys
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -163,23 +167,96 @@ def confere(im, g, mp, faces=None):
         print("tremor da luz entre quadros: " + ", ".join(f"{a} {b:.1f}%" for a, b in zip(g.nomes, t)) + f" (limite {TREMOR:.0f}%)")
         for a, b in zip(g.nomes, t):
             if b > TREMOR:
-                aviso.append(f"TREMOR na linha {a} ({b:.1f}%): olhe o GIF; baixe com --strength 0.7. Se os quadros são poses diferentes, e não uma animação, ignore")
+                aviso.append(f"TREMOR na linha {a} ({b:.1f}%): olhe o GIF; baixa com --strength 0.7. Se os quadros são poses diferentes, e não uma animação, ignore")
     f, x, y = I.luz_pintada(im, n, g)
     print(f"luz já pintada no desenho: {f:.0f} (de {I.de_onde(x, y)}; briga com a do jogo a partir de {PINTADA:.0f})")
     if f >= PINTADA:
-        aviso.append(f"LUZ PINTADA forte, de {I.de_onde(x, y)}: com a luz do outro lado, o desenho mostra as duas sombras. Veja a prévia; se incomodar, gere o desenho com luz de frente (no pixel_estilo.json, light: front)")
+        aviso.append(f"LUZ PINTADA forte, de {I.de_onde(x, y)}: com a luz do outro lado, o desenho mostra as duas sombras. A folha é do usuário: veja a prévia e, se incomodar, avise e pergunte se ele quer gerar o desenho de novo com luz de frente (no pixel_estilo.json, light: front) ou aceitar como está")
     return ruim, aviso
 
 
-def fecha(ruim, aviso, ok):
-    for a in aviso:
-        print("AVISO  " + a)
+def sigla(texto):
+    """O nome do problema: as palavras em maiúsculas do começo da frase."""
+    return re.match(r"(?:[A-Z]+ ?)+", texto).group().strip()
+
+
+def folha_id(a):
+    return hashlib.sha1(F.abre(a.sheet).tobytes()).hexdigest()[:16]
+
+
+def meta_do_mapa(a, mapa=None):
+    return os.path.splitext(mapa or a.map or os.path.join(pasta(a), nome(a) + "_normal.png"))[0] + ".meta.json"
+
+
+def le_meta(fp):
+    return json.load(open(fp, encoding="utf-8")) if os.path.isfile(fp) else {}
+
+
+def fecha(a, ruim, aviso, ok, meu):
+    """O fim do map e do check. O que o usuário aceitou nesta folha fica no .meta.json do mapa e não volta a aparecer.
+    meu: o mapa acabou de sair daqui, e o usuário ainda não o viu."""
+    fp, eu = meta_do_mapa(a), folha_id(a)
+    meta = le_meta(fp)
+    if a.aceitar:
+        if "TAMANHO" in a.aceitar and any(sigla(x) == "TAMANHO" for x in ruim):
+            raise SystemExit("TAMANHO não dá para aceitar: com outro tamanho, o mapa não cabe na folha. Diga isso ao usuário")
+        meta.setdefault("aceitos", {})[eu] = sorted({*meta.get("aceitos", {}).get(eu, []), *a.aceitar})
+        json.dump(meta, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    ja = set(meta.get("aceitos", {}).get(eu, []))
+    calado = sorted({sigla(x) for x in ruim + aviso} & ja)
+    if calado:
+        print("já aceito pelo usuário nesta folha, não pergunte de novo: " + ", ".join(calado))
+    ruim, aviso = ([x for x in v if sigla(x) not in ja] for v in (ruim, aviso))
+    for x in aviso:
+        print("AVISO  " + x)
     if ruim:
-        for r in ruim:
-            print("FALTA  " + r)
-        print("MAPA: REFAZER")
+        for x in ruim:
+            print("FALTA  " + x)
+        if meu:
+            print("MAPA: REFAZER")
+        else:
+            print(f"MAPA: ERRO ACHADO ({', '.join(sigla(x) for x in ruim)}). PARE: avise o usuário e pergunte se ele quer que o mapa seja refeito (por código,"
+                  " nenhuma geração) ou aceita como está; o de agora fica guardado")
+            print(f'  se ele aceitar: luz.py check com --aceitar "{sigla(ruim[0])}"')
         sys.exit(1)
     print(ok)
+
+
+def antes(a):
+    """(pasta, números) dos mapas que já foram trocados."""
+    p = os.path.join(pasta(a), "antes")
+    ns = [int(m.group(1)) for f in (os.listdir(p) if os.path.isdir(p) else []) if (m := re.fullmatch(re.escape(nome(a)) + r"_normal_(\d+)\.png", f))]
+    return p, sorted(ns)
+
+
+def guarda(a):
+    """O mapa de agora e o .meta.json dele vão para antes/. Devolve o número, ou None se não havia mapa."""
+    fp = os.path.join(pasta(a), nome(a) + "_normal.png")
+    if not os.path.isfile(fp):
+        return None
+    p, ns = antes(a)
+    n = max(ns, default=0) + 1
+    os.makedirs(p, exist_ok=True)
+    os.replace(fp, os.path.join(p, f"{nome(a)}_normal_{n}.png"))
+    if os.path.isfile(meta_do_mapa(a, fp)):
+        shutil.copyfile(meta_do_mapa(a, fp), os.path.join(p, f"{nome(a)}_normal_{n}.meta.json"))
+    return n
+
+
+def c_volta(a):
+    p, ns = antes(a)
+    if a.to not in ns:
+        print("mapas guardados: " + (", ".join(map(str, ns)) or "nenhum"))
+        if a.to is None:
+            return
+        raise SystemExit(f"não há mapa {a.to}")
+    ficou = guarda(a)
+    fp = os.path.join(pasta(a), nome(a) + "_normal.png")
+    os.replace(os.path.join(p, f"{nome(a)}_normal_{a.to}.png"), fp)
+    m = os.path.join(p, f"{nome(a)}_normal_{a.to}.meta.json")
+    if os.path.isfile(m):
+        os.replace(m, meta_do_mapa(a, fp))
+    print(f"VOLTA OK: o mapa {a.to} está no lugar" + (f"; o que estava lá ficou guardado como {ficou}" if ficou else ""))
 
 
 # ---------------------------------------------------------------- comandos
@@ -193,23 +270,29 @@ def c_map(a):
     n, mats = V.mapa(im, g, a.strength, faces=faces)
     out = pasta(a)
     mp = V.para_imagem(n, im[..., 3])
+    velho = os.path.join(out, nome(a) + "_normal.png")
+    aceitos = le_meta(meta_do_mapa(a, velho)).get("aceitos")
+    if os.path.isfile(velho) and not np.array_equal(np.array(Image.open(velho).convert("RGBA")), mp):
+        k = guarda(a)
+        print(f"o mapa de antes ficou guardado; volta com: luz.py volta --to {k}")
     fp = F.grava(mp, os.path.join(out, nome(a) + "_normal.png"))
     info = {"image": os.path.basename(fp), "sheet": os.path.basename(a.sheet), "frameWidth": g.w, "frameHeight": g.h, "framesPerRow": g.colunas,
-            "rows": g.nomes, "frameDurationMs": g.ms, "loop": g.repete, "normalFormat": "OpenGL (Y+)", "strength": a.strength, "faces": faces or []}
+            "rows": g.nomes, "frameDurationMs": g.ms, "loop": g.repete, "normalFormat": "OpenGL (Y+)", "strength": a.strength, "faces": faces or [], **({"aceitos": aceitos} if aceitos else {})}
     json.dump(info, open(os.path.join(out, nome(a) + "_normal.meta.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     print(f"mapa: {fp} ({mats} partes no quadro mais cheio" + (f", {len(faces)} faces marcadas" if faces else "") + ")")
     if faces:
         falta = sum(V.sem_face(im[y, x][..., 3] > 0, faces) for _, _, y, x in g.caixas())
         if falta:
             print(f"fora das faces: {falta} pixels continuam arredondados")
-    fecha(*confere(im, g, mp, faces), "MAPA OK")
+    a.map = fp
+    fecha(a, *confere(im, g, mp, faces), "MAPA OK", True)
 
 
 def c_check(a):
     im, g, mp = carrega(a)
     meta = os.path.splitext(a.map)[0] + ".meta.json"
     faces = json.load(open(meta, encoding="utf-8")).get("faces") if os.path.isfile(meta) else None
-    fecha(*confere(im, g, mp, faces), "MAPA OK")
+    fecha(a, *confere(im, g, mp, faces), "MAPA OK", False)
 
 
 def fonte(t):
@@ -365,7 +448,10 @@ def main():
     p = novo("map", "faz o mapa e confere", False)
     p.add_argument("--strength", type=float, default=1.0, help="quanto de volume: 0.5 discreto, 1 padrão, 1.5 forte")
     p.add_argument("--faces", help="faces.json com as faces retas (veja grid)")
-    novo("check", "confere um mapa que já existe")
+    q = novo("check", "confere um mapa que já existe")
+    for x in (p, q):
+        x.add_argument("--aceitar", action="append", metavar="NOME", help='o usuário aceitou como está o que a conferência apontou: "LUZ PINTADA", TREMOR...')
+    novo("volta", "volta a um mapa de antes", False).add_argument("--to", type=int, help="o número do mapa; sem --to, lista")
     p = novo("preview", "GIF com a luz passando, com e sem o mapa")
     p.add_argument("--light", default="fogo", help="fogo, luar, lampada, magia, veneno, branca ou #RRGGBB")
     p.add_argument("--power", type=float, default=1.55, help="força da luz")
@@ -382,7 +468,7 @@ def main():
             raise SystemExit("--out: a pasta dentro do projeto Godot, por exemplo meu_jogo/luz_teste")
         motor.exporta(a, g, nome(a), a.map)
     else:
-        {"map": c_map, "check": c_check, "preview": c_preview, "grid": c_grid}[a.cmd](a)
+        {"map": c_map, "check": c_check, "preview": c_preview, "grid": c_grid, "volta": c_volta}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -103,6 +103,10 @@ Os nove primeiros campos abaixo vão para o `pixel_estilo.json` com `bible.py ap
 - **Estado:** `feito` (com o arquivo), `falta`, `futuro` ou `sugestão`.
 - **Intenção:** só nas artes que vieram das oportunidades.
 
+## Aceitos
+
+`### Aceitos`, no fim da seção `Conjunto nb3`, não vem no modelo: nasce quando o usuário aceita como está algo que não bate. É uma lista, uma linha por pendência, com as palavras do `check`. O que está ali não se pergunta de novo.
+
 ## Por skill e Lições
 
 Uma linha por regra, começando pelo nome da skill ou por `Todas`. Em Lições, cite na linha a família, o elemento ou a skill: é por esse nome que o `brief` acha a lição.

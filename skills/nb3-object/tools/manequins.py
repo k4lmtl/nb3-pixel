@@ -45,10 +45,11 @@ QUINA = (5, 4, 3, 2, 2, 1, 1, 1, 1, 0)           # recuo da quina da tampa em ca
 MIRA = 25                                        # a câmera olha de frente e um pouco de cima
 
 
-def bau(k, w, h, corpo=None, fecho=True, **_):
+def bau(k, w, h, corpo=None, fecho=True, onde=None, quinas=True, placa=None, **_):
     """Corte de lado (altura y, fundo z) visto de frente: cada linha da tela mostra a parte mais perto da câmera.
     w, h: o baú fechado; corpo: a altura da frente do corpo (o resto é a tampa); fecho: False num baú sem fecho, ou a largura
-    dele em blocos, com o contorno."""
+    dele em blocos, com o contorno. quinas: False quando a silhueta vem da folha, e não daqui. placa: (linhas acima, linhas abaixo da junta) de um fecho preso
+    na boca da tampa; onde["placa"] recebe, para cada linha da tela, a linha dele que aparece ali. onde: um dicionário que recebe a parte de cada bloco, sem o contorno, e a linha dele no baú fechado."""
     corpo = corpo or int(round(h / 2))
     tampa_h = h - corpo
     prof = tampa_h * 16 / 18
@@ -72,6 +73,8 @@ def bau(k, w, h, corpo=None, fecho=True, **_):
     hs, desce = hl * np.sin(fs[:k0 + 1]), (topo[k0] - topo[:k0 + 1]) * 18 / tampa_h
 
     def quina(v, f):
+        if not quinas:
+            return 0
         i = 0 if f > fs[k0] else min(len(QUINA) - 1, int(np.interp(v, hs, desce)))
         return round(QUINA[i] * w / 43)
 
@@ -82,7 +85,7 @@ def bau(k, w, h, corpo=None, fecho=True, **_):
                    (*tela(hb * t, prof - 1.2), "fundo", 0), (*tela(0, prof * t), "fundo", 0)]
     for f in np.linspace(0, math.pi, n):
         u, v = prof / 2 * (1 + math.cos(f)), hl * math.sin(f)
-        pontos.append((*tela(*na_tampa(u, v)), "tampa", quina(v, f)))
+        pontos.append((*tela(*na_tampa(u, v)), "tampa", quina(v, f), f))
         if ABERTURA[k] > MIRA:
             pontos.append((*tela(*na_tampa((prof / 2 - e) * math.cos(f) + prof / 2, (hl - e) * math.sin(f))), "forro", 0))
     for t in np.linspace(0, 1, 400):
@@ -90,10 +93,12 @@ def bau(k, w, h, corpo=None, fecho=True, **_):
     if ABERTURA[k] > MIRA:           # a boca da tampa: as beiradas esquerda e direita
         pontos += [(*tela(*na_tampa(prof * t, 0)), "beira", 0) for t in np.linspace(0, 1, n)]
 
+    fechada = [int(math.floor(v)) for v in np.interp(np.linspace(0, math.pi, n), fs, np.where(np.arange(4000) <= k0, topo, topo[k0]) - 1e-6)]
+    fila_ = np.zeros((H, w), int)
     a, perto = np.zeros((H, w), int), np.full((H, w), 1e9)
     x = np.arange(w)
     i = np.minimum(x, w - 1 - x)
-    for y, d, parte, rec in pontos:
+    for y, d, parte, rec, *f in pontos:
         r = H - 1 - int(math.floor(y - 1e-6))
         if not 0 <= r < H:
             continue
@@ -101,6 +106,18 @@ def bau(k, w, h, corpo=None, fecho=True, **_):
                 "tampa": (i >= rec, MOVE), "beira": (i < lado, MOVE)}[parte]
         m = m & (d < perto[r] - 1e-6)
         a[r][m], perto[r][m] = v, d
+        fila_[r][m] = fechada[min(n - 1, int(round(f[0] / math.pi * (n - 1))))] if f else corpo
+    if onde is not None:
+        onde.update(parte=a.copy(), fila=fila_)
+        if placa:                    # a chapa gira com a tampa: vista de frente, inteira; com a tampa em pé, só a espessura
+            acima, abaixo = placa
+            linhas = {}
+            for p in np.linspace(-abaixo + .01, acima - .01, 40 * (acima + abaixo)):
+                y, d = tela(*na_tampa(prof + .9, p / c))
+                r = H - 1 - int(math.floor(y - 1e-6))
+                if 0 <= r < H and d <= perto[r][w // 2] + 1.2:
+                    linhas.setdefault(r, []).append(int(math.floor(acima - p)))
+            onde["placa"] = {r: max(set(v), key=v.count) for r, v in linhas.items()}
     a = contorno(a, (MOVE, FUNDO))
     if fecho:                        # o fecho vai com a tampa; a chapa do cadeado fica no corpo
         z = h / 36

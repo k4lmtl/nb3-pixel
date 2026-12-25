@@ -146,7 +146,7 @@ class PoseDaFolha:
         dark = self.m & ~self.skin & (lum < min(110, tone - 35))
         dark[:low] = dark[high:] = False
         lab, sizes = _manchas(dark, diag=False)
-        spots = []
+        spots, quase = [], []
         for i, n in enumerate(sizes, 1):
             ys, xs = np.nonzero(lab == i)
             a, b, c, e = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
@@ -158,6 +158,10 @@ class PoseDaFolha:
             side = self.skin[a:b, c - 1].mean(), self.skin[a:b, min(e, dark.shape[1] - 1)].mean()
             if self.skin[ring].mean() >= 0.4 and max(side) >= 0.5:
                 spots.append((int(n), (int(a), int(b), int(c), int(e))))
+            elif self.cell <= 48 and self.d == "S" and self.skin[ring].mean() >= 0.28 and max(side) >= 0.5:
+                quase.append((int(n), (int(a), int(b), int(c), int(e))))        # o olho encostado na franja
+        if len(spots) == 1 and quase:
+            spots += quase
         if want == 1:
             right = [s for s in spots if s[1][2] >= np.nonzero(self.m)[1].mean()]
             return [max(right, key=lambda s: (s[0], s[1][2]))[1]] if right else None
@@ -173,7 +177,7 @@ class PoseDaFolha:
             return best[1]
         # um olho com cor e brilho (64 px): a medida que a conferência da cabeça já usa
         head = self.m.copy()
-        head[self.top + CB.NECK.get({32: "chibi_32", 48: "cozy_48", 64: "studio_64"}[self.cell]):] = False
+        head[self.top + CB.NECK.get({32: "chibi_32", 48: "cozy_48", 64: "studio_64", 128: "heroic_128"}[self.cell]):] = False
         pair = CB._eyes(self.f, head)
         return [tuple(int(t) for t in e) for e in pair] if pair else None
 
@@ -516,17 +520,40 @@ def _sapatos(o, tall, cell, parado=False):
         o[foot] = mark
 
 
-def pinta(o, X, Y, touca, sapato):
+def _perna_escondida(frames):
+    """Em 32 e 48 px, na corrida em diagonal, o pé de trás some atrás da perna em três quadros, e o personagem parece ter uma perna só. Ele volta a
+    aparecer, com a forma que o outro pé tem no mesmo momento da passada, um pouco mais perto do corpo."""
+    out, small = [q.copy() for q in frames], frames[0].shape[0] == 32
+    for k, perto in ((7, 1), (0, 1), (1, -1)) if small else ((7, 2), (0, 2), (1, 1)):           # os quadros em que o pé do lado escuro está atrás, e quanto ele chega ao corpo
+        q, o, other = frames[k], out[k], frames[(k + 4) % 8]
+        ys = np.nonzero((q > 0).any(1))[0]
+        hip = ys[0] + int(round((ys[-1] - ys[0]) * 0.68))
+        if not small and (q[hip:] == ESCURO).sum() >= 14:
+            continue
+        leg = (other == CLARO) & (np.mgrid[:q.shape[0], :q.shape[1]][0] >= hip)
+        g, sizes = _manchas(leg, diag=False)
+        if not sizes:
+            continue
+        foot = np.roll(g == 1 + int(np.argmax(sizes)), perto, 1)
+        near = cresce(foot) & ~foot
+        o[near & (o == VAZIO)] = LINHA
+        free = foot & ((q == VAZIO) | (q == ESCURO) | (q == LINHA) & ~cresce((q == CLARO) | (q == MEIO)))
+        o[free] = ESCURO
+    return out
+
+
+def pinta(o, X, Y, touca, sapato, mais=None):
     """O quadro em cores, com o xadrez de 1 bloco. X, Y: a coluna e a linha de cada bloco na imagem inteira."""
     dark = tuple(int(v * 0.72) for v in sapato)
     cores = dict(CORES)
     cores.update({TOUCA: touca, SAPATO_D: sapato, SAPATO_E: dark})
+    cores.update(mais or {})
     rgb = np.zeros(o.shape + (3,), int)
     rgb[:] = (255, 0, 255)
     sign = np.where((X + Y) % 2 == 0, 1, -1)
     for k, c in cores.items():
         m = o == k
-        rgb[m] = np.clip(np.array(c) + (sign[m] * XADREZ.get(k, 0))[:, None], 0, 250)
+        rgb[m] = np.clip(np.array(c) + (sign[m] * (XADREZ.get(k, 0) if k < 20 else 10))[:, None], 0, 250)
     return rgb.astype(np.uint8)
 
 
@@ -561,8 +588,10 @@ def monta(arch, view, cycle, d, half, sheet, folha, out):
     folha: a folha de 4 poses aprovada; dela saem a cabeça, os olhos, o sapato e a conta de blocos."""
     f, v = F.fmt(arch), F.card_view(view, d)
     cell = f["cell"]
-    low = nativa(folha, f["grid"])
-    frames = F.walk2_frames(arch, v, d) if cycle == "walk" else F.atlas_frames(arch, v, cycle, d)
+    low = nativa(folha, F.folha_grid(arch))
+    frames = F.walk2_frames(arch, v, d) if cycle == "walk" and arch in F.LAYOUT else F.atlas_frames(arch, v, cycle, d)
+    if F.fmt(arch)["cell"] in (32, 48) and cycle == "run" and d == "SE":
+        frames = _perna_escondida(frames)
     idle = F.atlas_frames(arch, v, "idle", d)[0]
     p = PoseDaFolha(low, F.POSE_FOR[d], sheet, cell)
     head, notes = None, []
@@ -602,17 +631,24 @@ def monta(arch, view, cycle, d, half, sheet, folha, out):
             cut = first + max(e[1] for e in r.eyes) - 1 - r.top
             shape = coroa(head, cut, _cabeca(idle, cell)[0])
             crown = int(np.ptp(np.nonzero(shape[:cut + 1])[1])) + 1, cut + 1 - first
-    dressed = veste(frames, idle, p, sheet, shape, edge)
+    import vestir as V
+    roupa = V.prepara(arch, view, low, sheet, d)
+    if roupa and roupa.pec.eyes and not p.eyes:             # olho claro, com branco: a régua não o achava
+        p.eyes = roupa.pec.eyes
+        notes = [n for n in notes if not n.startswith("AVISO: OLHOS")]
+    dressed = [roupa.veste(q) for q in frames] if roupa else veste(frames, idle, p, sheet, shape, edge)
     if head is not None:
         cap = hat[1] if hat else head & ~(p.face if p.face is not None else np.zeros_like(head))
         touca = p.tint(cap, TOUCA_COR)
     else:
         touca = TOUCA_COR
-    if touca is None or crown:                  # no cabelo comprido, só a forma
+    if not roupa and (touca is None or crown):  # no cabelo comprido, só a forma
         for o in dressed:
             o[o == TOUCA] = MEIO
     shoe = p.shoe(sheet)
-    F.lay_out(arch, dressed, half, lambda o, X, Y: pinta(o, X, Y, touca, shoe[1])).save(out, compress_level=6)
+    F.lay_out(arch, dressed, half, lambda o, X, Y: pinta(o, X, Y, touca or TOUCA_COR, shoe[1], roupa.cores() if roupa else None)).save(out, compress_level=6)
+    grade = np.mgrid[:cell, :cell]              # os 8 quadros soltos, para o GIF do movimento
+    quadros = [np.dstack([pinta(q, grade[1], grade[0], touca or TOUCA_COR, shoe[1], roupa.cores() if roupa else None), (q > 0) * np.uint8(255)]) for q in dressed]
     ks = range(4, 8) if half == "h1" else range(4) if half == "h0" else range(8)
     size = None
     if head is not None:
@@ -627,7 +663,9 @@ def monta(arch, view, cycle, d, half, sheet, folha, out):
     for k in ks:
         ys = np.nonzero((dressed[k] > 0).any(1))[0] + F.place(arch, k)[0]
         rows.append((int(ys[0]) + 1, int(ys[-1]) + 1))
-    return {"lugar": rows, "tinta": head is not None and touca is not None and not (down and not hat), "altura": p.height, "conta": counts, "chapeu": over, "olhos": p.eyes, "cabeca": size,
+    if roupa and roupa.med["perna"] and "each shoe" not in (sheet.get("medidas") or {}):
+        counts["each shoe"] = f"{roupa.med['perna'][0][1]} tall"
+    return {"quadros": quadros, "veste": V.lista(roupa, d) if roupa else None, "lugar": rows, "tinta": head is not None and touca is not None and not (down and not hat), "altura": p.height, "conta": counts, "chapeu": over, "olhos": p.eyes, "cabeca": size,
             "comprido": down, "coroa": crown, "sapato": shoe[0],
             "pe": {k + 1: altura_do_pe(dressed[k], k == 6) for k in (2, 6) if k in ks} if cycle == "walk" else {},
             "alturas": alturas_da_cabeca([dressed[k] for k in ks]), "notas": notes, "folha": low.shape[1]}
@@ -704,6 +742,40 @@ def _pe_de_tras(o, tall, lift, ahead):
     return o
 
 
+def pes_da_pose(m, d):
+    """Quantos blocos a sola do outro pé fica acima da mais baixa, na pose parada d da folha (m: a silhueta, 1 pixel por
+    bloco). De frente e de costas, a metade que ficou mais alta; na diagonal e de lado, o pé de trás, à direita do da
+    frente. None quando só um pé aparece."""
+    f = _maior(m)
+    ys, _ = np.nonzero(f)
+    low = f[:int(ys.max()) + 1][-max(3, int((np.ptp(ys) + 1) * 0.12)):]
+    cols = np.nonzero(low.any(0))[0]
+    up = np.array([low.shape[0] - 1 - int(np.nonzero(low[:, x])[0][-1]) for x in cols])
+    if d in ("S", "N"):
+        half = (cols[0] + cols[-1]) / 2.0
+        a, b = up[cols < half], up[cols > half]
+        return int(abs(a.min() - b.min())) if len(a) and len(b) else None
+    after = up[np.nonzero(up == 0)[0][-1] + 2:]             # a coluna logo depois é o canto da sola da frente
+    return int(after.min()) if len(after) >= 2 else None
+
+
+def _sola_reta(o, tone, linha):
+    """O pé de trás da diagonal com a sola inteira na linha dele. Em 48 e 128 px só 2 blocos da ponta chegavam lá e o resto ficava 1 acima, e o site
+    desenhava o pé 1 bloco mais alto (nos dois tamanhos); em 32 e 64 px, com a sola reta, ele acertou. A linha é a do contorno."""
+    o = o.copy()
+    leg, sole = _sola(o, tone)
+    cols = [x for x in range(o.shape[1]) if leg[sole - 1:sole + 1, x].any()]
+    if not cols:
+        return o
+    for x in cols[:-1] if len(cols) > 3 else cols:            # a ponta de fora continua redonda
+        if o[sole, x] in (VAZIO, LINHA):
+            o[sole, x] = tone
+    fill = (o > 0) & (o != LINHA)
+    near = cresce8(o == tone)
+    o[near & (o == VAZIO) & cresce(fill)] = LINHA
+    return o
+
+
 def bonecos_da_folha(arch, view):
     """A imagem dos 4 bonecos parados (diagonal, frente, costas, lado), a mesma para todo personagem: o primeiro quadro do parado de
     cada direção (o diagonal do iso8 no top-down), no lugar que ele tem na carta, em xadrez de 1 bloco e com o sapato marcado.
@@ -735,6 +807,8 @@ def bonecos_da_folha(arch, view):
             q = _pe_de_tras(q, tall, F.pe_de_tras(arch, d), min(4, max(2, round(f["cell"] / 21))))
         else:
             q = _pe_na_linha(q, ESCURO, floor - F.pe_de_tras(arch, d), tall)
+            if d == "SE" and f["cell"] in (48, 128):
+                q = _sola_reta(q, ESCURO, floor - F.pe_de_tras(arch, d))
         _sapatos(q, tall, f["cell"], parado=True)
         o[(gh - h) // 2:(gh - h) // 2 + h, k * w:(k + 1) * w] = q
     Y, X = np.mgrid[:gh, :gw]

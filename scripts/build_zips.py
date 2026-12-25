@@ -11,7 +11,7 @@ sem __pycache__, .pyc nem .DS_Store. Antes de montar, confere:
 - que cada SKILL.md tem name igual ao nome da pasta e uma description;
 - que nenhuma skill passa de 200 arquivos, o máximo que o claude.ai aceita num zip;
 - que nenhuma skill tem arquivo compactado dentro (.zip, .tar, .gz...), que o claude.ai recusa;
-- que os arquivos compartilhados (tools/estilo.py, tools/palette.py, tools/doctor.py, tools/snap.py) são
+- que os arquivos compartilhados (tools/estilo.py, tools/palette.py, tools/doctor.py, tools/snap.py, tools/aceite.py) são
   iguais em todas as skills que os têm, porque cada skill leva a sua cópia.
 Só usa a biblioteca padrão do Python.
 """
@@ -23,7 +23,7 @@ import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SHARED = ["tools/estilo.py", "tools/palette.py", "tools/doctor.py", "tools/snap.py", "tools/LICENSE-pixel-snapper"]
+SHARED = ["tools/estilo.py", "tools/palette.py", "tools/doctor.py", "tools/snap.py", "tools/aceite.py", "tools/LICENSE-pixel-snapper"]
 SKIP_DIRS = {"__pycache__", ".git"}
 SKIP_FILES = {".DS_Store", "Thumbs.db"}
 SKIP_SUFFIXES = {".pyc", ".pyo"}

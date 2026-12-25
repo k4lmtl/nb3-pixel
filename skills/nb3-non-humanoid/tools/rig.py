@@ -1055,6 +1055,42 @@ def set_name(body, apoio):
     return body
 
 
+def limpa(m, menor=4):
+    """O boneco sem pedaços soltos: uma mancha de até <menor> blocos no meio de outra parte, presa no contorno ou solta no fundo volta
+    desenhada pelo site. Vira a parte vizinha mais comum; um ou dois blocos cercados de contorno viram contorno. Os olhos e o nariz (contorno) ficam."""
+    m = m.copy()
+    H, W = m.shape
+    for alvo in (FAR, BODY, NEAR, EMPTY):
+        seen = np.zeros((H, W), bool)
+        for y0, x0 in zip(*np.nonzero(m == alvo)):
+            if seen[y0, x0]:
+                continue
+            comp, todo, viz = [], [(y0, x0)], {}
+            seen[y0, x0] = True
+            while todo:
+                y, x = todo.pop()
+                comp.append((y, x))
+                for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+                    v, u = y + dy, x + dx
+                    if not (0 <= v < H and 0 <= u < W):
+                        viz[EMPTY] = viz.get(EMPTY, 0) + 1
+                    elif m[v, u] == alvo:
+                        if not seen[v, u]:
+                            seen[v, u] = True
+                            todo.append((v, u))
+                    else:
+                        viz[int(m[v, u])] = viz.get(int(m[v, u]), 0) + 1
+            if len(comp) > menor or not viz:
+                continue
+            cor = {k: n for k, n in viz.items() if k not in (LINE, EMPTY, MARK)}
+            if not cor and len(comp) > 2:       # cercado de contorno: uma pata pequena, uma ponta de asa
+                continue
+            novo = max(cor, key=cor.get) if cor else LINE
+            for y, x in comp:
+                m[y, x] = novo
+    return m
+
+
 def set_frame(body, d, W, H, params, apoio):
     """O quadro do conjunto de bonecos prontos (cards/bonecos), na caixa W x H; None se o corpo não tem conjunto ou
     falta o quadro."""
@@ -1073,7 +1109,9 @@ def set_frame(body, d, W, H, params, apoio):
         return None
     src = frames_[key]
     s, gx, gy = set_fit(name, W, H, apoio)[dd]
-    live = live_frame(name, key, s) if s < 0.999 else None     # só ao reduzir: ampliar não borra
+    live = live_frame(name, key, s)     # em qualquer escala: o conjunto pronto só dá o encaixe na caixa
+    if live is not None:
+        live = limpa(live)
     if live is not None:            # desenhado já no tamanho da caixa: 1 pixel do boneco = 1 bloco, sem borrar
         out = np.zeros((H, W), np.uint8)
         ox, oy = int(round(gx)) - LIVE_PAD, int(round(gy)) - LIVE_PAD

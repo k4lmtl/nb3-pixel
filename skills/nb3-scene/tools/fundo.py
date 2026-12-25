@@ -13,7 +13,8 @@ camadas andando cada uma na sua velocidade, e o exportar grava as camadas, um JS
     python fundo.py plan      --set pixel_cenario/caverna [--redo cena]
     python fundo.py prompt    --set pixel_cenario/caverna --gen cena
     python fundo.py check     --set pixel_cenario/caverna --gen cena --extract
-    python fundo.py costura   --set pixel_cenario/caverna --camada meio      (tira a junta sem gerar de novo)
+    python fundo.py costura   --set pixel_cenario/caverna --camada meio      (tira a junta sem gerar de novo, com o sim do usuário)
+    python fundo.py volta     --set pixel_cenario/caverna --gen meio --to 1  (a imagem de antes volta ao lugar)
     python fundo.py emenda    --set pixel_cenario/caverna --camada meio      (o site redesenha a faixa da junta)
     python fundo.py pick      --set pixel_cenario/caverna --gen meio --from 2
     python fundo.py parallax  --set pixel_cenario/caverna [--boneco folha.png]
@@ -35,7 +36,7 @@ def _doctor():
     import doctor
 
     def tools():
-        need = ["cena.py", "estilo.py", "grade.py", "layout.py", "palette.py", "prompts.py", "snap.py"]
+        need = ["aceite.py", "cena.py", "estilo.py", "grade.py", "layout.py", "palette.py", "prompts.py", "snap.py"]
         miss = [f for f in need if not os.path.exists(os.path.join(here, f))]
         return (not miss), ("todas" if not miss else "faltam " + ", ".join(miss)), "copie a pasta tools/ inteira da skill"
 
@@ -51,10 +52,12 @@ from PIL import Image  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import aceite as AC  # noqa: E402
 import cena as CN  # noqa: E402
 import estilo as ES  # noqa: E402
 import grade as G  # noqa: E402
 import layout as L  # noqa: E402
+import mesmo_chat as MC  # noqa: E402
 import palette as PAL  # noqa: E402
 import prompts as P  # noqa: E402
 import snap as SN  # noqa: E402
@@ -276,6 +279,21 @@ def scene_ref(c):
     return path
 
 
+def solta_cores(c, gen):
+    """As cores que uma camada recusada pôs na paleta da ficha saem dela, menos as que outra camada já usa."""
+    usa = set()
+    for k in c.layers():
+        if k["id"] != gen["camada"] and os.path.exists(c.layer_path(k["id"])):
+            px = CN.rgba(c.layer_path(k["id"]))
+            usa |= {tuple(x) for x in np.unique(px[px[..., 3] > 0][:, :3], axis=0).tolist()}
+    fora = [h for h in gen.pop("cores_novas") if tuple(PAL.from_hex([h])[0].astype(int).tolist()) not in usa]
+    fp = c.p("ficha.json")
+    d = json.load(open(fp, encoding="utf-8"))
+    d["palette_hex"] = c.sheet["palette_hex"] = [h for h in d.get("palette_hex") or [] if h not in fora]
+    json.dump(d, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return fora
+
+
 def update_plan(c, redo=(), quiet=False):
     layers = c.layers()
     old = c.load_plan()
@@ -283,13 +301,17 @@ def update_plan(c, redo=(), quiet=False):
     for gen in old["gens"]:
         generated = os.path.exists(c.raw(gen["id"]))
         if gen["id"] in redo and generated:
-            kept = CN.next_attempt(c, gen["id"])
-            shutil.move(c.raw(gen["id"]), kept)
-            msgs.append(f"{gen['id']}: a imagem gerada foi guardada como {os.path.basename(kept)}; a geração será refeita"
-                        f" (para voltar a ela: pick --gen {gen['id']} --from {CN.attempt_number(kept)})")
+            n = AC.guarda(c.p("raw"), gen["id"], gen)
+            msgs.append(f"{gen['id']}: a imagem gerada foi guardada como {gen['id']}_tentativa{n}.png; a geração será refeita"
+                        f" (para voltar a ela: volta --gen {gen['id']} --to {n})")
+            if gen["type"] == "camada" and gen.get("cores_novas"):
+                fora = solta_cores(c, gen)
+                msgs += [f"{gen['id']}: {len(fora)} cores que só ela usava saíram da paleta da ficha"] if fora else []
         if gen["type"] == "emenda":
-            if gen["id"] not in redo:
-                keep.append(gen)
+            if gen["id"] in redo:
+                msg = CN.undo_seam(gen, old["gens"], "camada", c.layer_path(gen["camada"]), c.p("out"))
+                msgs += [msg] if msg else []
+            keep.append(gen)
             continue
         if gen["type"] == "camada" and gen["camada"] not in {k["id"] for k in layers}:
             if generated:
@@ -298,7 +320,7 @@ def update_plan(c, redo=(), quiet=False):
             continue
         if generated and gen["id"] not in redo:
             if gen.get("grid") != c.grid:
-                msgs.append(f"{gen['id']}: a tela mudou depois da imagem; para refazer: plan --redo {gen['id']}")
+                msgs.append(f"{gen['id']}: a tela mudou depois da imagem; para refazer, com o sim do usuário: plan --redo {gen['id']}")
             keep.append(gen)
     have = {g["id"] for g in keep}
     new = []
@@ -496,7 +518,7 @@ def prompt_seam(c, g, k):
     band = g["band"]
     fill = ("Fill the band completely: no magenta." if k["longe"] else
             "Empty parts stay 100% flat solid #FF00FF magenta, also inside the band.")
-    return f"""Edit Image 1: it shows one {gw}x{gh}-block pixel-art background layer for a side-view 2D game, which repeats from
+    return f"""Edit the image attached to THIS message, not the earlier images of this conversation: it shows one {gw}x{gh}-block pixel-art background layer for a side-view 2D game, which repeats from
 left to right. It has a visible seam (a break in the shapes) along its vertical center line.
 
 - Repaint ONLY a band about {band} blocks wide on each side of that line, so the rocks, plants and shapes run on across it
@@ -533,6 +555,7 @@ def cmd_prompt(a):
     for i, (path, what) in enumerate(imgs, 1):
         flag = "" if os.path.exists(path) else "   <- NÃO EXISTE AINDA"
         print(f"IMAGEM {i}: {path}{flag}\n  legenda: Imagem {i}: {what}")
+    print("CONVERSA: " + (f"a MESMA em que {g['camada']} saiu; anexe só esta imagem" if g["type"] == "emenda" else "uma nova"))
     print(f"FORMATO: {g['aspect']}")
     print(f"SALVAR COMO: {c.raw(g['id'])}")
     print("PROMPT:")
@@ -623,8 +646,8 @@ def say_fine(f):
 
 
 def fine_ways(g):
-    again = f"fundo.py prompt --gen {g['id']}" if g["type"] == "emenda" else f"fundo.py plan --redo {g['id']}"
-    return (f"  1. gerar de novo numa conversa nova: {again}. É o que deixa o desenho nítido no tamanho da tela\n"
+    return ("Os jeitos de seguir, para o usuário escolher:\n"
+            f"  1. pedir a correção no mesmo chat: fundo.py check --gen {g['id']} --corrigir. É o que deixa o desenho nítido no tamanho da tela\n"
             f"  2. extract --gen {g['id']} --escala 1: no tamanho da tela, com o detalhe borrado")
 
 
@@ -644,10 +667,9 @@ def cmd_check(a):
     print(f"tamanho {W}x{H} (o site grátis dá {want[0]}x{want[1]} em {g['aspect']})")
     if abs(W / H - want[0] / want[1]) > 0.03:
         print(f"TAMANHO: a proporção não é {g['aspect']}   <- o formato escolhido no site não foi o {g['aspect']}")
-        print("CHECK: GERAR DE NOVO (formato errado)")
-        return False
+        return fecha(c, g, image, ["formato errado"], [], a)
     if abs(W - want[0]) / want[0] > 0.05:
-        print("TAMANHO: largura diferente da do site   <- se for print de tela ou imagem reduzida, peça a imagem baixada")
+        print("TAMANHO: largura diferente da do site   <- se for print de tela ou imagem reduzida, o usuário tem a imagem baixada?")
         notes.append("tamanho")
     arr = np.asarray(im)
     gw, gh = c.grid
@@ -658,10 +680,10 @@ def cmd_check(a):
         print(say_fine(fino))
         if a.escala == "auto" and CN.accepted(g, image):
             print("  esta imagem já foi aceita com --escala 1: segue no tamanho da tela, com o detalhe borrado")
-            notes.append("pixel fino aceito")
         else:
-            print(fine_ways(g))
-            problems.append("pixel fino")
+            if not AC.decidido(c.p("ficha.json"), g["id"], image, AC.FINO, a):
+                print(fine_ways(g))
+            problems.append(AC.FINO)
     elif fine > FINE_NOTE:
         print("GRADE: parte do detalhe é mais fina que o pixel da tela; o extract leva ao pixel e esse detalhe some")
         notes.append("detalhe fino")
@@ -679,12 +701,12 @@ def cmd_check(a):
             x0 = gw // 2 - bw // 2
             fig = small[max(0, pe - bh):pe, x0:x0 + bw].astype(int)
             if fig.size and (np.abs(fig - np.array(TONE_FIGURE)).max(-1) <= 10).mean() > 0.5:
-                print("VULTO: o vulto cinza da carta ficou na cena   <- gere de novo; se repetir, escala_boneco 0")
+                print("VULTO: o vulto cinza da carta ficou na cena   <- corrigir é gerar de novo; se repetir, com escala_boneco 0")
                 problems.append("vulto da carta")
     if opaque:
         print(f"magenta: {mag:.1f}% da imagem")
         if mag > 1.0:
-            print("FUNDO: sobrou magenta numa camada que tem de encher a tela   <- gere de novo")
+            print("FUNDO: sobrou magenta numa camada que tem de encher a tela")
             problems.append("magenta")
     if grey > 3:
         print(f"CAIXA CINZA: {grey:.0f}% da imagem tem os cinzas da carta   <- o site deixou a carta no desenho")
@@ -694,13 +716,13 @@ def cmd_check(a):
         cover = float((px[..., 3] > 0).mean()) * 100
         print(f"camada {k['id']}: cobre {cover:.0f}% da tela")
         if cover < 2:
-            print("VAZIO: a camada quase não tem nada   <- gere de novo")
+            print("VAZIO: a camada quase não tem nada")
             problems.append("vazio")
         elif cover > 92:
-            print("CENA INTEIRA: a camada cobre a tela toda; o site não separou a camada   <- gere de novo")
+            print("CENA INTEIRA: a camada cobre a tela toda; o site não separou a camada")
             problems.append("não separou")
         elif k["fator"] > 1 and cover > 45:
-            print("FRENTE CHEIA: a camada da frente cobre muito e vai esconder o jogo   <- olhe a prévia; se esconder, gere de novo")
+            print("FRENTE CHEIA: a camada da frente cobre muito e vai esconder o jogo   <- olhe a prévia do parallax; se esconder, avise o usuário e pergunte")
             notes.append("frente cheia")
     if g["type"] == "emenda":
         card = CN.rgba(c.card(g["id"]))
@@ -724,21 +746,60 @@ def cmd_check(a):
             if o.size == im.size and (np.abs(np.asarray(o).astype(int) - arr.astype(int)).sum(-1) > 60).mean() < 0.005:
                 print(f"CÓPIA: a imagem repete {other}; o site devolveu a anterior (use uma conversa nova)")
                 problems.append("cópia")
-    if problems:
-        print("CHECK: GERAR DE NOVO (" + ", ".join(dict.fromkeys(problems)) + ")")
-        return False
-    print("CHECK OK" + (f", mas olhe a imagem ({', '.join(dict.fromkeys(notes))})" if notes else ""))
-    return True
+    return fecha(c, g, image, problems, notes, a)
+
+
+def folha_mc(c, g):
+    """A imagem como mesmo_chat.py fala dela. Só uma camada da frente tem magenta; a cena e a camada mais longe enchem a imagem."""
+    k = layer_map(c).get(g.get("camada"))
+    cheia = g["type"] == "cena" or (k is not None and k["longe"])
+    return MC.Folha(c.grid, g["aspect"], [1], "scene" if g["type"] == "cena" else "layer", igual="as the first request describes it",
+                    fundo="The picture still fills the whole image edge to edge: ZERO magenta, ZERO margin." if cheia else
+                    "The empty parts of the layer stay 100% flat pure magenta (#FF00FF).")
+
+
+def tira(c, g):
+    """Guarda a imagem de agora para a corrigida entrar no lugar dela."""
+    gid, plan = g["id"], c.load_plan()
+    n = AC.guarda(c.p("raw"), gid, g)
+    msg = f"a imagem de agora ficou guardada como {gid}_tentativa{n}.png; volta com: fundo.py volta --gen {gid} --to {n}"
+    for x in plan["gens"]:
+        if x["id"] != gid:
+            continue
+        if x["type"] == "emenda":
+            m = CN.undo_seam(x, plan["gens"], "camada", c.layer_path(x["camada"]), c.p("out"))
+            msg += "\n" + m if m else ""
+        elif x["type"] == "camada" and x.get("cores_novas"):
+            fora = solta_cores(c, x)
+            msg += f"\n{len(fora)} cores que só ela usava saíram da paleta da ficha" if fora else ""
+        for k in ("extract", "extracted", "picked", "pixel_fino"):
+            x.pop(k, None)
+    c.save_plan(plan)
+    return msg
+
+
+def fecha(c, g, image, problems, notes, a):
+    """O fim do check: um erro que o usuário ainda não aceitou para tudo e vira pergunta para ele."""
+    gid = g["id"]
+    if a.corrigir:
+        abertos = [e for e in dict.fromkeys(problems + notes) if not AC.aceito(c.p("ficha.json"), gid, image, e)]
+        return MC.corrige(a, folha_mc(c, g), abertos, P.REFAZ_FUNDO, P.IGUAIS, lambda: tira(c, g), c.raw(gid), f"fundo.py check --gen {gid} --extract",
+                          f"fundo.py plan --redo {gid}, e fundo.py prompt --gen {gid} numa conversa nova", P.FIXO)
+    return AC.fecha(c.p("ficha.json"), gid, image, problems, notes, a,
+                    f"fundo.py check --gen {gid} --corrigir dá o pedido para a mesma conversa (o que só se vê no olho vai em --oque, --errado e --fazer)",
+                    f"fundo.py check --gen {gid} --extract" + (f" --escala {a.escala}" if a.escala != "auto" else ""), c.sheet,
+                    impede=("formato errado", "cópia", "vazio"),
+                    explica={"não separou": "esta camada cobre a tela e esconde as que estão atrás dela", "emenda igual": "a junta fica como está"})
 
 
 def cmd_check_cmd(a):
     ok = cmd_check(a)
-    if a.extract:
+    if a.extract and not a.corrigir:
         if ok:
             print("---- extract")
             cmd_extract(a)
         else:
-            print("EXTRACT: não rodou, porque a conferência pediu para gerar de novo")
+            print(AC.NAO_MONTOU)
 
 
 # ---------------------------------------------------------------- extração
@@ -778,14 +839,22 @@ def preview_loop(img, path):
     return CN.save_scaled(canvas, path, max(2, 1280 // two.shape[1]))
 
 
-def report_loop(img, lid, repeats, quiet=False):
+def report_loop(img, lid, repeats, aceita=False):
     j = wrap_jump(img)
-    if quiet:
-        return j
     print(f"junta lado a lado: salta {j:.1f}x o salto médio entre colunas" + ("" if repeats else " (a camada não repete)"))
     if repeats and j > SEAM_JUMP:
-        print(f"EMENDA: a junta deve aparecer quando a camada repetir   <- olhe a prévia; para tirar: fundo.py emenda --camada {lid}"
-              + ("" if lid == "cena" else f" (gera de novo só a faixa da junta; ou fundo.py costura --camada {lid}, sem gerar)"))
+        if aceita:
+            print("junta: já aceita pelo usuário nesta imagem, não pergunte de novo")
+            return j
+        ways = [f"emenda, 1 geração: só a faixa da junta é redesenhada: fundo.py emenda --camada {lid}",
+                f"aceitar como está: fundo.py check --gen {lid} --aceitar junta"]
+        if lid != "cena":
+            t, cost, o = costura(img)
+            ways.insert(0, f"costura, nenhuma geração: um corte junta as duas pontas, e a camada fica com {t.shape[1]} px em vez de {img.shape[1]}"
+                           + (" (aqui o corte fica visível, porque as pontas diferem muito)" if cost > CUT_OK else "") + f": fundo.py costura --camada {lid}")
+        print("JUNTA: deve aparecer quando a camada repetir   <- olhe a prévia da repetição; se aparece, avise o usuário e pergunte. Os jeitos, para ele escolher:")
+        for n, x in enumerate(ways, 1):
+            print(f"  {n}. {x}")
     return j
 
 
@@ -828,26 +897,24 @@ def costura(img, omin=8, omax=None, step=2):
     return t, mean, o
 
 
-def loop_layer(c, k, img, a):
-    """Se a junta lado a lado aparece, tenta a costura automática. Devolve a camada (talvez mais estreita)."""
-    j = report_loop(img, k["id"], k["repete"], quiet=True)
-    if not k["repete"] or j <= SEAM_JUMP:
-        return img
-    if getattr(a, "sem_costura", False):
-        report_loop(img, k["id"], True)
+def loop_layer(c, k, img, g, aceita=False):
+    """A junta lado a lado: por padrão só mede e avisa. Com a costura que o usuário escolheu (fundo.py costura, lembrada no plano),
+    devolve a camada costurada, mais estreita."""
+    if not g.get("costura"):
+        report_loop(img, k["id"], k["repete"], aceita)
         return img
     t, cost, o = costura(img)
-    if cost > CUT_OK:
-        print(f"costura automática: o melhor corte ainda difere muito ({cost:.0f} por linha); a camada ficou inteira")
-        report_loop(img, k["id"], True)
-        return img
     whole = c.p("out", f"{k['id']}_inteira.png")
     Image.fromarray(img).save(whole)
-    print(f"costura automática: a ponta direita passa por cima da esquerda num corte de {o} px (custo {cost:.0f} por linha);"
+    print(f"costura, escolhida pelo usuário: a ponta direita passa por cima da esquerda num corte de {o} px (custo {cost:.0f} por linha);"
           f" a camada fica com {t.shape[1]} px e repete a cada {t.shape[1]} px (a inteira ficou em {whole})")
-    print("junta lado a lado: a ponta de cada cópia continua na coluna vizinha de antes, e o corte passa por onde as duas"
-          " pontas se parecem; olhe a prévia")
+    if cost > CUT_OK:
+        print("o corte ainda difere muito e deve aparecer: olhe a prévia, avise o usuário e pergunte (fundo.py costura --desfazer volta à camada inteira)")
     return t
+
+
+def junta_aceita(c, gid, image):
+    return bool(os.path.exists(image) and AC.aceito(c.p("ficha.json"), gid, image, "junta"))
 
 
 def do_scene(c, g, image, a):
@@ -862,7 +929,7 @@ def do_scene(c, g, image, a):
     view = save_view(img, c.p("out", "cena_preview.png"), max(2, 1024 // img.shape[1]))
     print(f"prévia: {view}")
     if c.sheet.get("repete", True):
-        report_loop(img, "cena", True)
+        report_loop(img, "cena", True, junta_aceita(c, "cena", image))
         print(f"prévia da repetição: {preview_loop(img, c.p('out', 'cena_repete.png'))}")
     g["extract"] = {"cores": len(np.unique(img.reshape(-1, 4), axis=0))}
     if len(c.layers()) > 1:
@@ -874,7 +941,9 @@ def do_layer(c, g, k, image, a):
     pal = c.palette()
     if not pal:
         raise SystemExit("a ficha não tem paleta: extraia a cena antes das camadas")
-    pal = CN.extend_palette(c, pal, [px])
+    antes, pal = pal, CN.extend_palette(c, pal, [px])
+    if novas := [h for h in pal if h not in antes]:
+        g["cores_novas"] = novas
     img = CN.finish(px, pal)
     if k["longe"]:
         img[..., 3] = 255
@@ -882,10 +951,7 @@ def do_layer(c, g, k, image, a):
     cover = float((img[..., 3] > 0).mean()) * 100
     print(f"snapper: {limpa}")
     print(f"camada {k['id']}: {img.shape[1]}x{img.shape[0]}, cobre {cover:.0f}%")
-    if k["repete"]:
-        img = loop_layer(c, k, img, a)
-    else:
-        report_loop(img, k["id"], False)
+    img = loop_layer(c, k, img, g, junta_aceita(c, g["id"], image))
     Image.fromarray(img).save(c.layer_path(k["id"]))
     print(f"camada: {c.layer_path(k['id'])}")
     print(f"prévia (duas vezes lado a lado, a junta no meio): {preview_loop(img, c.p('out', k['id'] + '_repete.png'))}")
@@ -920,8 +986,9 @@ def do_seam(c, g, k, image, a):
     Image.fromarray(t).save(c.layer_path(k["id"]))
     print(f"emenda: {int(band.sum())} colunas do meio vieram da imagem nova; o resto da camada ficou como estava")
     print(f"camada nova: {c.layer_path(k['id'])} (a anterior ficou em {hist})")
-    report_loop(t, k["id"], True)
+    report_loop(t, k["id"], True, junta_aceita(c, k["id"], c.raw(k["id"])))
     print(f"prévia: {preview_loop(t, c.p('out', k['id'] + '_repete.png'))}")
+    g["feita"] = True
 
 
 def cmd_extract(a):
@@ -940,16 +1007,22 @@ def cmd_extract(a):
         print(say_fine(fino))
         if a.escala == "auto" and not CN.accepted(g, image):
             print(fine_ways(g))
-            raise SystemExit("EXTRACT: NADA GRAVADO (pixel fino)")
+            raise SystemExit("EXTRACT: NADA GRAVADO (pixel fino). Avise o usuário e pergunte qual dos jeitos ele quer")
         print("  no tamanho da tela, com o detalhe borrado")
     plan = update_plan(c, quiet=True)
     g = get_gen(c, a.gen, plan)
     if g["type"] == "cena":
         do_scene(c, g, image, a)
     elif g["type"] == "camada":
+        lp = c.layer_path(g["camada"])
+        if g.get("extract") and "costura" not in g and os.path.exists(lp) and Image.open(lp).size[0] < c.w:
+            g["costura"] = True         # um fundo de antes, que o usuário já viu costurado: continua assim
         do_layer(c, g, lmap[g["camada"]], image, a)
     else:
         do_seam(c, g, lmap[g["camada"]], image, a)
+        for x in plan["gens"]:          # a emenda partiu da camada inteira
+            if x["id"] == g["camada"]:
+                x.pop("costura", None)
     if fino:
         g["pixel_fino"] = sorted({*g.get("pixel_fino", ()), G.image_key(image)})
     if image != c.raw(g["id"]):
@@ -976,7 +1049,7 @@ def cmd_emenda(a):
         if not os.path.exists(whole):
             raise SystemExit(f"a camada {a.camada} tem {t.shape[1]} px e a tela {c.w}; extraia de novo antes da emenda")
         base, t = whole, CN.rgba(whole)
-        print(f"a emenda parte da camada inteira, de {c.w} px, sem a costura automática")
+        print(f"a emenda parte da camada inteira, de {c.w} px, sem a costura")
     plan = c.load_plan()
     used = {g["id"] for g in plan["gens"]}
     gid = next(f"{a.camada}_e{n}" for n in range(1, 1000) if f"{a.camada}_e{n}" not in used)
@@ -995,6 +1068,7 @@ def cmd_emenda(a):
 
 
 def cmd_costura(a):
+    """Junta as duas pontas da camada por código. Só com o sim do usuário; --desfazer volta à camada inteira."""
     c = Fundo(a.set)
     lmap = {k["id"]: k for k in c.layers()}
     if a.camada not in lmap:
@@ -1003,16 +1077,36 @@ def cmd_costura(a):
     path = c.layer_path(a.camada)
     if not os.path.exists(path):
         raise SystemExit(f"falta a camada {a.camada}: extraia antes")
-    img = CN.rgba(path)
-    k = dict(lmap[a.camada], repete=True)
-    t = loop_layer(c, k, img, a) if not a.forcar else None
-    if a.forcar:
-        t, cost, o = costura(img)
-        Image.fromarray(img).save(c.p("out", f"{a.camada}_inteira.png"))
-        print(f"costura: corte de {o} px (custo {cost:.0f} por linha); a camada fica com {t.shape[1]} px")
-    Image.fromarray(t).save(path)
-    print(f"camada: {path}")
-    print(f"prévia: {preview_loop(t, c.p('out', a.camada + '_repete.png'))}")
+    plan = update_plan(c, quiet=True)
+    g = get_gen(c, a.camada, plan)
+    whole = c.p("out", f"{a.camada}_inteira.png")
+    if a.desfazer:
+        if not g.pop("costura", None) or not os.path.exists(whole):
+            raise SystemExit(f"a camada {a.camada} não está costurada")
+        shutil.copyfile(whole, path)
+        print(f"a camada voltou a ser inteira: {path}")
+    elif g.get("costura"):
+        raise SystemExit(f"a camada {a.camada} já está costurada; --desfazer volta à inteira")
+    else:
+        g["costura"] = True
+        Image.fromarray(loop_layer(c, lmap[a.camada], CN.rgba(path), g)).save(path)
+        print(f"camada: {path}")
+    c.save_plan(plan)
+    print(f"prévia: {preview_loop(CN.rgba(path), c.p('out', a.camada + '_repete.png'))}")
+
+
+def cmd_volta(a):
+    """A imagem de antes de uma correção volta a ser a atual; a de agora fica guardada no lugar dela."""
+    c = Fundo(a.set)
+    g = get_gen(c, a.gen)
+    r = AC.troca(c.p("raw"), g["id"], a.to, g)
+    if not r:
+        return
+    if r[1]:
+        plan = c.load_plan()
+        plan["gens"] = [r[1] if x["id"] == g["id"] else x for x in plan["gens"]]
+        c.save_plan(plan)
+    print(f"VOLTA OK: agora fundo.py check --gen {g['id']} --extract monta tudo com ela")
 
 
 def cmd_pick(a):
@@ -1173,6 +1267,7 @@ def cmd_status(a):
         else:
             ex = bool(gen_ok)
         print(f"{g['id']}: {'gerada' if gen_ok else 'a gerar'}, {'extraída' if ex and gen_ok else 'não extraída'}")
+    AC.mostra(c.p("ficha.json"))
     if os.path.exists(c.p("out", "parallax.gif")):
         print("prévia do parallax: out/parallax.gif")
 
@@ -1211,17 +1306,21 @@ def main():
         p = add(name, fn, gen=True)
         p.add_argument("--image", help="padrão: raw/<gen>.png")
         snap_args(p)
-        p.add_argument("--sem-costura", action="store_true", help="não faz a costura automática da junta lado a lado")
+        p.add_argument("--sem-costura", action="store_true", help=argparse.SUPPRESS)     # de antes; agora a costura só sai pelo comando dela
         if name == "check":
             p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai")
+            AC.opcao(p)
+            MC.opcoes(p)
     p = add("emenda", cmd_emenda)
     p.add_argument("--camada", required=True)
     p = add("costura", cmd_costura)
     p.add_argument("--camada", required=True)
-    p.add_argument("--forcar", action="store_true", help="costura mesmo que a junta pareça boa")
+    p.add_argument("--desfazer", action="store_true", help="volta à camada inteira")
+    p = add("volta", cmd_volta, gen=True)
+    p.add_argument("--to", type=int, help="o número da imagem guardada; sem --to, lista")
     p = add("pick", cmd_pick, gen=True)
     p.add_argument("--from", dest="from_", help="a tentativa: número, atual, arquivo em raw/ ou caminho; sem --from, lista")
-    p.add_argument("--sem-costura", action="store_true")
+    p.add_argument("--sem-costura", action="store_true", help=argparse.SUPPRESS)
     snap_args(p)
     p = add("parallax", cmd_parallax)
     p.add_argument("--boneco", help="um sprite ou uma folha da nb3-humanoid, em pé na linha do chão")
