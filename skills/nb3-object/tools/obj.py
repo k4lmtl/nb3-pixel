@@ -1532,8 +1532,20 @@ def flame_edge(img, fringe):
     return img, fringe & ~vivo
 
 
-def finish(img, outline, pal, chama=False):
+def fiel(a):
+    """As cores saem como o Gemini as desenhou (o padrão), e não trocadas pela mais próxima da paleta."""
+    return not getattr(a, "sem_snap", False) and not getattr(a, "cores_da_paleta", False)
+
+
+CORES_DO_GEMINI = "as que o Gemini desenhou; --cores-da-paleta troca cada uma pela mais próxima da paleta"
+
+
+def finish(img, outline, pal, chama=False, como_veio=False):
     img = img.copy()
+    if como_veio:                                       # as cores já são as que o site desenhou (snap.como_desenhado)
+        img[..., 3] = np.where(img[..., 3] > 0, 255, 0)
+        img[img[..., 3] == 0] = 0
+        return img, None
     fringe = purple_fringe(img)
     if chama:
         img, fringe = flame_edge(img, fringe)
@@ -1653,9 +1665,11 @@ def snap_items(g, gen, image, a, palette=None):
     import snap as SN
     src = rgba(image)
     steps = {} if getattr(a, "passos", False) else None
-    out, info = SN.snap(src, k=a.cores, dark=SN.DARK[a.escuros], steps=steps, outline=g.outline(), palette=palette)
     own, _ = g.palette()
-    if own:
+    if fiel(a) and own and palette is None:
+        palette = PAL.from_hex(own)
+    out, info = SN.snap(src, k=a.cores, dark=SN.DARK[a.escuros], steps=steps, outline=g.outline(), palette=palette, fiel=fiel(a))
+    if own and not fiel(a):
         out, _ = PAL.snap(out, own)
     os.makedirs(g.p("out"), exist_ok=True)
     Image.fromarray(out).save(g.p("out", f"{gen['id']}_snap.png"))
@@ -1703,11 +1717,14 @@ def clean_for_extract(g, gen, image, k, a):
     W = src.shape[1]
     own, _ = g.palette()
     cents = PAL.from_hex(own) if own else None
-    img, info = SN.clean_image(src, k=getattr(a, "cores", 16), palette=cents, dark=SN.DARK[getattr(a, "escuros", "nenhuma")],
-                               outline=g.outline(), pixel=W / gen["grid"][0] / k)
     os.makedirs(g.p("out"), exist_ok=True)
     base = os.path.splitext(os.path.basename(image))[0]
     path = g.p("out", f"{gen['id']}_limpa.png" if base == gen["id"] else f"{gen['id']}_limpa_{base}.png")
+    partes = [g.p("out", f"{x['id']}_limpa.png") for x in g.load_plan()["gens"] if gen.get("anim") and x.get("anim") == gen["anim"] and x["id"] != gen["id"]]
+    img, info = SN.clean_image(src, k=getattr(a, "cores", 16), palette=cents, dark=SN.DARK[getattr(a, "escuros", "nenhuma")],
+                               outline=g.outline(), pixel=W / gen["grid"][0] / k, fiel=fiel(a), outra=SN.tons_guardados(*partes) if fiel(a) else None)
+    if fiel(a):
+        SN.guarda_tons(info["tons_do_desenho"], path)
     Image.fromarray(img).save(path)
     if SN.edge_note(info):
         print(SN.edge_note(info))
@@ -1855,7 +1872,7 @@ def cmd_extract(a):
                 print(f"AVISO: {iid} tinha vindo de {src}, por escolha do usuário, e volta a ser desta imagem; para repor: pick --item {iid} --from {src}")
     g.save_plan(plan)
     if snapped is not None:
-        extract_snapped(g, gen, snapped, k)
+        extract_snapped(g, gen, snapped, k, fiel(a))
         return
     if not getattr(a, "sem_snap", False):
         image = clean_for_extract(g, gen, image, 1 if drawn else k, a)
@@ -1877,7 +1894,9 @@ def cmd_extract(a):
             im = g.raw(x["id"]) if getattr(a, "sem_snap", False) else clean_for_extract(g, y, g.raw(x["id"]), k, a)
             lidos += read_gen(g, y, im)[2]
         rs = lidos
-    if drawn and not g.palette()[0] and not getattr(a, "sem_snap", False):
+    if fiel(a):
+        pal, how = None, CORES_DO_GEMINI
+    elif drawn and not g.palette()[0] and not getattr(a, "sem_snap", False):
         # como no pixel fino pelo snapper: a imagem limpa já tem poucas cores, e juntar mais mistura os tons de objetos diferentes
         pal, how = None, "as cores do snapper; trave com obj.py palette"
     else:
@@ -1895,7 +1914,7 @@ def cmd_extract(a):
                 print(f"{b['id']}: VAZIO, pulado")
                 continue
             img = place(content_image(r), b["w"], b["h"], g.item_anchor(items[b["id"]]))
-            img, info = finish(img, outline, pal)
+            img, info = finish(img, outline, pal, como_veio=fiel(a))
             if info:
                 stats.append(info)
             path = g.p("items", f"{b['id']}.png")
@@ -1944,7 +1963,7 @@ def cmd_extract(a):
             f = np.zeros((FH, FW, 4), np.uint8)
             ys, xs = np.nonzero(px[..., 3])
             f[ys + sy - y0, xs + sx - x0] = px[ys, xs]
-            f, info = finish(f, outline, pal)
+            f, info = finish(f, outline, pal, como_veio=fiel(a))
             if info:
                 stats.append(info)
             frames.append(f)
@@ -2014,6 +2033,8 @@ def extract_mannequins(g, gen, a):
         return
     first = images[parts[0]["id"]]
     own, how = (None, None) if a.no_palette else g.palette()
+    import snap as SN
+    tons = None
     anchor = gen["anchor"]
     cells, bases = [], []
     for x in parts:
@@ -2030,8 +2051,21 @@ def extract_mannequins(g, gen, a):
         rs = read_gen(g, x, images[x["id"]])[2]
         if any(not r["n"] for r in rs):
             raise SystemExit(f"há quadro vazio em {x['id']}, e sem ele a animação não monta: avise o usuário e pergunte se ele quer corrigir (obj.py check diz qual)")
+        if fiel(a):                                     # as cores que o site desenhou, as mesmas em todas as partes
+            fig = np.zeros((x["grid"][1], x["grid"][0]), bool)
+            for r in rs:
+                sx, sy = r["slot"][:2]
+                fig[sy:sy + r["mask"].shape[0], sx:sx + r["mask"].shape[1]] |= r["mask"]
+            cor, usados = SN.cores_na_grade(rgba(images[x["id"]]), fig, PAL.from_hex(own) if own else None, tons)
+            tons = usados if tons is None else np.concatenate([tons, usados])
+            src = rgba(images[x["id"]])
+            print(SN.nota_cores(SN.confere_cores(np.dstack([cor, np.where(fig, 255, 0).astype(np.uint8)]), src,
+                                                 *(np.linspace(0, src.shape[1 - k], x["grid"][k] + 1) for k in (0, 1)))))
         for r, (bx, by) in zip(rs, anim_bases(rs, anchor)):
             px = r["pixels"].copy()
+            if fiel(a):
+                sx, sy = r["slot"][:2]
+                px[..., :3] = cor[sy:sy + px.shape[0], sx:sx + px.shape[1]]
             px[~r["mask"]] = 0
             cells.append(px)
             bases.append((bx + r["box"]["x"] - r["slot"][0], by + r["box"]["y"] - r["slot"][1]))
@@ -2051,9 +2085,9 @@ def extract_mannequins(g, gen, a):
         up = max(my - y0, y1 - my)
         y0, y1 = int(math.floor(my - up + .5)), int(math.ceil(my + up - .5))
     FW, FH = int(x1 - x0 + 1), int(y1 - y0 + 1)
-    if not own and not a.no_palette:                # as cores do próprio desenho, as mesmas nos 8 quadros
+    if not own and not a.no_palette and not fiel(a):    # as cores do próprio desenho, as mesmas nos 8 quadros
         own, how = anim_palette(np.concatenate([c for c, _, _ in moved])), "do próprio desenho; trave com obj.py palette"
-    print("paleta: " + (f"{len(own)} cores {how}" if own else "nenhuma (--no-palette)"))
+    print(f"cores: {CORES_DO_GEMINI} ({len(tons)} tons)" if fiel(a) else "paleta: " + (f"{len(own)} cores {how}" if own else "nenhuma (--no-palette)"))
     # o arroxeado da borda vira a cor mais escura do desenho; o miolo fica como o site o desenhou
     outline = ES.outline_rgba(g.style, (0, 0, 0, 255) if g.view == "side2" else OUTLINE, own)
     frames, stats, brutos = [], [], []
@@ -2061,12 +2095,12 @@ def extract_mannequins(g, gen, a):
         f = np.zeros((FH, FW, 4), np.uint8)
         f[ys - y0, xs - x0] = col
         brutos.append(f.copy())
-        f, info = finish(f, outline, own, chama=an.get("template") == "fogo")
+        f, info = finish(f, outline, own, chama=an.get("template") == "fogo", como_veio=fiel(a))
         if info:
             stats.append(info)
         frames.append(f)
-    if own:
-        certos = sem_pisca(brutos, frames)
+    if own or fiel(a):
+        certos = sem_pisca(brutos, frames, 10 if fiel(a) else 20)      # com as cores do desenho, só junta tons que o olho não separa
         if certos:
             print(f"cores: {certos} pixels da parte parada ficaram com a mesma cor nos quadros em que o site os desenhou iguais")
     os.makedirs(g.p("anims"), exist_ok=True)
@@ -2207,7 +2241,7 @@ def cmd_pick(a):
         os.makedirs(g.p("items"), exist_ok=True)
         picked = pgen.setdefault("picked", {})
         for i in want:
-            save_snapped_item(g, items[i], snapped[i], k, g.outline())
+            save_snapped_item(g, items[i], snapped[i], k, g.outline(), fiel(a))
             if os.path.abspath(image) == os.path.abspath(g.raw(gen["id"])):
                 picked.pop(i, None)
             else:
@@ -2250,7 +2284,9 @@ def cmd_pick(a):
         print("PICK: nada trocado")
         return
     main_img = g.raw(gen["id"]) if os.path.exists(g.raw(gen["id"])) else image
-    if fina and not g.palette()[0] and not a.sem_snap:
+    if fiel(a):
+        pal, how = None, CORES_DO_GEMINI
+    elif fina and not g.palette()[0] and not a.sem_snap:
         pal, how = None, "as cores do snapper; trave com obj.py palette"
     else:
         pal, how = resolve_palette(g, main_img, a.no_palette)
@@ -2262,7 +2298,7 @@ def cmd_pick(a):
     for i in want:
         r, b = rs[i], rs[i]["box"]
         img = place(content_image(r), b["w"], b["h"], g.item_anchor(items[i]))
-        img, _ = finish(img, outline, pal)
+        img, _ = finish(img, outline, pal, como_veio=fiel(a))
         path = g.p("items", f"{i}.png")
         Image.fromarray(img).save(path)
         ch, cw = img.shape[:2]
@@ -2299,10 +2335,10 @@ def cmd_volta(a):
     print(f"VOLTA OK: agora obj.py check --gen {gen['id']} --extract monta tudo com ela")
 
 
-def save_snapped_item(g, it, r, k, outline):
+def save_snapped_item(g, it, r, k, outline, como_veio=False):
     b = r["box"]
     img = place(r["img"], b["w"] * k, b["h"] * k, g.item_anchor(it))
-    img, _ = finish(img, outline, None)
+    img, _ = finish(img, outline, None, como_veio=como_veio)
     path = g.p("items", f"{b['id']}.png")
     Image.fromarray(img).save(path)
     ch, cw = img.shape[:2]
@@ -2312,7 +2348,7 @@ def save_snapped_item(g, it, r, k, outline):
     return img
 
 
-def extract_snapped(g, gen, snapped, k):
+def extract_snapped(g, gen, snapped, k, como_veio=False):
     items = g.items()
     outline = g.outline()
     own, _ = g.palette()
@@ -2326,7 +2362,7 @@ def extract_snapped(g, gen, snapped, k):
             continue
         if r["cut"]:
             print(f"{b['id']}: o desenho encosta na borda da área da caixa e pode ter sido cortado")
-        done.append(save_snapped_item(g, items[b["id"]], r, k, outline))
+        done.append(save_snapped_item(g, items[b["id"]], r, k, outline, como_veio))
     frame_items(g, [b["id"] for b in gen["boxes"]], k)
     if done:
         print("prévia:", preview(done, g.p("out", f"{gen['id']}_preview.png")))
@@ -2402,6 +2438,8 @@ def snap_args(p):
     p.add_argument("--passos", action="store_true", help="com --snap: grava out/<gen>_snap_passos.png com os quatro passos")
     p.add_argument("--sem-snap", action="store_true",
                    help="extração antiga: lê a imagem como veio, sem o snapper")
+    p.add_argument("--cores-da-paleta", action="store_true",
+                   help="troca cada cor do desenho pela mais próxima da paleta travada (só se o usuário pedir; o padrão mantém as cores do Gemini)")
 
 
 def main():

@@ -93,6 +93,8 @@ FINE_ITEM = 8          # o mesmo numa caixa ou faixa sozinha, contando a borda
 ESCALAS = ("auto", "desenho", "1", "2")
 SEAM_WARN = 0.25       # fração dos pixels da junta que não seguem o padrão: acima disso, a junta aparece
 RING = 2               # pixels da borda que as variações guardam do tile aprovado
+GROSSO = "pixel grosso"
+COARSE_RATIO = 1.05    # a partir de quantas vezes o pixel da carta o pixel do desenho é grosso demais
 MAX_SIDE = 192         # maior lado de uma superfície, em pixels do jogo
 
 
@@ -590,6 +592,37 @@ def measure_fine(gen, image, only=None):
     return dict(f, image=image) if f else None
 
 
+def coarse_pixel(gen, image):
+    """O site desenhou com pixel maior que o da carta? None se não, ou (px do desenho, px da carta). Lida na grade da carta, uma imagem assim perde e
+    dobra linhas do desenho: a madeira aguenta, uma flor ou um rebite sai torto. Quem decide é o ritmo das bordas; quando ele é fraco, as bordas têm
+    de bater bem melhor na grade medida que na da carta."""
+    arr = np.asarray(Image.open(image).convert("RGB")).astype(int)
+    block = arr.shape[1] / gen["grid"][0]
+
+    def bate(a, p):
+        som = 0.0
+        for axis in (1, 0):
+            prof = np.minimum(np.abs(np.diff(a.astype(float), axis=axis)).sum(2), 200).sum(1 - axis)
+            pos = np.arange(len(prof)) + 1.0
+            som += max(np.interp(np.arange(f, len(prof), p), pos, prof).mean() for f in np.arange(0, p, 0.25)) / max(prof.mean(), 1e-9)
+        return som
+
+    achados = []
+    for b in gen["boxes"]:
+        a = arr[round(b["y"] * block):round((b["y"] + b["h"]) * block), round(b["x"] * block):round((b["x"] + b["w"]) * block)]
+        if min(a.shape[:2]) < 8:
+            continue
+        p, claro = G.pixel_rhythm(a, G.FINEST, block * 1.6)
+        if p >= COARSE_RATIO * block and (claro or bate(a, p) > 1.3 * bate(a, block)):
+            achados.append(p)
+    return (float(np.median(achados)), block) if len(achados) * 2 > len(gen["boxes"]) else None
+
+
+def say_coarse(f):
+    return (f"GRADE (pixel grosso): cada pixel do desenho tem {G.num(f[0])} px na imagem, e a carta pede {G.num(f[1])}: cabem {100 * (1 - f[1] / f[0]):.0f}% menos pixels"
+            " do que a ficha pede. No extract, umas linhas do desenho saem dobradas: um motivo pequeno (uma flor, um rebite, um furo) fica torto")
+
+
 def fine_scale(f):
     """Quantas vezes o tile cresce no pixel do desenho: um número inteiro, para ele seguir cabendo na grade do jogo."""
     return 3 if f["px"] and f["pede"] / f["px"] >= 2.5 else 2
@@ -739,6 +772,10 @@ def cmd_check(a):
     elif pct > FINE_MAX:
         print("GRADE: parte do detalhe não bate com o pixel da carta   <- o extract leva tudo ao pixel do tile; olhe a prévia")
         notes.append("detalhe fino")
+    grosso = None if fino or k != 1 else coarse_pixel(gen, image)
+    if grosso:
+        print(say_coarse(grosso))
+        problems.append(GROSSO)
     if k != 1:
         print(f"  o tile sai com {sup['w'] * k}x{sup['h'] * k} px em vez de {sup['w']}x{sup['h']}, {k}x mais denso que personagem e objetos")
         notes.append(f"pixel fino: tile {k}x maior")
@@ -838,7 +875,8 @@ def fecha(c, gen, image, problems, notes, a):
                     f"cena.py check --gen {gid} --extract" + (f" --escala {a.escala}" if a.escala != "auto" else ""), c.sheet,
                     impede=("formato errado", "cópia") + (() if var else ("caixa vazia",)),
                     explica={"caixa vazia": "o conjunto segue sem essa variação", "variação igual": "essa variação fica igual ao tile",
-                             "emenda igual": "a junta fica como está"})
+                             "emenda igual": "a junta fica como está",
+                             GROSSO: "os motivos pequenos saem tortos, e o carimbo pode copiar um que saiu limpo por cima dos outros"})
 
 
 def cmd_check_cmd(a):
@@ -852,17 +890,18 @@ def cmd_check_cmd(a):
 
 
 # ---------------------------------------------------------------- recorte que repete
-def mismatch(x, y, tol=24):
+def mismatch(x, y, tol=36):
     return (np.abs(x.astype(int) - y.astype(int)).sum(-1) > tol).astype(np.float32)
 
 
-def best_crop(patch, tw, th, axes):
+def best_crop(patch, tw, th, axes, antes=None):
     """O recorte tw x th da amostra em que a textura mais se repete: o que o site desenhou logo depois da última coluna
     (e da última linha) do recorte é igual à primeira? Devolve (ox, oy, erro_x, erro_y), erro = fração de pixels
-    da junta que não seguem o padrão."""
+    da junta que não seguem o padrão. antes: o recorte da extração anterior desta amostra, que fica quando já há variação ou emenda desenhada em
+    cima do tile: com outro recorte, elas deixariam de encaixar nele."""
     rgb = patch[..., :3]
     H, W = rgb.shape[:2]
-    best = None
+    best = velho = None
     if "x" in axes and W >= tw + 2:
         Dx = mismatch(rgb[:, tw:], rgb[:, :W - tw])          # Dx[r, c] = col c+tw vs col c
         cx = np.vstack([np.zeros((1, Dx.shape[1]), np.float32), np.cumsum(Dx, 0)])
@@ -885,6 +924,9 @@ def best_crop(patch, tw, th, axes):
             sc = ex + ey + 1e-4 * (abs(ox - (W - tw) / 2) + abs(oy - (H - th) / 2))   # no empate, o recorte do meio
             if best is None or sc < best[0]:
                 best = (sc, ox, oy, float(ex), float(ey))
+            if antes and (ox, oy) == tuple(antes):
+                velho = (sc, ox, oy, float(ex), float(ey))
+    best = velho or best
     _, ox, oy, ex, ey = best
     return ox, oy, ex, ey
 
@@ -917,6 +959,23 @@ def seam_band(w, h, half, axis):
 
 
 # ---------------------------------------------------------------- extract
+def fiel(a):
+    """As cores saem como o Gemini as desenhou (o padrão), e não trocadas pela mais próxima da paleta."""
+    return not getattr(a, "sem_snap", False) and not getattr(a, "cores_da_paleta", False)
+
+
+CORES_DO_GEMINI = "as que o Gemini desenhou; --cores-da-paleta troca cada uma pela mais próxima da paleta"
+
+
+def tons_do_tile(c, gen):
+    """As cores do tile aprovado, para o mesmo tom sair igual na variação ou na emenda que se encaixa nele."""
+    p = c.tile_path(gen["sup"]) if gen["type"] != "amostra" else ""
+    if not os.path.exists(p):
+        return None
+    t = rgba(p)
+    return np.unique(t[t[..., 3] > 0][:, :3], axis=0)
+
+
 def clean_for_extract(c, gen, image, k, a):
     """A imagem limpa pelo snapper (snap.clean_image) no mesmo tamanho, com a célula no pixel da grade que a extração lê."""
     import snap as SN
@@ -925,7 +984,7 @@ def clean_for_extract(c, gen, image, k, a):
     own = c.palette() if gen["type"] != "variacoes" else None
     cents = PAL.from_hex(own) if own else None
     img, info = SN.clean_image(src, k=getattr(a, "cores", 16), palette=cents, dark=SN.DARK[getattr(a, "escuros", "media")],
-                               outline=c.outline(), pixel=W / gen["grid"][0] / k)
+                               outline=c.outline(), pixel=W / gen["grid"][0] / k, fiel=SN.CENARIO if fiel(a) else False, outra=tons_do_tile(c, gen) if fiel(a) else None, cenario=True)
     os.makedirs(c.p("out"), exist_ok=True)
     base = os.path.splitext(os.path.basename(image))[0]
     path = c.p("out", f"{gen['id']}_limpa.png" if base == gen["id"] else f"{gen['id']}_limpa_{base}.png")
@@ -1042,7 +1101,12 @@ def do_sample(c, gen, sup, image, a, k=1):
     rs, k = extract_boxes(c, gen, image, a, k)
     patch = rs[0]["px"]
     tw, th = b["w"] // b["rx"] * k, b["h"] // b["ry"] * k
-    ox, oy, ex, ey = best_crop(patch, tw, th, axes)
+    velho = gen.get("extract") or {}
+    em_cima = [g["id"] for g in c.load_plan()["gens"] if g["type"] != "amostra" and g["sup"] == sup["id"] and os.path.exists(c.raw(g["id"]))]
+    antes = velho.get("crop") if em_cima and velho.get("k") == k else None
+    if antes:
+        print(f"o recorte continua o de antes, porque {', '.join(em_cima)} foi desenhada em cima dele")
+    ox, oy, ex, ey = best_crop(patch, tw, th, axes, antes)
     t = patch[oy:oy + th, ox:ox + tw].copy()
     holes = float((t[..., 3] == 0).mean())
     if holes:
@@ -1050,14 +1114,14 @@ def do_sample(c, gen, sup, image, a, k=1):
         if fill.any():
             mean = patch[fill][:, :3].mean(0)
             t[t[..., 3] == 0] = (*mean.astype(np.uint8), 255)
-    pal, how = resolve_palette(c, patch, getattr(a, "no_palette", False))
+    pal, how = (None, CORES_DO_GEMINI) if fiel(a) else resolve_palette(c, patch, getattr(a, "no_palette", False))
     t = finish(t, pal)
     os.makedirs(c.p("tiles"), exist_ok=True)
     Image.fromarray(t).save(c.tile_path(sup["id"]))
     prev = preview_tiling(t, c.p("out", f"{sup['id']}_preview.png"), *((3,) if sup["tipo"] != "parede" else (4, 1)))
     save_scaled(patch, c.p("out", f"{gen['id']}_amostra.png"), max(2, 512 // max(patch.shape[:2])))
     err = max(ex, ey)
-    print(f"paleta: {how}")
+    print(f"{'cores' if how == CORES_DO_GEMINI else 'paleta'}: {how}")
     print(f"recorte {tw}x{th} na posição ({ox}, {oy}) da amostra de {patch.shape[1]}x{patch.shape[0]};"
           f" a junta segue o padrão em {100 - ex * 100:.0f}%" + (f" (lado a lado) e {100 - ey * 100:.0f}% (em cima e embaixo)" if "y" in axes else ""))
     bands = measure_bands(t, sup) if sup["tipo"] == "parede" else None
@@ -1093,11 +1157,11 @@ def do_variants(c, gen, sup, image, a, only=None):
     if base is None:
         raise SystemExit(f"falta o tile de {sup['id']}: extraia a amostra antes")
     rs, _ = extract_boxes(c, gen, image, a)
-    pal, how = resolve_palette(c, base, getattr(a, "no_palette", False))
+    pal, how = (None, CORES_DO_GEMINI) if fiel(a) else resolve_palette(c, base, getattr(a, "no_palette", False))
     if pal and c.palette():
         pal = extend_palette(c, pal, [r["px"] for r in rs if not only or r["box"]["id"] in only])
     else:
-        print(f"paleta: {how}")
+        print(f"{'cores' if how == CORES_DO_GEMINI else 'paleta'}: {how}")
     axes = axes_of(sup)
     shown = []
     for r in rs:
@@ -1155,13 +1219,13 @@ def do_seam(c, gen, sup, image, a):
     out[use] = new[use]
     dy = old_rolled.shape[0] // 2 if gen["axis"] == "xy" else 0
     t = np.roll(np.roll(out, -old_rolled.shape[1] // 2, 1), -dy, 0)
-    pal, how = resolve_palette(c, base, getattr(a, "no_palette", False))
+    pal, how = (None, CORES_DO_GEMINI) if fiel(a) else resolve_palette(c, base, getattr(a, "no_palette", False))
     t = finish(t, pal)
     hist = c.p("out", f"{sup['id']}_antes_{gen['id'].split('_')[-1]}.png")
     Image.fromarray(base).save(hist)
     Image.fromarray(t).save(c.tile_path(sup["id"]))
     prev = preview_tiling(t, c.p("out", f"{sup['id']}_preview.png"), *((3,) if sup["tipo"] != "parede" else (4, 1)))
-    print(f"paleta: {how}")
+    print(f"{'cores' if how == CORES_DO_GEMINI else 'paleta'}: {how}")
     print(f"emenda: {int(band.sum())} px da faixa da junta vieram da imagem nova; o resto do tile ficou como estava")
     print(f"tile novo: {c.tile_path(sup['id'])} (o anterior ficou em {hist})")
     print(f"prévia: {prev}")
@@ -1193,6 +1257,14 @@ def cmd_extract(a, only=None):
         print("  no tamanho da ficha, com o detalhe borrado" if k == 1 else f"  no pixel do desenho: o tile sai {k}x maior que a ficha")
     elif a.escala == "desenho":
         print("--escala desenho: esta imagem não veio com pixel fino; sai como sempre")
+    grosso = None if fino or only or k != 1 else coarse_pixel(gen, image)
+    if grosso:
+        print(say_coarse(grosso))
+        ja = gen.get("extract") if gen["type"] != "variacoes" else all(os.path.exists(c.p("tiles", f"{gen['sup']}_{b['id']}.png")) for b in gen["boxes"])
+        if not ja and not AC.aceito(c.p("ficha.json"), gen["id"], image, GROSSO):
+            raise SystemExit("EXTRACT: NADA GRAVADO (pixel grosso). Avise o usuário e pergunte se ele quer corrigir ou aceitar:\n"
+                             f"  corrigir, na mesma conversa: cena.py check --gen {gen['id']} --corrigir\n"
+                             f"  aceitar como está: cena.py check --gen {gen['id']} --extract --aceitar \"{GROSSO}\"")
     plan = update_plan(c, quiet=True)
     gen = get_gen(c, a.gen, plan)
     sup = sups[gen["sup"]]
@@ -1647,6 +1719,8 @@ def snap_args(p):
     p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="media",
                    help="prioridade dos pixels escuros no voto do snapper (padrão media)")
     p.add_argument("--sem-snap", action="store_true", help="lê a imagem como veio, sem o snapper")
+    p.add_argument("--cores-da-paleta", action="store_true",
+                   help="troca cada cor do desenho pela mais próxima da paleta travada (só se o usuário pedir; o padrão mantém as cores do Gemini)")
 
 
 def main():

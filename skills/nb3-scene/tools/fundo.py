@@ -569,7 +569,8 @@ def clean(c, image, opaque, a):
     src = CN.rgba(image)
     W = src.shape[1]
     out, info = SN.snap(src, k=a.cores, dark=SN.DARK[a.escuros], outline=c.outline(),
-                        pixel=W / c.grid[0], background=not opaque)
+                        pixel=W / c.grid[0], background=not opaque, fiel=SN.CENARIO if CN.fiel(a) else False)
+    print(SN.nota_cores(SN.confere_cores(out, src, info["cols"], info["rows"], True), CN.fiel(a)))
     H = src.shape[0]
     xi = np.clip(np.searchsorted(info["cols"], np.arange(W), side="right") - 1, 0, out.shape[1] - 1)
     yi = np.clip(np.searchsorted(info["rows"], np.arange(H), side="right") - 1, 0, out.shape[0] - 1)
@@ -919,8 +920,8 @@ def junta_aceita(c, gid, image):
 
 def do_scene(c, g, image, a):
     px, limpa = clean(c, image, True, a)
-    pal, how = scene_palette(c, px, a)
-    img = CN.finish(px, pal)
+    pal, how = scene_palette(c, px, a)                  # a paleta fica na ficha, para os pedidos das camadas e o --cores-da-paleta
+    img = CN.finish(px, None if CN.fiel(a) else pal)
     os.makedirs(c.p("camadas"), exist_ok=True)
     Image.fromarray(img).save(c.layer_path("cena"))
     print(f"snapper: {limpa}")
@@ -944,7 +945,7 @@ def do_layer(c, g, k, image, a):
     antes, pal = pal, CN.extend_palette(c, pal, [px])
     if novas := [h for h in pal if h not in antes]:
         g["cores_novas"] = novas
-    img = CN.finish(px, pal)
+    img = CN.finish(px, None if CN.fiel(a) else pal)
     if k["longe"]:
         img[..., 3] = 255
     os.makedirs(c.p("camadas"), exist_ok=True)
@@ -980,7 +981,7 @@ def do_seam(c, g, k, image, a):
     pal = c.palette()
     if pal:
         pal = CN.extend_palette(c, pal, [px[:, band]])
-    t = CN.finish(t, pal)
+    t = CN.finish(t, None if CN.fiel(a) else pal)
     hist = c.p("out", f"{k['id']}_antes_{g['id'].split('_')[-1]}.png")
     Image.fromarray(old).save(hist)
     Image.fromarray(t).save(c.layer_path(k["id"]))
@@ -1276,6 +1277,8 @@ def cmd_status(a):
 def snap_args(p):
     p.add_argument("--cores", type=int, default=24, help="quantas cores o snapper usa (padrão 24)")
     p.add_argument("--escuros", choices=["nenhuma", "media", "forte"], default="media")
+    p.add_argument("--cores-da-paleta", action="store_true",
+                   help="troca cada cor do desenho pela mais próxima da paleta travada (só se o usuário pedir; o padrão mantém as cores do Gemini)")
     p.add_argument("--escala", choices=["auto", "1"], default="auto",
                    help="auto: para se o pixel do desenho for mais fino que o da tela; 1: extrai mesmo assim, com borrão")
     p.add_argument("--paleta-cores", type=int, default=SCENE_COLORS, help="cores da paleta tirada da cena (padrão 32)")

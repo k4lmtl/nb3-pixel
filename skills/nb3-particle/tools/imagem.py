@@ -183,11 +183,23 @@ def recorta(q, folga=3):
     return np.pad(q[y0:y1, x0:x1], ((folga, folga), (folga, folga), (0, 0)))
 
 
-def cores_de(q, n=32):
-    """O desenho com no máximo n cores."""
+def cores_de(q, n=None, igual=8):
+    """O desenho nas cores dele: só os tons que o olho não separa (até igual, em RGB) viram um, o mais usado dos dois. n: no máximo n cores, quando
+    a pessoa pede (--colors)."""
     import snap as SN
-    c = SN.kmeans_palette(q, n)
-    return SN.quantize(q, c)[0]
+    if n:
+        return SN.quantize(q, SN.kmeans_palette(q, n))[0]
+    m = q[..., 3] > 0
+    tons, onde, vezes = np.unique(q[m][:, :3], axis=0, return_inverse=True, return_counts=True)
+    if len(tons) <= 64:                                 # já é pixel art de poucas cores: fica como está
+        return q
+    ficam = []
+    for i in np.argsort(-vezes, kind="stable"):
+        if not ficam or ((tons[ficam].astype(int) - tons[i]) ** 2).sum(1).min() > igual * igual:
+            ficam.append(i)
+    c, out = tons[ficam], q.copy()
+    out[m, :3] = c[SN.nearest(tons.astype(float), c.astype(float))][onde.ravel()]
+    return out
 
 
 def contraste(q):

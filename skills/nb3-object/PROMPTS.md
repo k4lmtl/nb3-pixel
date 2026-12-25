@@ -16,7 +16,7 @@ Os textos ficam em inglês, que é como o modelo de imagem responde melhor. `obj
 | `style` | outro arquivo de estilo, ou `none` para nenhum (opcional) | `../../pixel_estilo.json` |
 | `items` | a lista de objetos, um por caixa | veja abaixo |
 | `anims` | as animações (opcional) | veja abaixo |
-| `palette_hex` | a paleta travada, que `obj.py palette` grava; não vai no prompt, só no `extract` | `["#1F181E", ...]` |
+| `palette_hex` | a paleta travada, que `obj.py palette` grava; não vai no prompt nem muda o desenho; só `obj.py extract --cores-da-paleta`, a pedido do usuário, leva as cores a ela | `["#1F181E", ...]` |
 
 ### Cada item
 

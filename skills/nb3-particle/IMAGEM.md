@@ -1,6 +1,6 @@
 # Animar uma imagem que a pessoa já tem
 
-Para quando o usuário traz um efeito desenhado (um PNG dele, de um pacote ou de outro programa) e quer vê-lo se mexer. A forma e as cores ficam as da imagem; o código faz o movimento. Para um efeito do zero, o caminho é `fx.py make`.
+Para quando o usuário traz um efeito desenhado (um PNG dele, de um pacote ou de outro programa) e quer vê-lo se mexer. A forma e as cores ficam as da imagem (`--colors N` limita a N cores, só se o usuário pedir); o código faz o movimento. Para um efeito do zero, o caminho é `fx.py make`.
 
 1. `fx.py check --effect pixel_efeitos/<nome> --image <arquivo> --from <receita>` copia a imagem para `raw/`, mede o pixel do desenho, tira o fundo e separa em partes. Serve PNG transparente, no tamanho do jogo ou ampliado, e imagem com fundo de **uma cor só**. Se o `check` achar um erro na imagem (`ERRO ACHADO`, ou o que vem depois de `mas olhe`), diga ao usuário o que é e pergunte antes de mexer: ela é dele. Receitas: `chama` (o que corre e se rasga: fogo, cauda, vapor), `buraco_negro` (o que gira em volta de um núcleo escuro), `estouro` (energia que abre e some), `explosao` (fogo e fumaça em bolotas).
 2. **Abra `partes/partes.png` e `partes/mapa.png` sempre.** Cada célula tem de mostrar a parte inteira e só ela. O que veio colado, separe com `onde` e rode `fx.py parts` até ficar certo; isso é montagem, sem pergunta.

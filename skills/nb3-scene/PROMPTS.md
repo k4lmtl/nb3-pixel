@@ -16,7 +16,7 @@ Os textos (`what`, `palette`) ficam em inglês, que é como o modelo de imagem r
 | `look` | uma imagem aprovada do projeto para a Imagem 1 (só o visual), caminho relativo à pasta do conjunto (opcional) | `../../pixel_objetos/itens/out/f1_preview.png` |
 | `style` | outro arquivo de estilo, ou `none` (opcional) | `../../pixel_estilo.json` |
 | `superficies` | a lista de superfícies | veja abaixo |
-| `palette_hex` | a paleta travada, que `cena.py palette` grava; não vai no prompt, só no `extract` | `["#1F1B1C", ...]` |
+| `palette_hex` | a paleta travada, que `cena.py palette` grava; não vai no prompt nem muda o desenho; só `cena.py extract --cores-da-paleta`, a pedido do usuário, leva as cores a ela | `["#1F1B1C", ...]` |
 
 ### Cada superfície
 
@@ -72,6 +72,7 @@ Esta tabela diz **como** corrigir. Antes, diga ao usuário o que está errado e 
 | A junta do tile aparece na prévia repetida | `EMENDA` no extract | O site não desenhou cópias iguais | `cena.py emenda --sup <superfície>`; ou `pick` de outra tentativa com junta melhor |
 | Moldura ou margem dentro da caixa | `INCOMPLETO`, ou uma linha a cada tile na prévia | O site tratou a caixa como um quadro | Corrija; o pedido manda a textura encher a caixa |
 | Detalhe mais fino que o pixel pedido | `GRADE (pixel fino)` com as duas medidas, e nada é gravado | O site prefere detalhe a pixel grosso | Corrija. Numa amostra, `extract --escala desenho` guarda o detalhe num tile 2x maior, se o jogo aceitar a densidade maior (em 3D, ele cobre o mesmo metro com o dobro de pixels); `--escala 1` força o tamanho da ficha, com borrão |
+| Pixel do desenho maior que o pedido | `GRADE (pixel grosso)` com as duas medidas, e nada é gravado | O site desenhou numa grade própria (9 px por bloco em vez de 8, em duas amostras) | Pergunte. Se ele corrigir, `check --corrigir` (pedido ainda não testado no site); se aceitar, olhe os motivos pequenos: `carimbo` copia um limpo por cima dos tortos |
 | Um motivo (losango, flor) torto ou diferente de cópia para cópia no tile, mas certo na imagem do site | (aparece na prévia) | O site desenhou o motivo com pixel maior que o da grade, uns 1,5 bloco, e a leitura na grade da carta quebra o desenho | Gere de novo com o tamanho do motivo em blocos no `what` (veja "Motivos em blocos"); se só alguns saíram tortos, `cena.py carimbo` copia um limpo por cima deles |
 | Faixa da parede com altura diferente da pedida | `FAIXAS` no extract (mais de 3 px de diferença) | O site mediu no olho | Diferença de 1 ou 2 px não aparece no jogo; mais que isso, corrija |
 | A caixa ou o xadrez no desenho | `CAIXA CINZA` | O site copiou a carta | Corrija; se repetir, `plan --plain` e gere de novo |

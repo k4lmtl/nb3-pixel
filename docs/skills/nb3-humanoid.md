@@ -45,9 +45,9 @@ The left side is a mirror of the right and takes no image. With 8 directions, th
 
 ## What has been tested
 
-The 4-pose sheet, the diagonal walk and the diagonal run, in all 4 sizes.
+The 4-pose sheet, the diagonal walk and the diagonal run, in all 4 sizes. At 64 px, also the run seen from the side and from the front.
 
-The run was made with the dressed mannequins, with the same knight in every size. This is what each size took in Gemini:
+The run was made with the dressed mannequins, with the same knight in every size. This is what the diagonal took in Gemini in each size:
 
 | Size | Images generated for the run | Corrections |
 | :- | :- | :- |
@@ -55,6 +55,8 @@ The run was made with the dressed mannequins, with the same knight in every size
 | 48 px | 1, with all 8 frames | none |
 | 64 px | 1, with all 8 frames | none |
 | 128 px | 1 per half | 1 per half, for the eye color, a sleeve and a skirt that looked like shorts in one frame |
+
+The side and the front, at 64 px, took 1 image each, with all 8 frames and no correction. In the front view, the lower boot came out with a pointed toe in 6 frames, copied from the mannequins, and it was kept that way. The mannequins now have a round toe, which hasn't been through the website yet.
 
 It is only one character, so don't expect every one to come out right the first time.
 
@@ -73,7 +75,7 @@ The pose sheet uses the same standard mannequins for every character, in each si
 
 After the first tries at 32 and 48 px, the request itself was changed. Expect to generate some images twice. The skill checks each one and says when to generate it again or what to correct.
 
-The other directions and standing idle have not been through the website yet in any size. The walk hasn't been through it with the dressed mannequins, and at 64 px it has only been tested in two halves.
+The back, the back diagonal and standing idle have not been through the website yet in any size, and neither have the side and the front at 32, 48 and 128 px or walking. The walk hasn't been through it with the dressed mannequins, and at 64 px it has only been tested in two halves.
 
 ## Limits
 

@@ -1376,7 +1376,7 @@ def _extract_info(stdout):
     return {}
 
 
-def snap_clean(c, image, measured, pitch=None):
+def snap_clean(c, image, measured, pitch=None, fiel=True):
     """A imagem limpa pelo snapper (snap.clean_image) no mesmo tamanho, para a extração de sempre ler cores limpas.
     measured: a extração vai medir o pixel do desenho (--auto-pitch), então o snapper acha o dele;
     com pitch (o que ela mediu na imagem como veio), a célula do snapper é esse pixel; senão, o pixel do formato,
@@ -1394,9 +1394,14 @@ def snap_clean(c, image, measured, pitch=None):
     else:
         kw = {"pixel": want}
     # sem prioridade para os escuros: o contorno fica como o site desenhou (escolha do usuário em 21/12)
-    img, info = SN.clean_image(src, k=k, palette=cents, dark=SN.DARK["nenhuma"], outline=c.outline(), borrado=F.da_folha(c.arch) != c.arch, **kw)
+    # fiel: as cores são as do desenho, e não as mais próximas na paleta da folha (pedido do usuário em 25/12)
     path = c.p("out", "limpa", os.path.basename(image))
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    par = {"_h0": "_h1", "_h1": "_h0"}.get(path[-7:-4])  # a outra metade: o mesmo tom sai igual nas duas
+    outra = SN.tons_guardados(path[:-7] + par + ".png") if fiel and par else None
+    img, info = SN.clean_image(src, k=k, palette=cents, dark=SN.DARK["nenhuma"], outline=c.outline(), borrado=not fiel and F.da_folha(c.arch) != c.arch, fiel=fiel, outra=outra, **kw)
+    if fiel:
+        SN.guarda_tons(info["tons_do_desenho"], path)
     Image.fromarray(img).save(path)
     if SN.edge_note(info):
         print(SN.edge_note(info))
@@ -1475,15 +1480,16 @@ def cmd_extract(a):
         sys.exit(res.stderr)
     info = _extract_info(res.stdout)
     snap_on = not getattr(a, "sem_snap", False)
+    fiel = snap_on and not getattr(a, "cores_da_folha", False)
     fix = c.arch in FIX_ARCH and snap_on and not auto and not getattr(a, "sem_conserto", False)
     shoes = []
     if snap_on:
         measured = auto
         np_ = info.get("nativePitch")
-        limpa, sinfo = snap_clean(c, image, measured, (sum(np_) / 2) if (measured and np_) else None)
+        limpa, sinfo = snap_clean(c, image, measured, (sum(np_) / 2) if (measured and np_) else None, fiel)
         if fix:
             pal_ = c.sheet.get("palette_hex")
-            img, shoes = CO.shoe_outline(rgba(image), rgba(limpa), c.f["grid"], PAL.from_hex(pal_) if pal_ else None)
+            img, shoes = CO.shoe_outline(rgba(image), rgba(limpa), c.f["grid"], PAL.from_hex(pal_) if pal_ and not fiel else None, fiel)
             Image.fromarray(img).save(limpa)
         res = subprocess.run([x if x != image else limpa for x in cmd] + (["--auto-pitch"] if auto else []),
                              capture_output=True, text=True)
@@ -1506,7 +1512,7 @@ def cmd_extract(a):
         alt = out[:-4] + "_autopitch.png"
         alt_cmd = cmd[:-1] + [alt, "--auto-pitch"]
         if snap_on:
-            limpa2, _ = snap_clean(c, image, True)
+            limpa2, _ = snap_clean(c, image, True, fiel=fiel)
             alt_cmd = [x if x != image else limpa2 for x in alt_cmd]
         r2 = subprocess.run(alt_cmd, capture_output=True, text=True)
         i2 = _extract_info(r2.stdout) if not r2.returncode else {}
@@ -1517,10 +1523,13 @@ def cmd_extract(a):
         print("  avise e pergunte ao usuário; se ele quiser corrigir, gere de novo numa conversa nova (PROMPTS.md, \"Quando der errado\")")
     s = rgba(out)
     fringe = int(purple_fringe(s).sum())
-    s = clean(s, c.outline())
+    if fiel:                                            # as cores já são as do desenho, e o magenta que vazou já saiu
+        s[s[..., 3] == 0] = 0
+    else:
+        s = clean(s, c.outline())
     pal = c.sheet.get("palette_hex")
     snapped = None
-    if pal and not a.no_palette:
+    if pal and not a.no_palette and not fiel:
         s, snapped = PAL.snap(s, pal)
     if fix:
         fix_strip(c, s, shoes)
@@ -1537,7 +1546,13 @@ def cmd_extract(a):
         ok = lo - 2 <= hgt <= hi + 2
         bad += not ok
         print(f"quadro {i + 1}: altura {hgt} px (linhas {ys.min()}-{ys.max()}), x {xs.min()}-{xs.max()}" + ("" if ok else "   <- FORA"))
-    print(f"franja roxa trocada pelo contorno: {fringe} px")
+    if fiel:
+        print(f"CORES: as do desenho do Gemini, {sinfo['tons']} tons" + (f"; {sinfo['tons_novos']} não estão na paleta da folha e ficaram como vieram" if pal else "")
+              + "; --cores-da-folha troca cada cor pela mais próxima da folha")
+        if fringe:
+            print(f"  {fringe} px da borda têm tom arroxeado: veja se é a roupa ou o fundo que vazou")
+    else:
+        print(f"franja roxa trocada pelo contorno: {fringe} px")
     if snapped:
         print(f"PALETA: {snapped['before']} cores viraram {snapped['after']} da paleta de {len(pal)}"
               + (f"   <- {snapped['far_pct']}% dos pixels têm cor que a folha de poses (ou o ref1) não tem: veja se a roupa mudou"
@@ -1988,12 +2003,14 @@ def main():
     p.add_argument("--image", help="padrão: raw/poses.png, raw/ref1.png ou raw/<nome>_<ciclo>_<passo>.png"); p.add_argument("--against")
     p.add_argument("--extract", action="store_true", help="se a conferência passar, já extrai a tira")
     p.add_argument("--no-palette", action="store_true", help="com --extract: não leva as cores à paleta da ficha")
+    p.add_argument("--cores-da-folha", action="store_true", help="com --extract: troca cada cor do desenho pela mais próxima da folha")
     p.add_argument("--auto-pitch", action="store_true", help="com --extract: extrai no pixel medido do desenho (tiras 16:9)")
     p.add_argument("--sem-snap", action="store_true", help="com --extract: extração antiga, da imagem como veio, sem o snapper")
     p.add_argument("--sem-conserto", action="store_true", help="com --extract, no heroic_128: sem os consertos automáticos")
     p = add("extract", cmd_extract, cycle="req", step="req")
     p.add_argument("--image", help="padrão: raw/<nome>_<ciclo>_<passo>.png")
     p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta da ficha")
+    p.add_argument("--cores-da-folha", action="store_true", help="troca cada cor do desenho pela mais próxima da folha")
     p.add_argument("--auto-pitch", action="store_true", help="extrai no pixel medido do desenho, como o original (tiras 16:9)")
     p.add_argument("--sem-snap", action="store_true", help="extração antiga, da imagem como veio, sem o snapper")
     p.add_argument("--sem-conserto", action="store_true", help="heroic_128: sem devolver o contorno do sapato nem alinhar os quadros")

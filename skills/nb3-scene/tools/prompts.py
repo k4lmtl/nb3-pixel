@@ -221,6 +221,7 @@ REFAZ = {                               # texturas e variações (cena.py)
               "draw only the texture inside the box, seen flat: ZERO room, ZERO perspective, ZERO scenery; paint everything outside the box with flat pure magenta (#FF00FF)"),
     "formato errado": ("the image has the wrong aspect ratio", "keep the aspect ratio named above"),
     "pixel fino": _FINO, "detalhe fino": _FINO,
+    "pixel grosso": ("the drawing has pixels bigger than the grid", "redraw the texture on the exact grid of Image 2: every pixel is ONE block of that grid, so more and smaller blocks fit across the box, and every small motif has all its blocks"),
     "caixa vazia": ("a box is empty", "fill every box of Image 2, none left out"),
     "caixa incompleta": ("the texture does not reach the edges of its box", "fill the whole box, edge to edge and corner to corner: ZERO margin, ZERO frame"),
     "fora da caixa": ("the texture goes past its box", "stop exactly at the edges of the box of Image 2, with pure magenta all around it"),

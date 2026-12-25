@@ -1144,7 +1144,7 @@ def extract_drawn(c, gen, image, a, f):
     frames, lost = [], 0
     for x in rs:
         fr, cut, _ = place(c, x)
-        frames.append(finish(fr, outline, None)[0])
+        frames.append(finish(fr, outline, None, fiel(a))[0])
         lost += cut
     os.makedirs(c.p("out"), exist_ok=True)
     path = c.p("out", f"{gen['id']}_desenho.png")
@@ -1367,9 +1367,12 @@ def purple_fringe(a):
     return edge & (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
 
 
-def finish(img, outline, pal):
+def finish(img, outline, pal, fiel=False):
     img = img.copy()
-    img[purple_fringe(img)] = outline
+    if fiel:                                            # as cores já são as que o site desenhou (snap.como_desenhado)
+        pal = None
+    else:
+        img[purple_fringe(img)] = outline
     img[..., 3] = np.where(img[..., 3] > 0, 255, 0)
     img[img[..., 3] == 0] = 0
     info = None
@@ -1445,15 +1448,25 @@ def resolve_palette(c, image, no_palette):
     return hexes, f"automática desta imagem ({len(hexes)} cores); trave com cria.py palette"
 
 
+def fiel(a):
+    """As cores saem como o Gemini as desenhou (o padrão), e não trocadas pela mais próxima da paleta."""
+    return not getattr(a, "sem_snap", False) and not getattr(a, "cores_da_paleta", False)
+
+
 def clean_for_extract(c, gen, image, a, k=1.0, colors=None, name=None):
     import snap as SN
     src = rgba(image)
     own, _ = c.palette() if colors is None else (None, None)
     # com paleta travada, aqui só limpa: quem leva cada cor à paleta é tabela_de_cores, por mancha, e não bloco a bloco
-    img, info = SN.clean_image(src, k=colors or (128 if own else auto_colors(c)), palette=None, dark=SN.DARK["nenhuma"], outline=c.outline(),
-                               pixel=src.shape[1] / gen["grid"][0] * k)
     os.makedirs(c.p("out"), exist_ok=True)
     path = c.p("out", name or f"{gen['id']}_limpa.png")
+    partes = [c.p("out", os.path.basename(path).replace(gen["id"], x["id"], 1)) for x in c.load_plan()["gens"]
+              if x["id"] != gen["id"] and gen.get("cycle") and x.get("cycle") == gen["cycle"] and x.get("dirs") == gen.get("dirs")]
+    img, info = SN.clean_image(src, k=colors or (128 if own else auto_colors(c)), palette=PAL.from_hex(own) if own and fiel(a) else None,
+                               dark=SN.DARK["nenhuma"], outline=c.outline(), pixel=src.shape[1] / gen["grid"][0] * k, fiel=fiel(a),
+                               outra=SN.tons_guardados(*partes) if fiel(a) else None)
+    if fiel(a):
+        SN.guarda_tons(info["tons_do_desenho"], path)
     Image.fromarray(img).save(path)
     if SN.edge_note(info):
         print(SN.edge_note(info))
@@ -1498,7 +1511,7 @@ def cmd_extract(a):
         print("  no tamanho da ficha, com o detalhe borrado" + ("" if a.escala == "1" else ": esta imagem já foi aceita com --escala 1"))
     elif a.escala == "desenho":
         print("--escala desenho: esta imagem não veio com pixel fino; sai como sempre")
-    pal, how = resolve_palette(c, image, a.no_palette)
+    pal, how = (None, "as que o Gemini desenhou; --cores-da-paleta troca cada uma pela mais próxima da paleta") if fiel(a) else resolve_palette(c, image, a.no_palette)
     if abs(k - 1) < SCALE_TOL:
         k = 1.0
     else:
@@ -1509,7 +1522,7 @@ def cmd_extract(a):
     if any(not r["n"] for r in rs):
         raise SystemExit("há quadro vazio, e sem ele não dá para montar: avise o usuário e pergunte se ele quer corrigir (cria.py check diz qual)")
     outline = c.outline()
-    print(f"paleta: {how}")
+    print(f"cores: {how}" if fiel(a) else f"paleta: {how}")
     stats = []
     frames = {}
     lidos = [place(c, r) for r in rs]
@@ -1519,7 +1532,7 @@ def cmd_extract(a):
         borda = purple_fringe(f)
         cru, f = f, troca(f)
         f[borda] = cru[borda]
-        f, info = finish(f, outline, pal)
+        f, info = finish(f, outline, pal, fiel(a))
         if info:
             stats.append(info)
         frames.setdefault(b["dir"], {})[b["frame"]] = f
@@ -1832,6 +1845,8 @@ def main():
             p.add_argument("--image", help="outra imagem em vez de raw/<geração>.png")
             p.add_argument("--no-palette", action="store_true", help="não leva as cores à paleta")
             p.add_argument("--sem-snap", action="store_true", help="extrai a imagem como veio, sem o snapper")
+            p.add_argument("--cores-da-paleta", action="store_true",
+                   help="troca cada cor do desenho pela mais próxima da paleta travada (só se o usuário pedir; o padrão mantém as cores do Gemini)")
             p.add_argument("--escala", choices=ESCALAS, default="auto",
                            help="auto: para se o pixel do desenho for fino demais; desenho: todo o detalhe, num arquivo à parte;"
                                 " 1: força o tamanho da ficha, com borrão")

@@ -20,7 +20,7 @@ Os campos ficam em inglês, que é como o modelo de imagem responde melhor. Escr
 | `palette` | paleta e luz; opcional quando o estilo do projeto já diz (aí, só o que é deste personagem) | `Muted, desaturated palette suited to a foggy coast at night. Top-left key light.` |
 | `style` | outro arquivo de estilo, ou `none` para nenhum (opcional; padrão, o `pixel_estilo.json` achado subindo as pastas) | `../../pixel_estilo.json` |
 | `objetos` | como cada objeto da mão saiu na primeira imagem da ação, para as outras imagens repetirem (opcional; só nesta skill) | `{"xicara": "a rounded cream-grey mug, dark brown tea"}` |
-| `palette_hex` | a paleta travada, que `comp.py palette` tira da folha de poses aprovada; não vai no prompt, só no `extract` | `["#22302A", "#A8483A", ...]` |
+| `palette_hex` | a paleta travada, que `comp.py palette` tira da folha de poses aprovada; não vai no prompt nem muda o desenho; só `comp.py extract --cores-da-paleta`, a pedido do usuário, leva as cores a ela | `["#22302A", "#A8483A", ...]` |
 
 ### O rosto pelo formato
 

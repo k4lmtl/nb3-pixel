@@ -338,6 +338,32 @@ def _geo(cost, seeds):
     return d
 
 
+# De lado, o braço de cá, o tronco e a coxa do boneco são uma mancha só, e a mão some nela. O cotovelo e a ponta da mão de cada quadro vão
+# escritos aqui, (linha, coluna), lidos dos quadros de studio_64; em 48 px a pose é a mesma, e as contas saem do pescoço e do meio da cabeça.
+JUNTAS = {"run": [((35, 26.5), (41, 30.0)), ((36, 28.0), (42, 32.0)), ((37, 31.5), (39, 38.5)), ((34.5, 34.5), (34.5, 43.5)),
+                  ((35, 36.5), (33, 45.5)), ((36, 34.5), (36.5, 43.5)), ((37, 31.5), (39, 38.5)), ((35, 27.5), (40.5, 31.0))],
+          "walk": [((36, 30.5), (43, 31.0)), ((36.5, 31.0), (43, 32.0)), ((36, 31.5), (42, 34.0)), ((35, 33.0), (40, 38.5)),
+                   ((35, 33.5), (40, 40.5)), ((36, 33.0), (41.5, 39.5)), ((36, 31.5), (42, 34.5)), ((35.5, 31.0), (42, 31.5))],
+          "idle": [((35, 32), (42, 35))] * 4 + [((34, 32), (41, 35))] + [((35, 32), (42, 35))] * 3}
+ALTO = {64: 44, 48: 32}         # as linhas que dizem de que quadro são: da cabeça ao joelho
+
+
+def juntas_do_lado(arch, view):
+    """{quadro: (cotovelo, ponta da mão)} dos quadros de lado, nas 3 animações."""
+    cell = F.fmt(arch)["cell"]
+    if cell not in ALTO:
+        return {}
+    out, ver = {}, lambda a, cycle: (F.walk2_frames if cycle == "walk" and a in F.LAYOUT else lambda a, v, d: F.atlas_frames(a, v, cycle, d))(a, F.card_view(view, "E"), "E")
+    for cycle, at in JUNTAS.items():
+        for q, big, js in zip(ver(arch, cycle), ver("studio_64", cycle), at):
+            if cell != 64:
+                b, g = Boneco(q, cell), Boneco(big, 64)
+                s = (b.low - b.neck) / (g.low - g.neck)
+                js = tuple((b.neck + (y - g.neck) * s, b.mid + (x - g.mid) * s) for y, x in js)
+            out[q[:ALTO[cell]].tobytes()] = js
+    return out
+
+
 class Boneco:
     """As partes de um quadro do boneco cinza: cabeça, pernas e braços, com a distância de cada bloco à ponta do pé ou da mão."""
 
@@ -486,6 +512,10 @@ class Roupa:
         g, _ = R._manchas(hair | (hair & (Y < neck)))
         tops = set(np.unique(g[(Y < neck + 1) & hair])) - {0}
         fall = np.isin(g, list(tops)) & (Y >= neck)
+        if p.d == "N" and fall.any():                   # de costas, o friso dourado da ombreira e a sombra ao lado da mecha não são cabelo
+            x = np.nonzero(fall[neck:neck + max(2, cell // 32)].any(0))[0]
+            if len(x):
+                fall[:, :x[0]] = fall[:, x[-1] + 1:] = False
         near = R.cresce8(fall) & (lab == RISCO) & (Y >= neck)
         self.mecha = np.where(fall, lab, np.where(near & ~inside, RISCO, NADA))
         self.solta = (self.mecha != NADA) & ~R.CB_erode(inside)          # cai por trás ou por fora do corpo
@@ -500,6 +530,8 @@ class Roupa:
         far = lambda rule, h: rule[min(len(rule) - 1, max(0, h - 1))] + 0.7 if rule else h + 1.0
         rule = _regua_do_membro(b, arm) if arm[0].any() else []
         self.manga = [(v, min(far(rule, h), h + 1.0) if v == PELE and cell == 32 else far(rule, h)) for v, h in medidas["manga"]]
+        if self.reto:                                   # de frente e de costas o braço cai reto: a altura na folha já é a distância à mão
+            self.manga = [(v, h + 0.7) for v, h in medidas["manga"]]
         self.faixas, self.comprido = [(v, h - 0.7 if i + 1 < len(medidas["manga"]) and i % 2 == 0 else h + 0.7) for i, (v, h) in enumerate(medidas["manga"])], medidas.get("braco")      # em 128, da ponta da mão à ombreira
         leg = max(b.legs.values(), key=lambda l: l[0].sum())
         rule = _regua_do_membro(b, leg) if leg[0].any() else []
@@ -513,17 +545,25 @@ class Roupa:
         if k is not None:
             seen[ys[ok] + dy, xs[ok] + dx] = pec.raw[ys[ok], xs[ok]] == k
             seen &= (Y >= neck) & (_viz(seen) >= 1)
-            top = np.nonzero((R._maior(seen) if seen.any() else seen).sum(1) >= 3)[0]       # a manga da mesma cor não é o cinto
+            lado = cell == 64 and p.d == "E"            # de lado em 64, a mão parte a saia em duas, e o cinto é onde a parte da frente começa
+            top = np.nonzero((R._maior(seen) if seen.any() and not lado else seen).sum(1) >= 3)[0]       # a manga da mesma cor não é o cinto
             if len(top):
                 belt = int(top[0])
                 if belt < neck + (hip - neck) * 0.5:    # um vestido ou avental que sobe pelo peito: em cima do quadril anda com o tronco
                     belt = hip - 1
+        if k is not None and cell == 48 and p.d == "E" and seen.any():       # em 48, a mão tapa quase toda a saia: ela vai de um lado ao outro do corpo
+            rows = np.nonzero(seen.any(1))[0]
+            rows = rows[rows >= hip - 2]
+            for y in range(rows[0], rows[-1] + 1) if len(rows) else ():
+                x = np.nonzero((lab[y] != NADA) & (lab[y] != RISCO))[0]
+                if len(x):
+                    seen[y, x[0]:x[-1] + 1], lab[y, x[0]:x[-1] + 1], belt = True, k, min(belt, int(rows[0]))
         low = Y >= belt
         if k is not None and ((lab == k) & low).sum() >= cell // 3:
             word = re.search(SAIA, pec.names[k].lower())
             best = (0, k, word[1] if word else "skirt")
         if best:
-            m = self._saia(seen & low, (lab == k) & low, b.mid)
+            m = self._saia(seen & low, (lab == k) & low, b.mid, cell // 16 if self.reto else 1)
             border = R.cresce(m) & (lab == RISCO) & low
             self.saia = np.where(m, best[1], np.where(border, RISCO, NADA))
             self.nome_saia = best[2]
@@ -539,15 +579,46 @@ class Roupa:
             ombro = (lab == top) & (Y >= neck) & (Y < neck + cell // 6) & (idle == R.CLARO)
             g, _ = R._manchas(ombro | chest)
             chest |= ombro & np.isin(g, np.unique(g[chest]))
+        self.juntas, self.manga_de_lado = {}, medidas["manga"][-2][1] + 1.0 if len(medidas["manga"]) > 2 else medidas["manga"][-1][1] + 1.0 if cell == 48 and medidas["manga"] else 13.0
         self.longe = chest & (idle == R.ESCURO)          # a ombreira do lado de trás
         self.ombreira = self._ombreira(ys, xs, dy, dx, ok, neck, lab)
+        if cell == 64 and len(medidas["manga"]) < 3 or cell == 48 and len(medidas["manga"]) < 2:    # sem uma manga de outra cor embaixo, é a roupa, e não uma ombreira
+            self.ombreira = None
         chest, lab = self._tronco(chest, lab, inside)
         rim = R.cresce(chest) & (lab == RISCO) & ~inside & (Y >= neck) & (Y <= hip)
         self.peito = np.where(chest, lab, np.where(rim, RISCO, NADA))
+        if cell in ALTO and self.ombreira is not None:    # atrás do braço da pose parada, a manga e a luva não são tronco
+            self.peito[np.isin(self.peito, [v for v, _ in medidas["manga"]])] = medidas["fundo"]
+        if self.reto and chest.any():                   # de frente e de costas, as mãos da folha comem os lados do tronco: ele vai cheio até o cinto
+            top = np.nonzero((self.saia >= 0).any(1))[0]
+            fim = int(top[0]) if len(top) else hip + 1
+            self.peito[fim:] = NADA
+            meio = [y for y in range(neck + cell // 8, fim) if chest[y].any()]
+            if meio:
+                x = np.nonzero(chest[meio[0]:fim].any(0))[0]
+                box = np.zeros((c, c), bool)
+                box[meio[0]:fim, x[0]:x[-1] + 1] = True
+                box &= inside & (np.abs(np.mgrid[:c, :c][1] - b.mid) < cell * 0.14) & (self.peito < 0)
+                self.peito[box] = medidas["fundo"] if medidas["fundo"] is not None else np.bincount(lab[chest]).argmax()
+        if self.reto and medidas["fundo"] is not None:   # o marrom da bota, no ombro, é a sombra do cabelo
+            self.peito[np.isin(self.peito, [v for v, _ in medidas["perna"] if v is not None and v >= 0 and v != medidas["fundo"]])] = medidas["fundo"]
+            leg = [v for v, _ in medidas["perna"] if v is not None and v >= 0 and v not in pec.hair]
+            self.cabeca[np.isin(self.cabeca, leg) & (Y >= neck - cell // 8)] = pec.hair[0] if pec.hair else medidas["fundo"]
+            # a linha do queixo do boneco com a do pescoço dele parecia uma boca: o rosto encosta na gola, sem linha
+            gola = (p.d == "S") & (Y >= neck) & (Y <= neck + cell // 8) & (np.abs(np.mgrid[:c, :c][1] - b.mid) < cell * 0.12) & (self.peito < 0) & (idle > 0)
+            self.peito[gola] = medidas["fundo"]
+            self.peito[gola & (Y == neck) & (np.abs(np.mgrid[:c, :c][1] - b.mid) < cell * 0.08)] = PELE      # a ponta do queixo
         self.hip_x = self._quadril(idle)
+        self.faixa_reta = [(v, h - 0.7 if i + 1 < len(medidas["manga"]) and i % 2 == 0 else h + 0.7) for i, (v, h) in enumerate(medidas["manga"])]
+        self.alto_braco = {}
+        if self.reto:
+            for tone in (R.CLARO, R.ESCURO):
+                got = self._braco_reto(idle, b, tone)
+                if got:
+                    self.alto_braco[tone] = got[3]
 
     @staticmethod
-    def _saia(seen, lab, mid):
+    def _saia(seen, lab, mid, alto=1):
         """A área cheia da saia, do cinto à barra: abre em linha reta do cinto até a parte mais larga, e a mão na frente não faz buraco."""
         m = np.zeros(seen.shape, bool)
         rows = [int(y) for y in np.nonzero(seen.sum(1) >= 3)[0]]
@@ -556,7 +627,7 @@ class Roupa:
         ends = {y: np.nonzero(seen[y])[0][[0, -1]] for y in rows}
         y0, y1 = rows[0], rows[-1]
         a, e = ends[y0]                                 # no cinto, a mão pode tapar um lado: ele vai tão longe do meio quanto o outro
-        far = max(mid - a, e - mid)
+        far = max(max(mid - ends[y][0], ends[y][1] - mid) for y in rows[:alto])          # de frente, as mãos tapam os dois lados do cinto
         wide = min(t[0] for t in ends.values()), max(t[1] for t in ends.values())
         ends[y0] = np.array([max(min(a, int(round(mid - far))), wide[0]), min(max(e, int(round(mid + far))), wide[1])])
         for side, best in ((0, min), (1, max)):
@@ -577,8 +648,20 @@ class Roupa:
         return m
 
     def _ombreira(self, ys, xs, dy, dx, ok, neck, lab):
-        """Em 128, a ombreira do lado de cá como a folha a mostra: uma peça com contorno próprio. (máscara, peça) ou None."""
+        """Em 128, e de lado em 64, a ombreira do lado de cá como a folha a mostra: uma peça com contorno próprio. (máscara, peça) ou None."""
         cell, pec = self.cell, self.pec
+        if cell in ALTO and pec.p.d == "E":
+            raw = np.full(lab.shape, NADA)
+            raw[ys[ok] + dy, xs[ok] + dx] = pec.raw[ys[ok], xs[ok]]
+            row = np.mgrid[:cell, :cell][0]
+            best = None
+            for v in [v for v in np.unique(raw) if v >= 0 and v not in pec.hair]:
+                g, sizes = R._manchas((raw == v) & (row >= neck) & (row < neck + 10 * cell // 64), diag=False)
+                for i, n in enumerate(sizes, 1):
+                    y, x = np.nonzero(g == i)
+                    if 16 * cell // 64 <= n <= 60 and abs(x.mean() - self.b.mid) <= 4 and 4 <= np.ptp(y) + 1 <= 9 and 4 <= np.ptp(x) + 1 <= 9 and (best is None or n > best[0]):
+                        best = n, g == i, int(v)
+            return (best[1] | (_viz(best[1]) >= 5), best[2]) if best else None
         if cell < 128 or self.reto:
             return None
         raw = np.full(lab.shape, NADA)
@@ -599,9 +682,83 @@ class Roupa:
             m = m | (_viz(m) >= 5)
         return m, best[2]
 
+    def _braco_reto(self, q, b, tone):
+        """De frente e de costas: (o braço, a altura de cada bloco acima da ponta da mão, a linha de dentro dele), ou None. O braço cai ao lado do
+        tronco: vai do contorno de fora até a primeira linha do boneco; onde o boneco não a tem, tem a largura das linhas vizinhas."""
+        cell = self.cell
+        fig = (q > 0) & ~b.head
+        rows, cols = np.mgrid[:cell, :cell]
+        side = np.sign(cols[b.arms[tone][0]] - b.mid)[np.abs(cols[b.arms[tone][0]] - b.mid) >= cell * 0.08]
+        if len(side) < 3:
+            return None
+        side = 1 if side.sum() > 0 else -1
+        at = {}
+        for y in range(b.neck - cell // 10, min(cell, b.hip + int((b.low - b.hip) * 0.4))):
+            x = np.nonzero(fig[y])[0]
+            x = x[(x - b.mid) * side > 0]
+            if len(x):
+                out = int(x[-1] if side > 0 else x[0])
+                run = [out - side * k for k in range(1, cell // 7 + 1)]
+                if any(q[y, k] == tone for k in run[:2]):
+                    at[y] = out, next((i for i, k in enumerate(run) if i > 1 and q[y, k] == R.LINHA), None)
+        if not at:
+            return None
+        far = max((o - b.mid) * side for o, _ in at.values())
+        ys = [y for y in sorted(at) if far - (at[y][0] - b.mid) * side <= max(1, cell // 40)]
+        ys = [y for y in ys if all(k in ys for k in range(y, ys[len(ys) // 2] + 1)) and all(k in ys for k in range(ys[len(ys) // 2], y + 1))]
+        wide = [at[y][1] for y in ys if at[y][1] is not None]
+        if len(ys) < 3 or not wide:
+            return None
+        wide = int(round(np.median(wide)))
+        arm, line = np.zeros(q.shape, bool), np.zeros(q.shape, bool)
+        for y in ys:
+            out, w = at[y]
+            w = w if w is not None and w - wide <= max(1, cell // 32) else wide
+            for k in range(1, w + 1):
+                arm[y, out - side * k] = q[y, out - side * k] in (tone, R.LINHA)
+        y = ys[-1] + 1                                  # a ponta arredondada da mão, até o contorno
+        fora = lambda y: np.nonzero(arm[y])[0][::-side][:2]           # onde o contorno de baixo da mão cobre a beirada, o que segue é a coxa
+        while y < cell and arm[y - 1].any() and (q[y, fora(y - 1)] == tone).any() and y - ys[-1] <= max(1, cell // 32):
+            arm[y] = arm[y - 1] & (q[y] == tone)
+            y += 1
+        arm &= ~b.head
+        tall = np.nonzero(arm.any(1))[0]
+        if len(tall) < 3:
+            return None
+        ref = tall[0] + int(0.6 * len(tall))            # perto da mão, o que entra para dentro mais que o braço de cima é a coxa, da mesma cor
+        x = np.nonzero(arm[ref])[0]
+        dentro = (int(x[-1]) if side < 0 else int(x[0])) - side * max(1, cell // 64) if len(x) else b.mid
+        arm[ref:][(cols[ref:] - dentro) * side < 0] = False
+        for y in range(tall[0] + max(2, cell // 12), tall[-1] + 1):
+            x = np.nonzero(arm[y])[0]
+            if len(x):
+                line[y, (x[-1] if side < 0 else x[0]) - side] = True
+        tall = np.nonzero(arm.any(1))[0]
+        return arm, tall[-1] - rows + 0.5, line & ~arm & ~b.head, len(tall)
+
     def _braco_de_ca(self, q, b, dy, dx):
         """Em 128, na diagonal e de lado: (máscara do braço de cá, distância de cada bloco à ponta da mão, pelo eixo do braço). O boneco tem o
         braço e o tronco na mesma mancha; o eixo vai da mão ao cotovelo e do cotovelo à ombreira."""
+        if self.cell in ALTO and not self.reto:
+            at = self.juntas.get(q[:ALTO[self.cell]].tobytes())
+            if at is None:
+                return None
+            E, T = (np.array(k, float) for k in at)
+            cap = _move(self.ombreira[0], dy, dx, False) if self.ombreira else np.zeros(q.shape, bool)
+            S = np.argwhere(cap).mean(0) if cap.any() else np.array([b.neck + 5.5 * self.cell / 64, b.mid - 0.5])
+            yx = np.stack(np.mgrid[:q.shape[0], :q.shape[1]], -1).astype(float)
+            best, along, start = np.full(q.shape, np.inf), np.zeros(q.shape), 0.0
+            for a, e in ((T, E), (E, S)):
+                d = e - a
+                n = float(np.hypot(*d)) or 1.0
+                k = np.clip(((yx - a) @ d) / (n * n), 0, 1)
+                far = np.hypot(*np.moveaxis(yx - (a + k[..., None] * d), -1, 0))
+                near = far < best
+                best, along = np.where(near, far, best), np.where(near, start + k * n, along)
+                start += n
+            arm = (best <= {64: 2.9, 48: 2.3}[self.cell]) & ~b.head
+            out = arm & ~R.cresce(cap)
+            return arm, along * self.manga_de_lado / max(4.0, float(along[out].max())) if out.any() else along
         if self.ombreira is None:
             return None
         m, t = b.arms[R.CLARO]
@@ -675,6 +832,7 @@ class Roupa:
         o[R.cresce(body) & (o == R.VAZIO)] = R.LINHA
         anel = None
         frente = np.zeros(q.shape, bool)                # a mão e o antebraço, que passam na frente da roupa
+        retas = np.zeros(q.shape, bool)                 # a linha entre o braço e o tronco, de frente e de costas
         for tone, (m, t) in b.legs.items():
             last = -1
             for n, (v, end) in enumerate(self.perna):
@@ -685,7 +843,32 @@ class Roupa:
         for tone, (m, t) in b.arms.items():
             if m.sum() < 3:
                 continue
-            fore = m & (t < self.reach * 0.6)
+            reto = self._braco_reto(q, b, tone) if self.reto and self.alto_braco.get(tone) else None
+            if reto:
+                arm, t, risco, tall = reto
+                o[m & ~arm] = code(self.fundo) or o[m & ~arm]
+                o[risco] = R.LINHA
+                m, t = arm, t * self.alto_braco[tone] / tall         # um braço dobrado aparece mais curto: as faixas encolhem com ele
+                last = -1
+                for v, end in self.faixa_reta + [(self.fundo, np.inf)]:
+                    o[m & (t > last) & (t <= end)] = code(v, tone == R.ESCURO) or tone
+                    last = end
+                frente |= m
+                retas |= risco
+                continue
+            if self.reto:                               # o tronco, da cor do braço claro, não é braço
+                g, sizes = R._manchas(m, diag=False)
+                cols = np.mgrid[:cell, :cell][1]
+                lados = [i for i in range(1, len(sizes) + 1) if abs(cols[g == i].mean() - b.mid) >= cell * 0.1]
+                if lados and sum(sizes[i - 1] for i in lados) >= cell // 8:
+                    solto = np.isin(g, lados) & (np.abs(cols - b.mid) >= cell * 0.1)
+                    resto = m & ~solto                  # o tronco e, em 128, o pedaço do quadril que encosta na mão escura
+                    o[resto] = code(self.fundo, tone == R.ESCURO) or o[resto]
+                    baixo = resto & (np.mgrid[:cell, :cell][0] > b.hip)
+                    if tone == R.ESCURO and self.perna:
+                        o[baixo] = code(self.perna[-1][0], True) or o[baixo]
+                    m = solto
+            fore = m if self.reto else m & (t < self.reach * 0.6)
             if self.reto:                               # de frente e de costas o braço fica ao lado do tronco, e não em cima dele
                 fore &= np.abs(np.mgrid[:q.shape[0], :q.shape[1]][1] - b.mid) >= cell * 0.1
             if cell == 32 and self.nome_saia and not self.reto:         # em 32 px o antebraço inteiro taparia a saia de 3 linhas: só a mão passa na frente dela
@@ -695,6 +878,10 @@ class Roupa:
             if own:
                 o[m] = code(self.fundo) or o[m]
                 whole, (m, t) = m, own
+                if cell in ALTO:                        # os riscos do braço do boneco, dentro do tronco e da coxa
+                    whole = whole | m
+                    dentro = (q == R.LINHA) & ~b.head & (_viz(q > 0) == 8) & ~R.cresce(b.arms[R.ESCURO][0]) & (np.mgrid[:cell, :cell][0] < b.hip + cell // 11)
+                    o[dentro] = code(self.fundo) or R.CLARO
                 fore, anel = m, R.cresce8(m) & ~m & (q > 0) & ~b.head
                 g, sizes = R._manchas(whole & ~m & ~anel, diag=False)
                 for i, n in enumerate(sizes, 1):        # a beirada do braço do boneco que ficou para fora do contorno novo
@@ -702,9 +889,12 @@ class Roupa:
                         o[g == i] = R.VAZIO
                 o[(q == R.LINHA) & ~anel & ~m & R.cresce8(R.cresce8(m)) & (o == R.LINHA) & ~R.cresce((o > 0) & (o != R.LINHA) & ~m)] = R.VAZIO
                 o[anel] = R.LINHA
+            if cell in ALTO and tone == R.ESCURO and self.juntas.get(q[:ALTO[cell]].tobytes()):        # a lasca do braço de lá que sobra atrás das costas
+                m = m & (np.mgrid[:cell, :cell][1] > b.mid)
             frente |= fore if tone == R.CLARO else m
             last = -1
-            for v, end in (self.faixas if own else self.manga) + [(self.fundo, np.inf)]:
+            de_la = cell in ALTO and tone == R.ESCURO and self.ombreira is not None and self.juntas.get(q[:ALTO[cell]].tobytes())
+            for v, end in (self.faixas if own or de_la else self.manga) + [(self.fundo, np.inf)]:
                 k = code(v, tone == R.ESCURO)
                 if k:                                   # pele: fica o cinza do braço, que diz qual é o direito
                     o[m & (t > last) & (t <= end)] = k
@@ -726,6 +916,7 @@ class Roupa:
         frente_l = R.cresce(frente) & (q == R.LINHA)
         if anel is not None:
             frente_l |= anel
+        frente_l |= retas
         fixed = frente | frente_l
 
         def poe(src, y, x, where):
@@ -791,13 +982,20 @@ class Roupa:
         rows = np.mgrid[:q.shape[0], :q.shape[1]][0]
         cap = (rows < b.neck + cell // 6) & (np.mgrid[:q.shape[0], :q.shape[1]][1] < b.mid) & frente_l & ~frente if not self.reto and anel is None else False
         poe(self.peito, dy, dx, (~fixed | far | cap))
-        if self.ombreira is not None:                   # por cima do alto do braço, com o contorno dela
+        if self.ombreira is not None and (cell >= 128 or anel is not None):      # por cima do alto do braço, com o contorno dela
             s = _move(self.ombreira[0], dy, dx, False)
-            hand = b.arms[R.CLARO][0] & (b.arms[R.CLARO][1] < 12)
+            hand = b.arms[R.CLARO][0] & (b.arms[R.CLARO][1] < 12) if cell >= 128 else frente & ~R.cresce(s) if anel is not None else np.zeros(q.shape, bool)
             o[R.cresce(s) & ~s & (o > 0) & ~hand] = R.LINHA
             o[s & ~hand] = code(self.ombreira[1]) or R.CLARO
         poe(np.where(self.solta, self.mecha, NADA), dy, dx, (o == R.VAZIO) | (o == R.LINHA) & ~R.cresce((o > 0) & (o != R.LINHA) & (o < PRIMEIRA)))
         poe(np.where(self.solta, NADA, self.mecha), dy, dx, ~fixed | (np.mgrid[:q.shape[0], :q.shape[1]][0] < b.neck + cell // 8))
+        if cell in ALTO and anel is not None and self.nome_saia and k:       # o que o braço do boneco tapava embaixo do cinto é saia, e não couraça
+            rows = np.mgrid[:cell, :cell][0]
+            resto = np.isin(o, [code(self.fundo), code(self.fundo, True)]) & (rows >= top) & ~frente & (np.mgrid[:cell, :cell][1] < b.mid + cell // 16)
+            o[resto & (rows <= low)] = k
+            o[resto & (rows > low)] = R.LINHA
+        if cell in ALTO and anel is not None:             # de lado, só o braço de cá passa na frente do cabelo
+            poe(self.mecha, dy, dx, ~frente & ~anel | (np.mgrid[:cell, :cell][1] < b.mid - cell // 21))
         # a cabeça por cima de tudo
         o[luva & (o > 0)] = R.LINHA
         h = _move(self.cabeca, dy, dx, NADA)
@@ -822,9 +1020,30 @@ class Roupa:
                 m = g == i
                 if n <= max(1, cell // 40) and (R.cresce(m) & ~m & ((o == R.LINHA) | (o == R.VAZIO))).sum() >= 2 and (R.cresce8(m) & (o == R.VAZIO)).any():
                     o[m] = R.VAZIO
-        if cell == 32:                                  # um ponto de contorno sozinho no meio da roupa
+        if cell == 32 or cell in ALTO and anel is not None:       # um ponto de contorno sozinho no meio da roupa
             for y, x in np.argwhere((o == R.LINHA) & (_viz(o >= PRIMEIRA) == 8) & (e == 0)):
                 o[y, x] = max((int(v) for v in o[y - 1:y + 2, x - 1:x + 2].ravel() if v >= PRIMEIRA), key=list(o[y - 1:y + 2, x - 1:x + 2].ravel()).count)
+        if cell == 32 and self.reto and self.nome_saia and self.perna:      # a saia curta de 32 px esconde a bota erguida: sem a ponta dela, falta uma perna
+            pe = {T: (o == (code(self.perna[0][0], T == R.ESCURO) or T)) & (np.mgrid[:cell, :cell][0] > low) for T in (R.CLARO, R.ESCURO)}
+            for T, U in ((R.CLARO, R.ESCURO), (R.ESCURO, R.CLARO)):
+                x = np.nonzero(pe[U].any(0))[0]
+                if not pe[T].any() and len(x) > 1:
+                    for c in (x[-1] + 2, x[-1] + 3) if x.mean() < b.mid else (x[0] - 2, x[0] - 3):
+                        if o[low, c] > 0:
+                            o[low + 2, c] = code(self.perna[0][0], T == R.ESCURO) or T
+        if self.reto and cell == 64:                    # a ponta do pé do boneco acaba em bico, e o Gemini desenhava a bota em ponta: ela fica redonda
+            for m, _ in b.legs.values():
+                pe = m & (o > 0) & (o != R.LINHA)
+                ys = np.nonzero(pe.any(1))[0]
+                if len(ys) < 6:
+                    continue
+                y = int(ys[-1])
+                larg = max((np.nonzero(pe[k])[0] for k in range(y - 5, y)), key=len)
+                if pe[y].sum() < len(larg) - 2:
+                    for k, xs in ((y - 1, larg), (y, larg[1:-1])):
+                        for x in xs:
+                            if o[k, x] in (R.VAZIO, R.LINHA) and o[k - 1, x] not in (R.VAZIO, R.LINHA):
+                                o[k, x] = o[k - 1, x]
         # o contorno de fora, fechado de novo
         fill = (o > 0) & (o != R.LINHA)
         o[(o == R.LINHA) & ~R.cresce8(fill) & (e == 0)] = R.VAZIO
@@ -962,6 +1181,8 @@ def prepara(arch, view, low, sheet, d):
     idle = idles[e] if d == e else F.atlas_frames(arch, F.card_view(view, d), "idle", d)[0]
     out = Roupa(pecs[e], idle, tints, med)
     out.med, out.pecs = med, pecs
+    if d == "E" and F.card_view(view, d) == "topdown4":
+        out.juntas = juntas_do_lado(arch, view)
     return out
 
 
@@ -1035,7 +1256,7 @@ def _tom_do_olho(rgb, skin, both=False):
     """A parte colorida do olho: sem o branco, sem o cílio e sem a pele em volta, nem a sombra dela, que é a mesma cor mais escura."""
     rgb = rgb.astype(float)
     px = rgb[_colorido(rgb, skin, 185 if both else 150)]
-    if both and len(px) >= 4:                       # o tom escuro e o claro da íris
+    if both and len(px) >= 3:                       # o tom escuro e o claro da íris
         px = px[np.argsort(px.min(-1) - px.max(-1), kind="stable")][:max(2, (len(px) + 1) // 2)]     # os blocos mais coloridos
         px = px[np.argsort(_lum(px), kind="stable")]
         return px[len(px) // 4], px[-1 - len(px) // 4]

@@ -1271,7 +1271,7 @@ def cmd_check(a):
     if a.extract and not a.corrigir:
         if ok:
             print("---- extract")
-            extract_gen(v, g, image, a.sem_snap)
+            extract_gen(v, g, image, a.sem_snap, a.cores_da_paleta)
         else:
             print(AC.NAO_MONTOU)
     return ok
@@ -1429,10 +1429,15 @@ def fecha(v, g, image, problems, notes, a):
 
 
 # ---------------------------------------------------------------- extract
-def finish(img, outline, pal):
+def finish(img, outline, pal, fiel=False):
     """Troca pelo contorno o arroxeado que o fundo magenta deixa na borda (só o pixel que encosta no transparente; o de
-    dentro é cor do personagem e fica como o site desenhou), deixa o alfa binário e passa a paleta travada."""
+    dentro é cor do personagem e fica como o site desenhou), deixa o alfa binário e passa a paleta travada.
+    fiel: as cores já são as que o site desenhou (snap.como_desenhado), e aqui não muda nenhuma."""
     img = img.copy()
+    if fiel:
+        img[..., 3] = np.where(img[..., 3] > 0, 255, 0)
+        img[img[..., 3] == 0] = 0
+        return img, None
     x = img.astype(int)
     fringe = G.edge(x[..., 3] == 0) & (x[..., 3] > 0) & (x[..., 0] - x[..., 1] > 25) & (x[..., 2] - x[..., 1] > 25)
     img[fringe] = outline
@@ -1472,11 +1477,15 @@ def missing_colors(arr, per, pal):
     return out
 
 
-def extract_gen(v, g, image, no_snap=False):
+def extract_gen(v, g, image, no_snap=False, na_paleta=False):
     import snap as SN
     c = v.c
     pal = c.sheet.get("palette_hex")
-    print("paleta:", f"a da ficha ({len(pal)} cores)" if pal else "nenhuma travada ainda (comp.py palette); as cores ficam as desta imagem")
+    fiel = not no_snap and not na_paleta                # as cores são as do desenho, e não as mais próximas na paleta (pedido do usuário em 25/12)
+    if fiel:
+        print("cores: as que o Gemini desenhou; --cores-da-paleta troca cada uma pela mais próxima da paleta")
+    else:
+        print("paleta:", f"a da ficha ({len(pal)} cores)" if pal else "nenhuma travada ainda (comp.py palette); as cores ficam as desta imagem")
     colors = PAL.DEFAULT_COLORS.get(c.base, 24)
     src = rgba(image)
     block = src.shape[1] / g["grid"][0]
@@ -1488,7 +1497,7 @@ def extract_gen(v, g, image, no_snap=False):
     if abs(n_px - round(n_px / 8.0) * 8) < 1.5:         # o site desenha numa grade inteira (256 pixels de largura)
         per = src.shape[1] / (round(n_px / 8.0) * 8)
 
-    if pal:
+    if pal and not fiel:
         extra = missing_colors(src[..., :3], per, pal)
         if extra:
             print("cores do desenho que a paleta não tem: " + ", ".join(f"{h} ({p:.1f}%)" for h, p in extra)
@@ -1497,8 +1506,12 @@ def extract_gen(v, g, image, no_snap=False):
     def clean(pixel, tag):
         if no_snap:
             return image
+        path = v.p("out", f"{g['id']}_limpa{tag}.png")
+        partes = [v.p("out", f"{x['id']}_limpa{tag}.png") for x in v.plan["gens"] if x["dir"] == g["dir"] and x["id"] != g["id"]]
         img, info = SN.clean_image(src, k=colors, palette=PAL.from_hex(pal) if pal else None, dark=SN.DARK["nenhuma"],
-                                   outline=c.outline(), pixel=pixel)
+                                   outline=c.outline(), pixel=pixel, fiel=fiel, outra=SN.tons_guardados(*partes) if fiel else None)
+        if fiel:
+            SN.guarda_tons(info["tons_do_desenho"], path)
         if SN.edge_note(info):
             print(SN.edge_note(info))
         if c.arch == "heroic_128" and k == 1.0:
@@ -1506,11 +1519,10 @@ def extract_gen(v, g, image, no_snap=False):
             col = [[x for x in g["boxes"] if x["row"] == b["row"]].index(b) for b in g["boxes"]]
             places = [(i * gw // g["per"], rows.index(b["row"]) * gh // len(rows), (i + 1) * gw // g["per"],
                        (rows.index(b["row"]) + 1) * gh // len(rows)) for i, b in zip(col, g["boxes"])]
-            img, shoes = CO.shoe_outline(src, img, g["grid"], places, PAL.from_hex(pal) if pal else None)
+            img, shoes = CO.shoe_outline(src, img, g["grid"], places, PAL.from_hex(pal) if pal and not fiel else None, fiel)
             if any(shoes):
                 print("contorno do sapato que ia sumir com o fundo, posto de volta: " + ", ".join(map(str, shoes))
                       + " px por quadro (--sem-snap deixa como veio)")
-        path = v.p("out", f"{g['id']}_limpa{tag}.png")
         Image.fromarray(img).save(path)
         return path
 
@@ -1527,7 +1539,7 @@ def extract_gen(v, g, image, no_snap=False):
         got = []
         for r in rs:
             f, lost, dy = place(v, r, None if size == 1.0 else size)
-            f, info = finish(f, c.outline(), pal)
+            f, info = finish(f, c.outline(), pal, fiel)
             i = r["box"]["frame"]
             strip[:, i * W:(i + 1) * W] = f
             for to, src_ in v.plan.get("copias", {}).get(d, {}).items():
@@ -1574,7 +1586,7 @@ def cmd_extract(a):
     image = a.image or v.raw(g["id"])
     if not os.path.exists(image):
         raise SystemExit(f"sem imagem: {image}")
-    extract_gen(v, g, image, a.sem_snap)
+    extract_gen(v, g, image, a.sem_snap, a.cores_da_paleta)
 
 
 def cmd_frame(a):
@@ -1948,12 +1960,16 @@ def main():
     p.add_argument("--image")
     p.add_argument("--extract", action="store_true", help="se passar, já extrai")
     p.add_argument("--sem-snap", action="store_true", help="extrai a imagem como veio, sem o snapper")
+    p.add_argument("--cores-da-paleta", action="store_true",
+                   help="troca cada cor do desenho pela mais próxima da paleta travada (só se o usuário pedir; o padrão mantém as cores do Gemini)")
     AC.opcao(p)
     MC.opcoes(p)
     p = add("extract", cmd_extract, "refaz só a extração", char=True, action="need")
     p.add_argument("--gen", required=True)
     p.add_argument("--image")
     p.add_argument("--sem-snap", action="store_true")
+    p.add_argument("--cores-da-paleta", action="store_true",
+                   help="troca cada cor do desenho pela mais próxima da paleta travada (só se o usuário pedir; o padrão mantém as cores do Gemini)")
     for name, fn, hlp in (("guarda", cmd_guarda, "antes de uma correção: a imagem de agora fica guardada"),
                           ("volta", cmd_volta, "a imagem de antes de uma correção volta ao lugar; a de agora fica guardada")):
         p = add(name, fn, hlp, char=True, action="opt")

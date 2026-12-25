@@ -663,7 +663,7 @@ def cmd_check(a):
     q = Z.recorta(q, 1)
     if a.size:
         q = Z.reduz_para(q, a.size)
-    q = Z.cores_de(q, a.colors or 32)
+    q = Z.cores_de(q, a.colors)
     h, w = q.shape[:2]
     r, _ = A.medir([q])
     print(f"desenho: {w}x{h} no pixel dele, {r['cor']['tons']} tons, leque de {r['cor']['leque']:.0f}° de cor")
@@ -1036,7 +1036,7 @@ def main():
     p.add_argument("--from", dest="origem", help="a receita mais parecida, na primeira vez: " + ", ".join(receitas()))
     p.add_argument("--pixel", type=float, help="o tamanho do pixel do desenho na imagem, se a medida sair errada")
     p.add_argument("--size", type=int, help="reduz o desenho para este lado maior, em pixels")
-    p.add_argument("--colors", type=int, help="no máximo tantas cores (padrão 32)")
+    p.add_argument("--colors", type=int, help="no máximo tantas cores (padrão: as da imagem)")
     p.add_argument("--fill", action="store_true", help="fecha os vãos vazios em volta do núcleo")
     p.add_argument("--keep", action="store_true", help="mantém o 'onde' que já está em efeito.json")
     novo("parts", cmd_parts, "mostra as partes com o 'onde' atual")

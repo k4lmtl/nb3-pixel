@@ -21,7 +21,7 @@ Os textos ficam em inglês, que é como o modelo de imagem responde melhor. `cri
 | `look` | imagem com o visual aprovado do jogo, para a Imagem 1 do `ref1` (opcional; caminho relativo à pasta da criatura) | `../../pixel_chars/heroi/raw/ref1.png` |
 | `cycles` | os ciclos a gerar, na ordem; padrão, os seis, menos o mover e o correr num `flutuante` no ar (ele desliza com o parado) | `["idle", "attack", "hurt", "death"]` |
 | `style` | outro arquivo de estilo, ou `none` (opcional) | `../../pixel_estilo.json` |
-| `palette_hex` | a paleta travada, que `cria.py palette` grava; não vai no prompt, só no `extract` | `["#1F181E", ...]` |
+| `palette_hex` | a paleta travada, que `cria.py palette` grava; não vai no prompt nem muda o desenho; só `cria.py extract --cores-da-paleta`, a pedido do usuário, leva as cores a ela | `["#1F181E", ...]` |
 
 O tamanho manda no quanto de detalhe cabe: num quadro de 32×24 um rato é uma silhueta com olho e rabo; peça no `what` só o que cabe. A criatura não precisa encher o quadro: o boneco de cada corpo ocupa a caixa com folga para o ataque e a morte, e o site segue o boneco.
 

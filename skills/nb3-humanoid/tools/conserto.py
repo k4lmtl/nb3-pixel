@@ -32,9 +32,10 @@ def head_left(mask):
     return int(np.nonzero(mask[y0 + 2:y0 + 18].any(0))[0][0])
 
 
-def shoe_outline(raw, limpa, grid, palette=None):
+def shoe_outline(raw, limpa, grid, palette=None, fiel=False):
     """O contorno do sapato que o snapper tomou por fundo: pixel que na imagem crua não é magenta e na limpa é, na zona
-    dos pés e encostado na figura. Volta à imagem limpa numa cor só (a mais próxima na paleta).
+    dos pés e encostado na figura. Volta à imagem limpa numa cor só: a mais próxima na paleta ou, com
+    fiel, a do contorno que já está lá, na zona dos pés.
     Devolve (imagem limpa consertada, pixels por quadro)."""
     g, r = sample(limpa, grid)[..., :3], sample(raw, grid)[..., :3]
     fig = ~magenta(g)
@@ -54,6 +55,14 @@ def shoe_outline(raw, limpa, grid, palette=None):
     if not lost.any():
         return limpa, count
     color = np.median(r[lost], 0)
+    if fiel:
+        perto = np.zeros_like(fig)
+        perto[1:] |= lost[:-1]; perto[:-1] |= lost[1:]; perto[:, 1:] |= lost[:, :-1]; perto[:, :-1] |= lost[:, 1:]
+        viz = g[perto & fig]
+        if len(viz):
+            escuro = viz[viz.astype(int).sum(1) <= np.percentile(viz.astype(int).sum(1), 60)]
+            u, n = np.unique(escuro, axis=0, return_counts=True)
+            color = u[n.argmax()]
     if palette is not None and len(palette):
         p = np.asarray(palette, float)[:, :3]
         color = p[((p - color) ** 2).sum(1).argmin()]

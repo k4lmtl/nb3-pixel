@@ -18,6 +18,7 @@ RIGID = 1.0          # em blocos do manequim: quanto uma parte pode mudar de for
 TURN = 0.2           # o mesmo para o objeto da mão, em relação ao tamanho dele: uma xícara inclinada já é outro desenho
 REACH = 11           # em blocos: até onde a roupa, o cabelo ou a mochila passam do corpo do manequim
 CLOTH = 2.0          # em blocos: a folga em volta de uma parte que se move (manga, mão), que não se toca
+IGUAL = 40           # distância em RGB até a qual dois tons são a mesma cor, em duas imagens do site
 DIFF = 60            # soma das diferenças de cor (0 a 765) a partir da qual um pixel mudou
 VISIBLE = 30.0       # % de uma parte do corpo a partir da qual a diferença entre as imagens se vê no GIF
 VISIBLE_OBJECT = 17.0    # o mesmo para o objeto da mão, que é pequeno. As duas medidas vêm do brinde com chá: três versões do site,
@@ -204,14 +205,22 @@ def step(S, s, t, head=False):
 def colors(S, p, t):
     """As cores do desenho em cima da parte p do manequim, no quadro t: {cor: fração}."""
     m = grow(S.lab[t] == p, round(S.u)) & (S.near[t] == p) & (S.fr[t][..., 3] > 0)
-    c, n = np.unique(S.fr[t][m][:, :3] // 40, axis=0, return_counts=True)
+    c, n = np.unique(S.fr[t][m][:, :3].astype(int), axis=0, return_counts=True)
     return {tuple(x): k / max(n.sum(), 1) for x, k in zip(c.tolist(), n)}
 
 
 def alike(S, p, s, t):
-    """De 0 a 1, quanto as cores da parte p nos quadros s e t batem, qualquer que seja a pose."""
+    """De 0 a 1, quanto as cores da parte p nos quadros s e t batem, qualquer que seja a pose. Tons a menos de IGUAL são a mesma cor: cada imagem do
+    site tem os tons dela."""
     a, b = colors(S, p, s), colors(S, p, t)
-    return sum(min(v, b.get(k, 0)) for k, v in a.items())
+    pares = sorted((sum((x - y) ** 2 for x, y in zip(i, j)), i, j) for i in a for j in b)
+    soma = 0.0
+    for d, i, j in pares:
+        if d > IGUAL ** 2:
+            break
+        q = min(a[i], b[j])
+        soma, a[i], b[j] = soma + q, a[i] - q, b[j] - q
+    return soma
 
 
 def differs(S, base=0):

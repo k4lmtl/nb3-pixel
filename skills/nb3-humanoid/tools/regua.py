@@ -542,6 +542,52 @@ def _perna_escondida(frames):
     return out
 
 
+def _passada_de_lado(frames):
+    """Em 64 px, na corrida de lado, os dois pés se tapam nos quadros 3 e 7, e o personagem parece ter uma perna só. O pé de trás volta a aparecer
+    com a forma que o outro pé tem no mesmo momento da passada: no 3 ele está no ar, atrás; no 7, no chão, um pouco à frente."""
+    out = [q.copy() for q in frames]
+    row = np.mgrid[:frames[0].shape[0], :frames[0].shape[1]][0]
+    for k, first, dy, dx in ((2, 49, -3, -5), (6, 53, -3, 4)):
+        q, o, other = frames[k], out[k], frames[(k + 4) % 8]
+        if k == 6:                              # a pontinha da sola que sobrava embaixo do outro pé
+            o[(q == ESCURO) & (row >= first)] = VAZIO
+            o[(o == LINHA) & (row >= first) & ~cresce8(o == CLARO)] = VAZIO
+        g, sizes = _manchas((other == CLARO) & (row >= first), diag=False)
+        foot = np.roll(g == 1 + int(np.argmax(sizes)), (dy, dx), (0, 1))
+        free = foot & ((q == VAZIO) | (q == ESCURO) | (q == LINHA) & ~cresce((q == CLARO) | (q == MEIO)))
+        o[cresce(foot) & ~foot & (o == VAZIO)] = LINHA
+        o[free] = ESCURO
+    return out
+
+
+def _braco_solto(frames, cycle):
+    """De frente e de costas, o braço claro e o tronco do boneco são uma mancha só, com pedaços de risco. O braço escuro é limpo, e o claro faz
+    o mesmo que ele meia passada depois: a forma dele, espelhada, separa o braço claro do tronco com um contorno inteiro."""
+    from vestir import Boneco
+    out, cell = [q.copy() for q in frames], frames[0].shape[0]
+    bs = [Boneco(q, cell) for q in frames]
+    row, col = np.mgrid[:cell, :cell]
+    for k, (q, b, o) in enumerate(zip(frames, bs, out)):
+        g = bs[k if cycle == "idle" else (k + 4) % 8]
+        ys, xs = np.nonzero(g.arms[ESCURO][0])
+        if len(ys) < cell // 6:
+            continue
+        ys, xs = ys + b.top - g.top, np.rint(b.mid + g.mid - xs).astype(int)
+        ok = (ys >= 0) & (ys < cell) & (xs >= 0) & (xs < cell)
+        arm = np.zeros(q.shape, bool)
+        arm[ys[ok], xs[ok]] = True
+        arm &= (q > 0) & ~b.head
+        if not arm.any() or (arm & (q == ESCURO)).any():
+            continue
+        side = (col < b.mid) == (xs.mean() < b.mid)
+        inner = (q == LINHA) & side & ~b.head & (row > b.neck) & (row <= b.hip + 2) & ~cresce8((q == VAZIO) | (q == ESCURO))
+        o[inner] = CLARO
+        o[arm] = CLARO
+        ring = cresce(arm) & ~arm & (o > 0) & ~b.head
+        o[ring] = LINHA
+    return out
+
+
 def pinta(o, X, Y, touca, sapato, mais=None):
     """O quadro em cores, com o xadrez de 1 bloco. X, Y: a coluna e a linha de cada bloco na imagem inteira."""
     dark = tuple(int(v * 0.72) for v in sapato)
@@ -592,6 +638,10 @@ def monta(arch, view, cycle, d, half, sheet, folha, out):
     frames = F.walk2_frames(arch, v, d) if cycle == "walk" and arch in F.LAYOUT else F.atlas_frames(arch, v, cycle, d)
     if F.fmt(arch)["cell"] in (32, 48) and cycle == "run" and d == "SE":
         frames = _perna_escondida(frames)
+    if cell == 64 and cycle == "run" and d == "E" and v == "topdown4":
+        frames = _passada_de_lado(frames)
+    if d in ("S", "N"):
+        frames = _braco_solto(frames, cycle)
     idle = F.atlas_frames(arch, v, "idle", d)[0]
     p = PoseDaFolha(low, F.POSE_FOR[d], sheet, cell)
     head, notes = None, []
